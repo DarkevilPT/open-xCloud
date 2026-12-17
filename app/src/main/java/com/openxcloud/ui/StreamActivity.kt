@@ -96,6 +96,17 @@ class StreamActivity : AppCompatActivity() {
             runOnUiThread { if (!exiting) toggleMenuOverlay() }
         }
 
+        try {
+            buildStream(titleName, titleId, width, height, bitrateKbps)
+        } catch (t: Throwable) {
+            // Never die on the way into a session: show what happened and let the user go back.
+            Log.e(TAG, "Stream setup failed", t)
+            com.openxcloud.OpenXCloudApp.record(this, Thread.currentThread(), t)
+            showSetupFailure(t)
+        }
+    }
+
+    private fun buildStream(titleName: String, titleId: String, width: Int, height: Int, bitrateKbps: Int) {
         buildUi(titleName)
 
         val client = XCloudWebRtcClient(
@@ -161,6 +172,18 @@ class StreamActivity : AppCompatActivity() {
                 menuOverlay.visibility = View.VISIBLE
             }
         }
+    }
+
+    private fun showSetupFailure(error: Throwable) {
+        val message = TextView(this).apply {
+            text = "The stream could not start.\n\n" + (error.message ?: error.javaClass.simpleName)
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 15f
+            setBackgroundColor(android.graphics.Color.BLACK)
+            setPadding(48, 96, 48, 96)
+            gravity = Gravity.CENTER
+        }
+        setContentView(message)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

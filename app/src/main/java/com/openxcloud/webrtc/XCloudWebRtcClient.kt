@@ -129,19 +129,24 @@ class XCloudWebRtcClient(
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
 
-        val adm = JavaAudioDeviceModule.builder(context.applicationContext)
-            .setAudioAttributes(audioAttrs)
-            .setUseLowLatency(true)
-            .setUseStereoInput(false)
-            .setUseStereoOutput(true)
-            .createAudioDeviceModule()
+        // The audio module opens an AudioRecord, which needs RECORD_AUDIO at runtime. If the user
+        // denied it (or the device refuses), carry on video-only instead of dying.
+        val adm = runCatching {
+            JavaAudioDeviceModule.builder(context.applicationContext)
+                .setAudioAttributes(audioAttrs)
+                .setUseLowLatency(true)
+                .setUseStereoInput(false)
+                .setUseStereoOutput(true)
+                .createAudioDeviceModule()
+        }.getOrNull()
         audioDeviceModule = adm
 
         val decoderFactory = AmlogicLowLatencyVideoDecoderFactory(eglBase.eglBaseContext)
         val encoderFactory = DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true)
 
-        val pcf = PeerConnectionFactory.builder()
-            .setAudioDeviceModule(adm)
+        val pcfBuilder = PeerConnectionFactory.builder()
+        if (adm != null) pcfBuilder.setAudioDeviceModule(adm)
+        val pcf = pcfBuilder
             .setVideoDecoderFactory(decoderFactory)
             .setVideoEncoderFactory(encoderFactory)
             .createPeerConnectionFactory()

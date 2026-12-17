@@ -93,6 +93,10 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var settingsOverlay: FrameLayout
 
+    private companion object {
+        const val REQ_AUDIO = 4101
+    }
+
     private val titleAdapter = TitleAdapter(
         onSelect = { title -> onTitleSelected(title) },
         onToggleFavorite = { title -> toggleFavorite(title) },
@@ -657,7 +661,9 @@ class MainActivity : AppCompatActivity() {
         appendLine("launchIds=" + launchIds.size)
         appendLine("recent=" + recentTitles.size)
         appendLine("authError=" + lastAuthError.ifBlank { "-" })
-        append("titlesError=" + lastAccountError.ifBlank { "-" })
+        appendLine("titlesError=" + lastAccountError.ifBlank { "-" })
+        val crash = com.openxcloud.OpenXCloudApp.last(this@MainActivity)
+        append("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
     }
 
     private fun sectionHeader(label: String): TextView = TextView(this).apply {
@@ -806,7 +812,33 @@ class MainActivity : AppCompatActivity() {
         launchGame(title)
     }
 
+    private var pendingLaunch: CloudTitle? = null
+
     private fun launchGame(title: CloudTitle) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingLaunch = title
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_AUDIO)
+            return
+        }
+        startStream(title)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_AUDIO) return
+        val title = pendingLaunch
+        pendingLaunch = null
+        // Stream without a microphone if the permission is refused; video still plays.
+        if (title != null) startStream(title)
+    }
+
+    private fun startStream(title: CloudTitle) {
         val auth = sessionAuth ?: return
         val launchTitleId = launchIds[title.productId]
         if (launchTitleId.isNullOrBlank()) {
