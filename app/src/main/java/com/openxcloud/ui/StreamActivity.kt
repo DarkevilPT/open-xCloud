@@ -21,6 +21,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.openxcloud.api.XCloudApiClient
+import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
 import com.openxcloud.input.GamepadInputHandler
 import com.openxcloud.webrtc.StreamStats
@@ -165,8 +166,10 @@ class StreamActivity : AppCompatActivity() {
                     "${width}x${height} @ ${bitrateKbps / 1000} Mbps  •  ${t("stream.cancel")}",
                     showSpinner = true,
                 )
+                val started = System.currentTimeMillis()
                 val session = api.startCloudSession(host, gsToken, titleId, width, height)
                 sessionPath = session.sessionPath
+                Diagnostics.event("session created ${session.sessionPath} in ${System.currentTimeMillis() - started}ms")
                 api.waitForProvisioned(
                     host = host,
                     gsToken = gsToken,
@@ -181,10 +184,13 @@ class StreamActivity : AppCompatActivity() {
                         )
                     }
                 }
+                Diagnostics.event("blade provisioned after ${System.currentTimeMillis() - started}ms")
                 client.connect(host, gsToken, session.sessionPath)
+                Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms")
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
+                Diagnostics.event("stream startup failed: ${e.message}")
                 updateStatus(t("stream.failed"), e.message.orEmpty(), showSpinner = false)
                 menuOverlay.visibility = View.VISIBLE
             }

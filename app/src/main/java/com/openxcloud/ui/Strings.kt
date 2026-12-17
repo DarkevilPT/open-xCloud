@@ -76,6 +76,12 @@ object Strings {
         "signin.approved" to "Approved — syncing your library…",
         "signin.failed" to "Sign-in could not complete.",
         "signin.copied" to "Code copied",
+        "menu.launcher" to "Make this my default launcher",
+        "menu.close" to "Close app",
+        "menu.noPass" to "No Game Pass subscription",
+        "menu.favAdd" to "Add to favourites",
+        "menu.favRemove" to "Remove from favourites",
+        "settings.share" to "Share diagnostics",
     )
 
     private val ptBR = mapOf(
@@ -145,6 +151,12 @@ object Strings {
         "signin.approved" to "Aprovado — sincronizando sua biblioteca…",
         "signin.failed" to "Não foi possível concluir o login.",
         "signin.copied" to "Código copiado",
+        "menu.launcher" to "Usar como launcher predefinido",
+        "menu.close" to "Fechar app",
+        "menu.noPass" to "Sem assinatura Game Pass",
+        "menu.favAdd" to "Adicionar aos favoritos",
+        "menu.favRemove" to "Remover dos favoritos",
+        "settings.share" to "Compartilhar diagnóstico",
     )
 
     private val ptPT = mapOf(
@@ -214,6 +226,12 @@ object Strings {
         "signin.approved" to "Aprovado — a sincronizar a biblioteca…",
         "signin.failed" to "Não foi possível concluir a sessão.",
         "signin.copied" to "Código copiado",
+        "menu.launcher" to "Usar como launcher por omissão",
+        "menu.close" to "Fechar app",
+        "menu.noPass" to "Sem assinatura Game Pass",
+        "menu.favAdd" to "Adicionar aos favoritos",
+        "menu.favRemove" to "Remover dos favoritos",
+        "settings.share" to "Partilhar diagnóstico",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -282,6 +300,12 @@ object Strings {
         "signin.approved" to "Aprobado: sincronizando tu biblioteca…",
         "signin.failed" to "No se pudo completar el inicio de sesión.",
         "signin.copied" to "Código copiado",
+        "menu.launcher" to "Usar como launcher predeterminado",
+        "menu.close" to "Cerrar app",
+        "menu.noPass" to "Sin suscripción a Game Pass",
+        "menu.favAdd" to "Añadir a favoritos",
+        "menu.favRemove" to "Quitar de favoritos",
+        "settings.share" to "Compartir diagnóstico",
     )
 
     private val esMX = mapOf(
@@ -351,6 +375,12 @@ object Strings {
         "signin.approved" to "Aprobado: sincronizando tu biblioteca…",
         "signin.failed" to "No se pudo completar el inicio de sesión.",
         "signin.copied" to "Código copiado",
+        "menu.launcher" to "Usar como launcher predeterminado",
+        "menu.close" to "Cerrar app",
+        "menu.noPass" to "Sin suscripción a Game Pass",
+        "menu.favAdd" to "Agregar a favoritos",
+        "menu.favRemove" to "Quitar de favoritos",
+        "settings.share" to "Compartir diagnóstico",
     )
 
     private val fr = mapOf(
@@ -420,6 +450,12 @@ object Strings {
         "signin.approved" to "Approuvé — synchronisation de la bibliothèque…",
         "signin.failed" to "La connexion n'a pas pu aboutir.",
         "signin.copied" to "Code copié",
+        "menu.launcher" to "Définir comme lanceur par défaut",
+        "menu.close" to "Fermer l'application",
+        "menu.noPass" to "Pas d'abonnement Game Pass",
+        "menu.favAdd" to "Ajouter aux favoris",
+        "menu.favRemove" to "Retirer des favoris",
+        "settings.share" to "Partager le diagnostic",
     )
 
     private val de = mapOf(
@@ -489,6 +525,12 @@ object Strings {
         "signin.approved" to "Bestätigt — Bibliothek wird synchronisiert…",
         "signin.failed" to "Anmeldung konnte nicht abgeschlossen werden.",
         "signin.copied" to "Code kopiert",
+        "menu.launcher" to "Als Standard-Launcher festlegen",
+        "menu.close" to "App schließen",
+        "menu.noPass" to "Kein Game Pass-Abo",
+        "menu.favAdd" to "Zu Favoriten hinzufügen",
+        "menu.favRemove" to "Aus Favoriten entfernen",
+        "settings.share" to "Diagnose teilen",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -557,6 +599,12 @@ object Strings {
         "signin.approved" to "Approvato — sincronizzazione della libreria…",
         "signin.failed" to "Impossibile completare l'accesso.",
         "signin.copied" to "Codice copiato",
+        "menu.launcher" to "Imposta come launcher predefinito",
+        "menu.close" to "Chiudi l'app",
+        "menu.noPass" to "Nessun abbonamento Game Pass",
+        "menu.favAdd" to "Aggiungi ai preferiti",
+        "menu.favRemove" to "Rimuovi dai preferiti",
+        "settings.share" to "Condividi diagnostica",
     )
 
     private val nl = mapOf(
@@ -626,6 +674,12 @@ object Strings {
         "signin.approved" to "Goedgekeurd — bibliotheek wordt gesynchroniseerd…",
         "signin.failed" to "Inloggen kon niet worden voltooid.",
         "signin.copied" to "Code gekopieerd",
+        "menu.launcher" to "Als standaardlauncher gebruiken",
+        "menu.close" to "App sluiten",
+        "menu.noPass" to "Geen Game Pass-abonnement",
+        "menu.favAdd" to "Aan favorieten toevoegen",
+        "menu.favRemove" to "Uit favorieten verwijderen",
+        "settings.share" to "Diagnose delen",
     )
 
     private val da = mapOf(
@@ -695,6 +749,12 @@ object Strings {
         "signin.approved" to "Godkendt — biblioteket synkroniseres…",
         "signin.failed" to "Login kunne ikke gennemføres.",
         "signin.copied" to "Kode kopieret",
+        "menu.launcher" to "Brug som standardlauncher",
+        "menu.close" to "Luk app",
+        "menu.noPass" to "Ingen Game Pass-abonnement",
+        "menu.favAdd" to "Tilføj til favoritter",
+        "menu.favRemove" to "Fjern fra favoritter",
+        "settings.share" to "Del diagnostik",
     )
 
     private val nb = mapOf(
@@ -764,6 +824,12 @@ object Strings {
         "signin.approved" to "Godkjent — biblioteket synkroniseres…",
         "signin.failed" to "Innloggingen kunne ikke fullføres.",
         "signin.copied" to "Kode kopiert",
+        "menu.launcher" to "Bruk som standardlauncher",
+        "menu.close" to "Lukk app",
+        "menu.noPass" to "Ingen Game Pass-abonnement",
+        "menu.favAdd" to "Legg til i favoritter",
+        "menu.favRemove" to "Fjern fra favoritter",
+        "settings.share" to "Del diagnostikk",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -832,6 +898,12 @@ object Strings {
         "signin.approved" to "Godkänt — biblioteket synkroniseras…",
         "signin.failed" to "Inloggningen kunde inte slutföras.",
         "signin.copied" to "Kod kopierad",
+        "menu.launcher" to "Använd som standardstartare",
+        "menu.close" to "Stäng appen",
+        "menu.noPass" to "Inget Game Pass-abonnemang",
+        "menu.favAdd" to "Lägg till i favoriter",
+        "menu.favRemove" to "Ta bort från favoriter",
+        "settings.share" to "Dela diagnostik",
     )
 
     private val fi = mapOf(
@@ -901,6 +973,12 @@ object Strings {
         "signin.approved" to "Hyväksytty — kirjastoa synkronoidaan…",
         "signin.failed" to "Kirjautumista ei voitu suorittaa.",
         "signin.copied" to "Koodi kopioitu",
+        "menu.launcher" to "Käytä oletuskäynnistimenä",
+        "menu.close" to "Sulje sovellus",
+        "menu.noPass" to "Ei Game Pass -tilausta",
+        "menu.favAdd" to "Lisää suosikkeihin",
+        "menu.favRemove" to "Poista suosikeista",
+        "settings.share" to "Jaa diagnostiikka",
     )
 
     private val pl = mapOf(
@@ -970,6 +1048,12 @@ object Strings {
         "signin.approved" to "Zatwierdzono — synchronizacja biblioteki…",
         "signin.failed" to "Nie udało się dokończyć logowania.",
         "signin.copied" to "Kod skopiowany",
+        "menu.launcher" to "Ustaw jako domyślny ekran startowy",
+        "menu.close" to "Zamknij aplikację",
+        "menu.noPass" to "Brak subskrypcji Game Pass",
+        "menu.favAdd" to "Dodaj do ulubionych",
+        "menu.favRemove" to "Usuń z ulubionych",
+        "settings.share" to "Udostępnij diagnostykę",
     )
 
     private val cs = mapOf(
@@ -1039,6 +1123,12 @@ object Strings {
         "signin.approved" to "Schváleno — synchronizace knihovny…",
         "signin.failed" to "Přihlášení se nepodařilo dokončit.",
         "signin.copied" to "Kód kopírován",
+        "menu.launcher" to "Nastavit jako výchozí spouštěč",
+        "menu.close" to "Zavřít aplikaci",
+        "menu.noPass" to "Bez předplatného Game Pass",
+        "menu.favAdd" to "Přidat do oblíbených",
+        "menu.favRemove" to "Odebrat z oblíbených",
+        "settings.share" to "Sdílet diagnostiku",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1107,6 +1197,12 @@ object Strings {
         "signin.approved" to "Schválené — synchronizácia knižnice…",
         "signin.failed" to "Prihlásenie sa nepodarilo dokončiť.",
         "signin.copied" to "Kód kopírovaný",
+        "menu.launcher" to "Nastaviť ako predvolený spúšťač",
+        "menu.close" to "Zavrieť aplikáciu",
+        "menu.noPass" to "Bez predplatného Game Pass",
+        "menu.favAdd" to "Pridať do obľúbených",
+        "menu.favRemove" to "Odstrániť z obľúbených",
+        "settings.share" to "Zdieľať diagnostiku",
     )
 
     private val hu = mapOf(
@@ -1176,6 +1272,12 @@ object Strings {
         "signin.approved" to "Jóváhagyva — könyvtár szinkronizálása…",
         "signin.failed" to "A bejelentkezést nem sikerült befejezni.",
         "signin.copied" to "Kód másolva",
+        "menu.launcher" to "Beállítás alapértelmezett indítónak",
+        "menu.close" to "Alkalmazás bezárása",
+        "menu.noPass" to "Nincs Game Pass-előfizetés",
+        "menu.favAdd" to "Hozzáadás a kedvencekhez",
+        "menu.favRemove" to "Eltávolítás a kedvencekből",
+        "settings.share" to "Diagnosztika megosztása",
     )
 
     private val ro = mapOf(
@@ -1245,6 +1347,12 @@ object Strings {
         "signin.approved" to "Aprobat — se sincronizează biblioteca…",
         "signin.failed" to "Conectarea nu a putut fi finalizată.",
         "signin.copied" to "Cod copiat",
+        "menu.launcher" to "Setează ca launcher implicit",
+        "menu.close" to "Închide aplicația",
+        "menu.noPass" to "Fără abonament Game Pass",
+        "menu.favAdd" to "Adaugă la favorite",
+        "menu.favRemove" to "Elimină din favorite",
+        "settings.share" to "Partajează diagnosticul",
     )
 
     private val bg = mapOf(
@@ -1314,6 +1422,12 @@ object Strings {
         "signin.approved" to "Одобрено — синхронизиране на библиотеката…",
         "signin.failed" to "Влизането не можа да завърши.",
         "signin.copied" to "Кодът е копиран",
+        "menu.launcher" to "Задай като начален екран",
+        "menu.close" to "Затвори приложението",
+        "menu.noPass" to "Без абонамент Game Pass",
+        "menu.favAdd" to "Добави в любими",
+        "menu.favRemove" to "Премахни от любими",
+        "settings.share" to "Сподели диагностиката",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1382,6 +1496,12 @@ object Strings {
         "signin.approved" to "Odobreno — sinkronizacija biblioteke…",
         "signin.failed" to "Prijava nije mogla biti dovršena.",
         "signin.copied" to "Kod kopiran",
+        "menu.launcher" to "Postavi kao zadani pokretač",
+        "menu.close" to "Zatvori aplikaciju",
+        "menu.noPass" to "Bez Game Pass pretplate",
+        "menu.favAdd" to "Dodaj u favorite",
+        "menu.favRemove" to "Ukloni iz favorita",
+        "settings.share" to "Podijeli dijagnostiku",
     )
 
     private val el = mapOf(
@@ -1451,6 +1571,12 @@ object Strings {
         "signin.approved" to "Εγκρίθηκε — συγχρονισμός βιβλιοθήκης…",
         "signin.failed" to "Η σύνδεση δεν μπόρεσε να ολοκληρωθεί.",
         "signin.copied" to "Ο κωδικός αντιγράφηκε",
+        "menu.launcher" to "Ορισμός ως προεπιλεγμένη εκκίνηση",
+        "menu.close" to "Κλείσιμο εφαρμογής",
+        "menu.noPass" to "Χωρίς συνδρομή Game Pass",
+        "menu.favAdd" to "Προσθήκη στα αγαπημένα",
+        "menu.favRemove" to "Αφαίρεση από τα αγαπημένα",
+        "settings.share" to "Κοινή χρήση διαγνωστικών",
     )
 
     private val ru = mapOf(
@@ -1520,6 +1646,12 @@ object Strings {
         "signin.approved" to "Одобрено — синхронизация библиотеки…",
         "signin.failed" to "Не удалось завершить вход.",
         "signin.copied" to "Код скопирован",
+        "menu.launcher" to "Сделать лаунчером по умолчанию",
+        "menu.close" to "Закрыть приложение",
+        "menu.noPass" to "Нет подписки Game Pass",
+        "menu.favAdd" to "Добавить в избранное",
+        "menu.favRemove" to "Удалить из избранного",
+        "settings.share" to "Поделиться диагностикой",
     )
 
     private val uk = mapOf(
@@ -1589,6 +1721,12 @@ object Strings {
         "signin.approved" to "Погоджено — синхронізація бібліотеки…",
         "signin.failed" to "Не вдалося завершити вхід.",
         "signin.copied" to "Код скопійовано",
+        "menu.launcher" to "Зробити лаунчером за замовчуванням",
+        "menu.close" to "Закрити застосунок",
+        "menu.noPass" to "Немає підписки Game Pass",
+        "menu.favAdd" to "Додати до обраного",
+        "menu.favRemove" to "Вилучити з обраного",
+        "settings.share" to "Поділитися діагностикою",
     )
 
     private val tr = mapOf(
@@ -1658,6 +1796,12 @@ object Strings {
         "signin.approved" to "Onaylandı — kitaplık eşitleniyor…",
         "signin.failed" to "Oturum açma tamamlanamadı.",
         "signin.copied" to "Kod kopyalandı",
+        "menu.launcher" to "Varsayılan başlatıcı yap",
+        "menu.close" to "Uygulamayı kapat",
+        "menu.noPass" to "Game Pass aboneliği yok",
+        "menu.favAdd" to "Favorilere ekle",
+        "menu.favRemove" to "Favorilerden çıkar",
+        "settings.share" to "Tanılamayı paylaş",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -1726,6 +1870,12 @@ object Strings {
         "signin.approved" to "承認されました — ライブラリを同期中…",
         "signin.failed" to "サインインを完了できませんでした。",
         "signin.copied" to "コードをコピーしました",
+        "menu.launcher" to "既定のランチャーにする",
+        "menu.close" to "アプリを終了",
+        "menu.noPass" to "Game Pass サブスクなし",
+        "menu.favAdd" to "お気に入りに追加",
+        "menu.favRemove" to "お気に入りから削除",
+        "settings.share" to "診断情報を共有",
     )
 
     private val ko = mapOf(
@@ -1795,6 +1945,12 @@ object Strings {
         "signin.approved" to "승인됨 — 라이브러리 동기화 중…",
         "signin.failed" to "로그인을 완료할 수 없습니다.",
         "signin.copied" to "코드 복사됨",
+        "menu.launcher" to "기본 런처로 설정",
+        "menu.close" to "앱 종료",
+        "menu.noPass" to "Game Pass 구독 없음",
+        "menu.favAdd" to "즐겨찾기에 추가",
+        "menu.favRemove" to "즐겨찾기에서 제거",
+        "settings.share" to "진단 공유",
     )
 
     private val zhHans = mapOf(
@@ -1864,6 +2020,12 @@ object Strings {
         "signin.approved" to "已批准 — 正在同步游戏库…",
         "signin.failed" to "无法完成登录。",
         "signin.copied" to "代码已复制",
+        "menu.launcher" to "设为默认启动器",
+        "menu.close" to "关闭应用",
+        "menu.noPass" to "无 Game Pass 订阅",
+        "menu.favAdd" to "添加到收藏",
+        "menu.favRemove" to "从收藏中移除",
+        "settings.share" to "分享诊断信息",
     )
 
     private val zhHant = mapOf(
@@ -1933,6 +2095,12 @@ object Strings {
         "signin.approved" to "已批准 — 正在同步遊戲庫…",
         "signin.failed" to "無法完成登入。",
         "signin.copied" to "代碼已複製",
+        "menu.launcher" to "設為預設啟動器",
+        "menu.close" to "關閉應用程式",
+        "menu.noPass" to "無 Game Pass 訂閱",
+        "menu.favAdd" to "加入收藏",
+        "menu.favRemove" to "從收藏移除",
+        "settings.share" to "分享診斷資訊",
     )
 
     private val ar = mapOf(
@@ -2002,6 +2170,12 @@ object Strings {
         "signin.approved" to "تمت الموافقة — جارٍ مزامنة مكتبتك…",
         "signin.failed" to "تعذّر إكمال تسجيل الدخول.",
         "signin.copied" to "تم نسخ الرمز",
+        "menu.launcher" to "تعيين كتطبيق افتراضي للبدء",
+        "menu.close" to "إغلاق التطبيق",
+        "menu.noPass" to "لا يوجد اشتراك Game Pass",
+        "menu.favAdd" to "إضافة إلى المفضلة",
+        "menu.favRemove" to "إزالة من المفضلة",
+        "settings.share" to "مشاركة الفحص",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(

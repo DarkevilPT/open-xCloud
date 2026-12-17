@@ -46,6 +46,7 @@ class AuthRepository(context: Context) {
         private const val KEY_REFRESH_TOKEN = "refresh_token"
         private const val KEY_SELECTED_REGION = "selected_region_host"
         private const val KEY_SESSION = "gssv_session"
+        private const val KEY_GAMERTAG = "gamertag"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     }
 
@@ -63,8 +64,11 @@ class AuthRepository(context: Context) {
     }
 
     fun clearAuth() {
-        prefs.edit().remove(KEY_REFRESH_TOKEN).remove(KEY_SESSION).apply()
+        prefs.edit().remove(KEY_REFRESH_TOKEN).remove(KEY_SESSION).remove(KEY_GAMERTAG).apply()
     }
+
+    /** The Xbox Live gamertag seen at the last login, for the account row in the app menu. */
+    fun gamertag(): String? = prefs.getString(KEY_GAMERTAG, null)?.takeIf { it.isNotBlank() }
 
     /**
      * The GSSV session minted by the last login. The token lives about an hour, and refreshing it
@@ -282,10 +286,23 @@ class AuthRepository(context: Context) {
             .header("Referer", "https://www.xbox.com/")
             .post(xblPayload.toString().toRequestBody(JSON_MEDIA))
             .build()
-        val userToken = http.newCall(xblReq).execute().use { resp ->
+        val xbl = http.newCall(xblReq).execute().use { resp ->
             val txt = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) throw IOException("XBL auth failed (${resp.code}): $txt")
-            JSONObject(txt).getString("Token")
+            JSONObject(txt)
+        }
+        val userToken = xbl.getString("Token")
+        val userHash = xbl.optJSONObject("DisplayClaims")
+            ?.optJSONArray("xui")
+            ?.optJSONObject(0)
+            ?.optString("uhs", "")
+            .orEmpty()
+        if (userHash.isNotBlank()) {
+            com.openxcloud.diagnostics.Diagnostics.event("XBL user authenticated")
+            fetchGamertag(userToken, userHash)?.let { tag ->
+                prefs.edit().putString(KEY_GAMERTAG, tag).apply()
+                com.openxcloud.diagnostics.Diagnostics.event("gamertag resolved: $tag")
+            }
         }
 
         // 2. XSTS Authorize for GSSV
@@ -317,6 +334,37 @@ class AuthRepository(context: Context) {
             Log.w(TAG, "xgpuweb failed (${e.message}), trying xgpuwebf2p")
             requestGsToken(gssvXstsToken, "xgpuwebf2p")
         }
+    }
+
+    /**
+     * The gamertag is the one account fact the GSSV token does not carry, and the profile endpoint
+     * accepts the same Xbox Live user token we just minted.
+     */
+    private fun fetchGamertag(userToken: String, userHash: String): String? {
+        val req = Request.Builder()
+            .url("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag")
+            .header("Authorization", "XBL3.0 x=$userHash;$userToken")
+            .header("x-xbl-contract-version", "2")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        return runCatching {
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val settings = JSONObject(resp.body?.string().orEmpty())
+                    .optJSONArray("profileUsers")
+                    ?.optJSONObject(0)
+                    ?.optJSONArray("settings")
+                if (settings == null) return null
+                for (i in 0 until settings.length()) {
+                    val entry = settings.optJSONObject(i)
+                    if (entry != null && entry.optString("id") == "Gamertag") {
+                        return entry.optString("value")
+                    }
+                }
+                return null
+            }
+        }.getOrNull()
     }
 
     private fun requestGsToken(xstsToken: String, offering: String): XCloudSessionAuth {

@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Process
+import android.provider.Settings
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -38,6 +40,7 @@ import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.auth.AuthRepository
 import com.openxcloud.auth.DeviceCodeResponse
 import com.openxcloud.auth.XCloudSessionAuth
+import com.openxcloud.diagnostics.Diagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,6 +74,9 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String = ""
     private var authJob: Job? = null
     private var catalogJob: Job? = null
+    private var expandedSetting: String? = null
+    private var catalogueMillis = -1L
+    private var accountMillis = -1L
     private var link: LinkState = LinkState.LOADING
     private var pendingDeviceCode: DeviceCodeResponse? = null
 
@@ -96,6 +102,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var languageOverlay: FrameLayout
+    private lateinit var appMenuOverlay: FrameLayout
+    private lateinit var gameMenuOverlay: FrameLayout
 
     /** What the bottom-left dot reports: the app's link to Xbox, not the game's stream. */
     private enum class LinkState { LOADING, SYNCED, OFFLINE }
@@ -106,7 +114,7 @@ class MainActivity : AppCompatActivity() {
 
     private val titleAdapter = TitleAdapter(
         onSelect = { title -> onTitleSelected(title) },
-        onToggleFavorite = { title -> toggleFavorite(title) },
+        onLongPress = { title -> showGameMenu(title) },
     )
 
     private fun t(key: String): String = Strings.of(settings.language)(key)
@@ -180,9 +188,13 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(10) }
         }
         topBar.addView(
-            ImageView(this).apply {
+            ImageButton(this).apply {
                 setImageResource(R.drawable.ic_logo)
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.TRANSPARENT)
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(dp(58), dp(40))
+                setOnClickListener { toggleAppMenu(true) }
             },
         )
 
@@ -345,6 +357,9 @@ class MainActivity : AppCompatActivity() {
         bottomLeft.addView(statusRow)
         bottomBar.addView(bottomLeft)
 
+        bottomLeft.isClickable = true
+        bottomLeft.setOnClickListener { toggleSettings(true) }
+
         bottomBar.addView(glyphHint("A", t("play")))
         bottomBar.addView(glyphHint("X", t("search.hint").substringBefore(' ')))
         bottomBar.addView(glyphHint("Y", t("settings")))
@@ -353,6 +368,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
+        root.addView(buildAppMenuOverlay())
+        root.addView(buildGameMenuOverlay())
         setContentView(root)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -617,6 +634,235 @@ class MainActivity : AppCompatActivity() {
         settingsOverlay.visibility = if (open) View.VISIBLE else View.GONE
     }
 
+    // ---------------------------------------------------------------- app menu
+
+    private fun buildAppMenuOverlay(): FrameLayout {
+        appMenuOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#6604070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setOnClickListener { toggleAppMenu(false) }
+        }
+        return appMenuOverlay
+    }
+
+    private fun toggleAppMenu(open: Boolean) {
+        if (open) {
+            appMenuOverlay.removeAllViews()
+            appMenuOverlay.addView(buildAppMenuCard())
+        }
+        appMenuOverlay.visibility = if (open) View.VISIBLE else View.GONE
+    }
+
+    private fun buildAppMenuCard(): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBackground(focused = true, fill = "#0B121B", strokeColor = "#1F7A3A")
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = FrameLayout.LayoutParams(
+                minOf(dp(320), resources.displayMetrics.widthPixels - 2 * edge()),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                leftMargin = edge()
+                topMargin = dp(60)
+            }
+        }
+        val signedIn = sessionAuth != null
+        card.addView(
+            menuRow(
+                title = if (signedIn) authRepo.gamertag() ?: t("settings.account") else t("signin"),
+                subtitle = when {
+                    !signedIn -> t("settings.notsigned")
+                    launchIds.isNotEmpty() -> "Game Pass Ultimate"
+                    else -> t("menu.noPass")
+                },
+            ) {
+                toggleAppMenu(false)
+                if (signedIn) toggleSettings(true) else startSignIn()
+            },
+        )
+        card.addView(menuRow(t("menu.launcher")) { openDefaultLauncherSettings() })
+        card.addView(menuRow(t("settings")) { toggleAppMenu(false); toggleSettings(true) })
+        card.addView(menuRow(t("menu.close")) { closeApp() })
+        return card
+    }
+
+    private fun menuRow(title: String, subtitle: String? = null, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            background = cardBackground(focused = false, fill = "#111A26")
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6) }
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 15f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#E9EFF7"))
+                },
+            )
+            if (!subtitle.isNullOrBlank()) {
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = subtitle
+                        textSize = 11.5f
+                        setTextColor(Color.parseColor("#7C8BA1"))
+                        setPadding(0, dp(2), 0, 0)
+                    },
+                )
+            }
+            setOnClickListener { onClick() }
+        }
+
+    /** The system owns the launcher choice; the best an app can do is open that screen. */
+    private fun openDefaultLauncherSettings() {
+        toggleAppMenu(false)
+        val options = listOf(
+            Intent(Settings.ACTION_HOME_SETTINGS),
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+        )
+        for (option in options) {
+            if (runCatching { startActivity(option) }.isSuccess) return
+        }
+        Toast.makeText(this, t("menu.launcher"), Toast.LENGTH_LONG).show()
+    }
+
+    private fun closeApp() {
+        finishAffinity()
+        Process.killProcess(Process.myPid())
+    }
+
+    // ---------------------------------------------------------------- game menu
+
+    private fun buildGameMenuOverlay(): FrameLayout {
+        gameMenuOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#8804070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setOnClickListener { hideGameMenu() }
+        }
+        return gameMenuOverlay
+    }
+
+    private fun hideGameMenu() {
+        gameMenuOverlay.visibility = View.GONE
+        gameMenuOverlay.removeAllViews()
+    }
+
+    private fun showGameMenu(title: CloudTitle) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBackground(focused = true, fill = "#0B121B", strokeColor = "#1F7A3A")
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            layoutParams = FrameLayout.LayoutParams(
+                minOf(dp(320), resources.displayMetrics.widthPixels - 2 * edge()),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+        }
+        card.addView(
+            TextView(this).apply {
+                text = title.name
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#F1F5F9"))
+                setPadding(0, 0, 0, dp(10))
+            },
+        )
+        card.addView(menuRow(t("play")) { hideGameMenu(); onTitleSelected(title) })
+        val isFavorite = title.productId in favoriteIds
+        card.addView(
+            menuRow(if (isFavorite) t("menu.favRemove") else t("menu.favAdd")) {
+                hideGameMenu()
+                toggleFavorite(title)
+            },
+        )
+        card.addView(menuRow(t("back")) { hideGameMenu() })
+        gameMenuOverlay.removeAllViews()
+        gameMenuOverlay.addView(card)
+        gameMenuOverlay.visibility = View.VISIBLE
+    }
+
+    // ---------------------------------------------------------------- settings dropdown
+
+    private fun settingsDropdown(
+        key: String,
+        label: String,
+        value: String,
+        options: List<Pair<String, String>>,
+        selected: String,
+        onSelect: (String) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = cardBackground(focused = false, fill = "#0D141D")
+        setPadding(dp(16), dp(14), dp(16), dp(6))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(6) }
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = label
+                        textSize = 15f
+                        setTextColor(Color.parseColor("#E6ECF5"))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        )
+                    },
+                )
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = value + if (expandedSetting == key) "  ▴" else "  ▾"
+                        textSize = 13f
+                        setTextColor(Color.parseColor("#7BE33A"))
+                    },
+                )
+                setOnClickListener {
+                    expandedSetting = if (expandedSetting == key) null else key
+                    toggleSettings(true)
+                }
+            },
+        )
+        if (expandedSetting == key) {
+            options.forEach { (id, optionLabel) ->
+                addView(
+                    TextView(this@MainActivity).apply {
+                        val active = id == selected
+                        text = optionLabel
+                        textSize = 14f
+                        setPadding(dp(2), dp(10), dp(2), dp(10))
+                        setTextColor(Color.parseColor(if (active) "#7BE33A" else "#C6D0DC"))
+                        isClickable = true
+                        setOnClickListener {
+                            expandedSetting = null
+                            onSelect(id)
+                            toggleSettings(true)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
     private fun buildSettingsOverlayContent(): View {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val column = LinearLayout(this).apply {
@@ -634,16 +880,24 @@ class MainActivity : AppCompatActivity() {
         )
         column.addView(sectionHeader(t("settings.stream")))
         column.addView(
-            settingsRow(t("settings.quality"), settings.quality.label) {
-                settings.quality = StreamQuality.entries[(settings.quality.ordinal + 1) % StreamQuality.entries.size]
-                toggleSettings(true)
+            settingsDropdown(
+                key = "quality",
+                label = t("settings.quality"),
+                value = settings.quality.label,
+                options = StreamQuality.entries.map { it.name to it.label },
+                selected = settings.quality.name,
+            ) { name ->
+                settings.quality = StreamQuality.entries.first { it.name == name }
             },
         )
         column.addView(
-            settingsRow(t("settings.region"), regionLabel()) {
-                cycleRegion()
-                toggleSettings(true)
-            },
+            settingsDropdown(
+                key = "region",
+                label = t("settings.region"),
+                value = regionLabel(),
+                options = sessionAuth?.regions?.map { it.baseUri to it.name }.orEmpty(),
+                selected = sessionAuth?.host.orEmpty(),
+            ) { baseUri -> selectRegion(baseUri) },
         )
         column.addView(
             settingsToggle(t("settings.hud"), settings.hudEnabled) {
@@ -682,12 +936,16 @@ class MainActivity : AppCompatActivity() {
             },
         )
         column.addView(
-            settingsRow(t("settings.market"), marketLabel()) {
-                val options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE")
-                val index = options.indexOfFirst { it == settings.market }.coerceAtLeast(0)
-                settings.market = options[(index + 1) % options.size]
+            settingsDropdown(
+                key = "market",
+                label = t("settings.market"),
+                value = marketLabel(),
+                options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE", "MX", "IT", "JP", "KR")
+                    .map { code -> code to (if (code == "auto") t("settings.region.auto") else code) },
+                selected = settings.market,
+            ) { code ->
+                settings.market = code
                 loadCatalogue()
-                toggleSettings(true)
             },
         )
         column.addView(sectionHeader(t("settings.account")))
@@ -723,6 +981,14 @@ class MainActivity : AppCompatActivity() {
             },
         )
         column.addView(
+            makePill(t("settings.share")) { shareDiagnostics() }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+            },
+        )
+        column.addView(
             makePill(t("settings.copy")) {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
@@ -755,18 +1021,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun diagnosticsText(): String = buildString {
-        appendLine("signedIn=" + (sessionAuth != null))
+        appendLine("open-xCloud diagnostics")
+        appendLine("time=" + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+            .format(java.util.Date()))
+        appendLine("app=" + runCatching {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            "${info.versionName} (${info.longVersionCode})"
+        }.getOrElse { "-" })
+        appendLine("device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+            " / Android " + android.os.Build.VERSION.RELEASE + " (sdk " + android.os.Build.VERSION.SDK_INT + ")")
+        appendLine("locale=" + java.util.Locale.getDefault().toLanguageTag() +
+            " appLanguage=" + settings.language.tag + " market=" + settings.resolvedMarket())
+        appendLine("settings=quality:" + settings.quality.name + " hud:" + settings.hudEnabled +
+            " rumble:" + settings.rumbleEnabled + " deadzone:" + settings.deadzone +
+            " fit:" + settings.fit.name)
+        appendLine("signedIn=" + (sessionAuth != null) + " gamertag=" + (authRepo.gamertag() ?: "-"))
         appendLine("regionHost=" + (sessionAuth?.host ?: "-"))
         appendLine("titleHost=" + api.lastWorkingHost.ifBlank { "-" })
         appendLine("regions=" + (sessionAuth?.regions?.size ?: 0))
-        appendLine("catalog=" + allTitles.size)
-        appendLine("accountTitles=" + accountTitleCount)
-        appendLine("launchIds=" + launchIds.size)
-        appendLine("recent=" + recentTitles.size)
+        appendLine("catalog=" + allTitles.size + " accountTitles=" + accountTitleCount +
+            " launchIds=" + launchIds.size + " recent=" + recentTitles.size)
+        appendLine("timings=catalogue:" + catalogueMillis + "ms account:" + accountMillis + "ms")
         appendLine("authError=" + lastAuthError.ifBlank { "-" })
         appendLine("titlesError=" + lastAccountError.ifBlank { "-" })
         val crash = com.openxcloud.OpenXCloudApp.last(this@MainActivity)
-        append("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
+        appendLine("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
+        appendLine("events:")
+        Diagnostics.lines().forEach { appendLine("  " + it) }
+    }
+
+    private fun shareDiagnostics() {
+        val file = runCatching { Diagnostics.export(this, diagnosticsText()) }.getOrNull()
+        if (file == null) {
+            Toast.makeText(this, t("settings.copied"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = Diagnostics.shareUri(this, file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "open-xCloud diagnostics")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { startActivity(Intent.createChooser(send, t("settings.share"))) }
+            .onFailure { Toast.makeText(this, file.absolutePath, Toast.LENGTH_LONG).show() }
     }
 
     private fun sectionHeader(label: String): TextView = TextView(this).apply {
@@ -825,7 +1123,7 @@ class MainActivity : AppCompatActivity() {
             )
             addView(
                 TextView(this@MainActivity).apply {
-                    text = if (checked) "ON" else "OFF"
+                    text = if (checked) t("on") else t("off")
                     textSize = 13f
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(if (checked) Color.parseColor("#7BE33A") else Color.parseColor("#5F7188"))
@@ -839,6 +1137,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadCatalogue() {
         catalogJob?.cancel()
         catalogJob = scope.launch {
+            val started = System.currentTimeMillis()
             if (allTitles.isEmpty()) {
                 emptyState.visibility = View.GONE
                 grid.visibility = View.GONE
@@ -857,10 +1156,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 allTitles = titles
                 libraryCache.saveCatalog(catalogueKey(), titles)
+                catalogueMillis = System.currentTimeMillis() - started
+                Diagnostics.event("catalogue loaded: ${titles.size} titles in ${catalogueMillis}ms")
                 paintLink(LinkState.SYNCED)
                 showLibrary()
             } catch (e: Exception) {
                 headerStatus.text = e.message ?: t("stream.failed")
+                Diagnostics.event("catalogue failed: ${e.message}")
                 paintLink(LinkState.OFFLINE)
                 if (allTitles.isEmpty()) {
                     emptyState.visibility = View.VISIBLE
@@ -975,6 +1277,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val quality = settings.quality
+        Diagnostics.event("launching ${title.name} (${launchTitleId}) on ${api.lastWorkingHost.ifBlank { auth.host }}")
         val intent = Intent(this, StreamActivity::class.java).apply {
             putExtra(
                 StreamActivity.EXTRA_HOST,
@@ -1022,10 +1325,14 @@ class MainActivity : AppCompatActivity() {
         authJob?.cancel()
         authJob = scope.launch {
             headerStatus.text = t("status.silent")
+            val started = System.currentTimeMillis()
+            Diagnostics.event("silent sign-in started")
             try {
                 val auth = authRepo.refreshAndLogin()
+                Diagnostics.event("silent sign-in finished in ${System.currentTimeMillis() - started}ms on ${auth.host}")
                 onAuthenticated(auth)
             } catch (e: Exception) {
+                Diagnostics.event("silent sign-in failed: ${e.message}")
                 headerStatus.text = t("status.notsigned")
             }
         }
@@ -1037,6 +1344,7 @@ class MainActivity : AppCompatActivity() {
         authCodeText.text = "········"
         authStatusText.text = t("signin.contacting")
         authRetryBtn.visibility = View.GONE
+        Diagnostics.event("device code sign-in started")
         authJob = scope.launch {
             try {
                 val dc = authRepo.startDeviceCodeAuth()
@@ -1046,9 +1354,11 @@ class MainActivity : AppCompatActivity() {
                 val auth = authRepo.pollDeviceCodeAndLogin(dc)
                 authStatusText.text = t("signin.approved")
                 signInOverlay.visibility = View.GONE
+                Diagnostics.event("device code approved, session on ${auth.host}")
                 onAuthenticated(auth)
             } catch (e: Exception) {
                 lastAuthError = e.message.orEmpty()
+                Diagnostics.event("device code sign-in failed: ${e.message}")
                 authStatusText.text = "${t("signin.failed")}\n${lastAuthError}"
                 headerStatus.text = "login: " + lastAuthError.take(70)
                 authRetryBtn.visibility = View.VISIBLE
@@ -1071,8 +1381,12 @@ class MainActivity : AppCompatActivity() {
         }
         headerStatus.text = t("status.loading")
         paintLink(LinkState.LOADING)
+        val started = System.currentTimeMillis()
+        Diagnostics.event("account sync started on ${auth.host}")
         runCatching { api.fetchTitles(auth.host, auth.gsToken) }
             .onSuccess { accountTitles ->
+                accountMillis = System.currentTimeMillis() - started
+                Diagnostics.event("account library: ${accountTitles.size} titles in ${accountMillis}ms")
                 libraryCache.saveAccount(accountTitles)
                 applyAccountTitles(accountTitles)
                 if (accountTitles.isNotEmpty()) {
@@ -1085,6 +1399,7 @@ class MainActivity : AppCompatActivity() {
             }
             .onFailure { failure ->
                 lastAccountError = failure.message.orEmpty()
+                Diagnostics.event("account sync failed: ${failure.message}")
                 paintLink(LinkState.OFFLINE)
             }
         if (allTitles.isEmpty()) loadCatalogue() else applyFilter()
@@ -1114,15 +1429,14 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, t("signin.copied"), Toast.LENGTH_SHORT).show()
     }
 
-    private fun cycleRegion() {
+    private fun selectRegion(baseUri: String) {
         val auth = sessionAuth ?: return
-        if (auth.regions.isEmpty()) return
-        val current = auth.regions.indexOfFirst { it.baseUri == auth.host }
-        val next = auth.regions[(current + 1) % auth.regions.size]
-        settings.regionHost = next.baseUri
-        authRepo.setPreferredRegionHost(next.baseUri)
-        sessionAuth = auth.copy(host = next.baseUri)
+        settings.regionHost = baseUri
+        authRepo.setPreferredRegionHost(baseUri)
+        sessionAuth = auth.copy(host = baseUri)
+        Diagnostics.event("region selected: $baseUri")
         updateAccountButton()
+        applyFilter()
     }
 
     private fun regionLabel(): String = sessionAuth?.regions
@@ -1181,7 +1495,7 @@ class MainActivity : AppCompatActivity() {
 
     private inner class TitleAdapter(
         private val onSelect: (CloudTitle) -> Unit,
-        private val onToggleFavorite: (CloudTitle) -> Unit,
+        private val onLongPress: (CloudTitle) -> Unit,
     ) : RecyclerView.Adapter<TitleAdapter.VH>() {
 
         private var items: List<CloudTitle> = emptyList()
@@ -1200,25 +1514,18 @@ class MainActivity : AppCompatActivity() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val widthPx = resources.displayMetrics.widthPixels - 2 * edge() - 2 * gridSpanCount() * dp(5)
             val cardWidth = (widthPx / gridSpanCount()).coerceAtLeast(dp(90))
-            val posterHeight = (cardWidth * 1.46f).toInt()
 
-            val column = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
+            // A square cover with its name inside the frame, so the grid reads as one wall of art.
+            val card = FrameLayout(parent.context).apply {
+                background = cardBackground(focused = false, fill = "#0D1420", strokeColor = "#233046")
+                clipToOutline = true
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    cardWidth,
                 ).apply { setMargins(dp(5), dp(6), dp(5), dp(10)) }
-            }
-
-            val poster = FrameLayout(parent.context).apply {
-                background = cardBackground(focused = false, fill = "#0D1420", strokeColor = "#233046")
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    posterHeight,
-                )
             }
             val img = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1228,53 +1535,52 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
-            poster.addView(img)
-
-            column.addView(poster)
+            card.addView(img)
 
             val caption = TextView(parent.context).apply {
                 textSize = 12f
-                maxLines = 1
+                maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
-                letterSpacing = 0.04f
-                setTextColor(Color.parseColor("#E9EFF7"))
-                setPadding(dp(2), dp(8), dp(2), 0)
+                letterSpacing = 0.03f
+                setTextColor(Color.parseColor("#F5F8FC"))
+                background = GradientDrawable().apply { setColor(Color.parseColor("#CC0B1220")) }
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM,
+                )
             }
-            column.addView(caption)
+            card.addView(caption)
 
-            return VH(column, poster, img, caption)
+            return VH(card, img, caption)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             val isFav = item.productId in favs
-            val prefix = when {
-                isFav -> "♥ "
-                item.isRecent -> "★ "
-                else -> ""
-            }
-            holder.label.text = "$prefix${item.name}".uppercase()
+            holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
             val startable = !signedIn || item.productId in launchable
             holder.card.alpha = if (startable) 1f else 0.45f
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
-                holder.poster.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
-                holder.card.scaleX = if (hasFocus) 1.05f else 1.0f
-                holder.card.scaleY = if (hasFocus) 1.05f else 1.0f
+                holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
+                holder.card.scaleX = if (hasFocus) 1.03f else 1.0f
+                holder.card.scaleY = if (hasFocus) 1.03f else 1.0f
             }
             holder.card.setOnClickListener { onSelect(item) }
             holder.card.setOnLongClickListener {
-                onToggleFavorite(item)
+                onLongPress(item)
                 true
             }
             holder.card.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN &&
                     (keyCode == KeyEvent.KEYCODE_BUTTON_Y || keyCode == KeyEvent.KEYCODE_MENU)
                 ) {
-                    onToggleFavorite(item)
+                    onLongPress(item)
                     true
                 } else {
                     false
@@ -1285,8 +1591,7 @@ class MainActivity : AppCompatActivity() {
         override fun getItemCount(): Int = items.size
 
         inner class VH(
-            val card: LinearLayout,
-            val poster: FrameLayout,
+            val card: FrameLayout,
             val image: ImageView,
             val label: TextView,
         ) : RecyclerView.ViewHolder(card)
