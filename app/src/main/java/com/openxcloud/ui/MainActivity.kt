@@ -140,6 +140,10 @@ class MainActivity : AppCompatActivity() {
         } else if (authRepo.hasSavedRefreshToken()) {
             silentSignIn()
         }
+        if (sessionAuth != null && authRepo.gamertag() == null) {
+            // Accounts that signed in before the gamertag was collected get it on this launch.
+            scope.launch { runCatching { authRepo.resolveGamertag() } }
+        }
     }
 
     private fun catalogueKey(): String =
@@ -1370,6 +1374,7 @@ class MainActivity : AppCompatActivity() {
     private suspend fun onAuthenticated(auth: XCloudSessionAuth) {
         sessionAuth = auth
         runCatching { updateAccountButton() }
+        if (authRepo.gamertag() == null) runCatching { authRepo.resolveGamertag() }
         // The account list from the last launch is enough to make tiles launchable straight away;
         // the network answer only has to confirm it.
         if (launchIds.isEmpty()) {

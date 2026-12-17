@@ -268,6 +268,76 @@ class AuthRepository(context: Context) {
         }
     }
 
+    /**
+     * The gamertag for an account that signed in before it was collected, without minting a whole
+     * new GSSV session for it.
+     */
+    suspend fun resolveGamertag(): String? = withContext(Dispatchers.IO) {
+        val refreshToken = prefs.getString(KEY_REFRESH_TOKEN, null) ?: return@withContext null
+        val body = FormBody.Builder()
+            .add("client_id", CLIENT_ID)
+            .add("grant_type", "refresh_token")
+            .add("refresh_token", refreshToken)
+            .add("scope", SCOPE)
+            .build()
+        val req = Request.Builder()
+            .url("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+            .post(body)
+            .build()
+        val accessToken = runCatching {
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val json = JSONObject(resp.body?.string().orEmpty())
+                val newRefresh = json.optString("refresh_token", "")
+                if (newRefresh.isNotBlank()) {
+                    prefs.edit().putString(KEY_REFRESH_TOKEN, newRefresh).apply()
+                }
+                json.optString("access_token", null)
+            }
+        }.getOrNull()
+        if (accessToken.isNullOrBlank()) {
+            com.openxcloud.diagnostics.Diagnostics.event("gamertag lookup: no access token")
+            return@withContext null
+        }
+        val (userToken, userHash) = xblUserToken(accessToken)
+        val tag = fetchGamertag(userToken, userHash)
+        if (tag != null) prefs.edit().putString(KEY_GAMERTAG, tag).apply()
+        com.openxcloud.diagnostics.Diagnostics.event("gamertag lookup: ${tag ?: "failed"}")
+        tag
+    }
+
+    /** Xbox Live user authenticate: the token and its user hash (uhs). */
+    private fun xblUserToken(msaAccessToken: String): Pair<String, String> {
+        val payload = JSONObject().apply {
+            put("Properties", JSONObject().apply {
+                put("AuthMethod", "RPS")
+                put("RpsTicket", "d=$msaAccessToken")
+                put("SiteName", "user.auth.xboxlive.com")
+            })
+            put("RelyingParty", "http://auth.xboxlive.com")
+            put("TokenType", "JWT")
+        }
+        val req = Request.Builder()
+            .url("https://user.auth.xboxlive.com/user/authenticate")
+            .header("x-xbl-contract-version", "1")
+            .header("Origin", "https://www.xbox.com")
+            .header("Referer", "https://www.xbox.com/")
+            .post(payload.toString().toRequestBody(JSON_MEDIA))
+            .build()
+        return http.newCall(req).execute().use { resp ->
+            val txt = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw IOException("XBL auth failed (${resp.code}): $txt")
+            val json = JSONObject(txt)
+            val token = json.getString("Token")
+            val hash = json.optJSONObject("DisplayClaims")
+                ?.optJSONArray("xui")
+                ?.optJSONObject(0)
+                ?.optString("uhs", "")
+                .orEmpty()
+            token to hash
+        }
+    }
+
     private fun exchangeAccessTokenForXCloud(msaAccessToken: String): XCloudSessionAuth {
         // 1. Xbox Live User Authenticate
         val xblPayload = JSONObject().apply {
