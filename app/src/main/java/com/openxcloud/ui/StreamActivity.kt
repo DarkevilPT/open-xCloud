@@ -74,7 +74,7 @@ class StreamActivity : AppCompatActivity() {
     private var host = ""
     private var gsToken = ""
     private var sessionPath: String? = null
-    private var hudVisible = intent.getBooleanExtra(EXTRA_HUD, true)
+    private var hudVisible = true
     private var exiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,16 +82,17 @@ class StreamActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         runCatching { window.setSustainedPerformanceMode(true) }
 
-        host = intent.getStringExtra(EXTRA_HOST).orEmpty()
-        gsToken = intent.getStringExtra(EXTRA_GS_TOKEN).orEmpty()
-        val titleId = intent.getStringExtra(EXTRA_TITLE_ID).orEmpty()
-        val titleName = intent.getStringExtra(EXTRA_TITLE_NAME).orEmpty()
-        val width = intent.getIntExtra(EXTRA_WIDTH, 1920)
-        val height = intent.getIntExtra(EXTRA_HEIGHT, 1080)
-        val bitrateKbps = intent.getIntExtra(EXTRA_BITRATE_KBPS, 12000)
+        hudVisible = intent?.getBooleanExtra(EXTRA_HUD, true) ?: true
+        host = intent?.getStringExtra(EXTRA_HOST).orEmpty()
+        gsToken = intent?.getStringExtra(EXTRA_GS_TOKEN).orEmpty()
+        val titleId = intent?.getStringExtra(EXTRA_TITLE_ID).orEmpty()
+        val titleName = intent?.getStringExtra(EXTRA_TITLE_NAME).orEmpty()
+        val width = intent?.getIntExtra(EXTRA_WIDTH, 1920) ?: 1920
+        val height = intent?.getIntExtra(EXTRA_HEIGHT, 1080) ?: 1080
+        val bitrateKbps = intent?.getIntExtra(EXTRA_BITRATE_KBPS, 12000) ?: 12000
 
         inputHandler = GamepadInputHandler(
-            stickDeadzone = intent.getFloatExtra(EXTRA_DEADZONE, 0.06f),
+            stickDeadzone = intent?.getFloatExtra(EXTRA_DEADZONE, 0.06f) ?: 0.06f,
         ) {
             runOnUiThread { if (!exiting) toggleMenuOverlay() }
         }
@@ -118,7 +119,7 @@ class StreamActivity : AppCompatActivity() {
             width = width,
             height = height,
             maxBitrateKbps = bitrateKbps,
-            rumbleEnabled = intent.getBooleanExtra(EXTRA_RUMBLE, true),
+            rumbleEnabled = intent?.getBooleanExtra(EXTRA_RUMBLE, true) ?: true,
             isHudEnabled = { hudVisible || menuOverlay.visibility == View.VISIBLE },
             onStatus = { msg -> runOnUiThread { updateStatus(msg) } },
             onStats = { stats -> runOnUiThread { renderHud(stats) } },
