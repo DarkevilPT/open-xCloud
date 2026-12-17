@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private val launchIds = HashMap<String, String>()
     private var accountTitleCount = 0
     private var lastAccountError = ""
+    private var lastAuthError = ""
     private var favoriteIds: Set<String> = emptySet()
     private var filterMode: LibraryFilterMode = LibraryFilterMode.ALL
     private var searchQuery: String = ""
@@ -602,6 +603,28 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
+        column.addView(sectionHeader("Diagnóstico"))
+        column.addView(
+            TextView(this).apply {
+                text = diagnosticsText()
+                textSize = 11.5f
+                setTextColor(Color.parseColor("#8B99AD"))
+                typeface = android.graphics.Typeface.MONOSPACE
+                setPadding(dp(4), dp(4), dp(4), dp(8))
+            },
+        )
+        column.addView(
+            makePill("Copiar diagnóstico") {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
+                Toast.makeText(this@MainActivity, "Copiado", Toast.LENGTH_SHORT).show()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(10) }
+            },
+        )
         column.addView(
             TextView(this).apply {
                 text = t("settings.about")
@@ -620,6 +643,19 @@ class MainActivity : AppCompatActivity() {
         )
         scroll.addView(column)
         return scroll
+    }
+
+    private fun diagnosticsText(): String = buildString {
+        appendLine("signedIn=" + (sessionAuth != null))
+        appendLine("regionHost=" + (sessionAuth?.host ?: "-"))
+        appendLine("titleHost=" + api.lastWorkingHost.ifBlank { "-" })
+        appendLine("regions=" + (sessionAuth?.regions?.size ?: 0))
+        appendLine("catalog=" + allTitles.size)
+        appendLine("accountTitles=" + accountTitleCount)
+        appendLine("launchIds=" + launchIds.size)
+        appendLine("recent=" + recentTitles.size)
+        appendLine("authError=" + lastAuthError.ifBlank { "-" })
+        append("titlesError=" + lastAccountError.ifBlank { "-" })
     }
 
     private fun sectionHeader(label: String): TextView = TextView(this).apply {
@@ -857,7 +893,9 @@ class MainActivity : AppCompatActivity() {
                 signInOverlay.visibility = View.GONE
                 onAuthenticated(auth)
             } catch (e: Exception) {
-                authStatusText.text = "${t("signin.failed")}\n${e.message.orEmpty()}"
+                lastAuthError = e.message.orEmpty()
+                authStatusText.text = "${t("signin.failed")}\n${lastAuthError}"
+                headerStatus.text = "login: " + lastAuthError.take(70)
                 authRetryBtn.visibility = View.VISIBLE
                 pendingDeviceCode = null
             }
