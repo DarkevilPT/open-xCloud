@@ -82,6 +82,7 @@ object Strings {
         "menu.favAdd" to "Add to favourites",
         "menu.favRemove" to "Remove from favourites",
         "settings.share" to "Share diagnostics",
+        "stream.hideBars" to "Hide status bar",
     )
 
     private val ptBR = mapOf(
@@ -157,6 +158,7 @@ object Strings {
         "menu.favAdd" to "Adicionar aos favoritos",
         "menu.favRemove" to "Remover dos favoritos",
         "settings.share" to "Compartilhar diagnóstico",
+        "stream.hideBars" to "Ocultar barra de status",
     )
 
     private val ptPT = mapOf(
@@ -232,6 +234,7 @@ object Strings {
         "menu.favAdd" to "Adicionar aos favoritos",
         "menu.favRemove" to "Remover dos favoritos",
         "settings.share" to "Partilhar diagnóstico",
+        "stream.hideBars" to "Ocultar barra de estado",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -306,6 +309,7 @@ object Strings {
         "menu.favAdd" to "Añadir a favoritos",
         "menu.favRemove" to "Quitar de favoritos",
         "settings.share" to "Compartir diagnóstico",
+        "stream.hideBars" to "Ocultar barra de estado",
     )
 
     private val esMX = mapOf(
@@ -381,6 +385,7 @@ object Strings {
         "menu.favAdd" to "Agregar a favoritos",
         "menu.favRemove" to "Quitar de favoritos",
         "settings.share" to "Compartir diagnóstico",
+        "stream.hideBars" to "Ocultar barra de estado",
     )
 
     private val fr = mapOf(
@@ -456,6 +461,7 @@ object Strings {
         "menu.favAdd" to "Ajouter aux favoris",
         "menu.favRemove" to "Retirer des favoris",
         "settings.share" to "Partager le diagnostic",
+        "stream.hideBars" to "Masquer la barre d'état",
     )
 
     private val de = mapOf(
@@ -531,6 +537,7 @@ object Strings {
         "menu.favAdd" to "Zu Favoriten hinzufügen",
         "menu.favRemove" to "Aus Favoriten entfernen",
         "settings.share" to "Diagnose teilen",
+        "stream.hideBars" to "Statusleiste ausblenden",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -605,6 +612,7 @@ object Strings {
         "menu.favAdd" to "Aggiungi ai preferiti",
         "menu.favRemove" to "Rimuovi dai preferiti",
         "settings.share" to "Condividi diagnostica",
+        "stream.hideBars" to "Nascondi la barra di stato",
     )
 
     private val nl = mapOf(
@@ -680,6 +688,7 @@ object Strings {
         "menu.favAdd" to "Aan favorieten toevoegen",
         "menu.favRemove" to "Uit favorieten verwijderen",
         "settings.share" to "Diagnose delen",
+        "stream.hideBars" to "Statusbalk verbergen",
     )
 
     private val da = mapOf(
@@ -755,6 +764,7 @@ object Strings {
         "menu.favAdd" to "Tilføj til favoritter",
         "menu.favRemove" to "Fjern fra favoritter",
         "settings.share" to "Del diagnostik",
+        "stream.hideBars" to "Skjul statuslinje",
     )
 
     private val nb = mapOf(
@@ -830,6 +840,7 @@ object Strings {
         "menu.favAdd" to "Legg til i favoritter",
         "menu.favRemove" to "Fjern fra favoritter",
         "settings.share" to "Del diagnostikk",
+        "stream.hideBars" to "Skjul statuslinje",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -904,6 +915,7 @@ object Strings {
         "menu.favAdd" to "Lägg till i favoriter",
         "menu.favRemove" to "Ta bort från favoriter",
         "settings.share" to "Dela diagnostik",
+        "stream.hideBars" to "Dölj statusfältet",
     )
 
     private val fi = mapOf(
@@ -979,6 +991,7 @@ object Strings {
         "menu.favAdd" to "Lisää suosikkeihin",
         "menu.favRemove" to "Poista suosikeista",
         "settings.share" to "Jaa diagnostiikka",
+        "stream.hideBars" to "Piilota tilapalkki",
     )
 
     private val pl = mapOf(
@@ -1054,6 +1067,7 @@ object Strings {
         "menu.favAdd" to "Dodaj do ulubionych",
         "menu.favRemove" to "Usuń z ulubionych",
         "settings.share" to "Udostępnij diagnostykę",
+        "stream.hideBars" to "Ukryj pasek stanu",
     )
 
     private val cs = mapOf(
@@ -1129,6 +1143,7 @@ object Strings {
         "menu.favAdd" to "Přidat do oblíbených",
         "menu.favRemove" to "Odebrat z oblíbených",
         "settings.share" to "Sdílet diagnostiku",
+        "stream.hideBars" to "Skrýt stavový řádek",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1203,6 +1218,7 @@ object Strings {
         "menu.favAdd" to "Pridať do obľúbených",
         "menu.favRemove" to "Odstrániť z obľúbených",
         "settings.share" to "Zdieľať diagnostiku",
+        "stream.hideBars" to "Skryť stavový riadok",
     )
 
     private val hu = mapOf(
@@ -1278,6 +1294,7 @@ object Strings {
         "menu.favAdd" to "Hozzáadás a kedvencekhez",
         "menu.favRemove" to "Eltávolítás a kedvencekből",
         "settings.share" to "Diagnosztika megosztása",
+        "stream.hideBars" to "Állapotsáv elrejtése",
     )
 
     private val ro = mapOf(
@@ -1353,6 +1370,7 @@ object Strings {
         "menu.favAdd" to "Adaugă la favorite",
         "menu.favRemove" to "Elimină din favorite",
         "settings.share" to "Partajează diagnosticul",
+        "stream.hideBars" to "Ascunde bara de stare",
     )
 
     private val bg = mapOf(
@@ -1428,6 +1446,7 @@ object Strings {
         "menu.favAdd" to "Добави в любими",
         "menu.favRemove" to "Премахни от любими",
         "settings.share" to "Сподели диагностиката",
+        "stream.hideBars" to "Скрий лентата за състояние",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1502,6 +1521,7 @@ object Strings {
         "menu.favAdd" to "Dodaj u favorite",
         "menu.favRemove" to "Ukloni iz favorita",
         "settings.share" to "Podijeli dijagnostiku",
+        "stream.hideBars" to "Sakrij statusnu traku",
     )
 
     private val el = mapOf(
@@ -1577,6 +1597,7 @@ object Strings {
         "menu.favAdd" to "Προσθήκη στα αγαπημένα",
         "menu.favRemove" to "Αφαίρεση από τα αγαπημένα",
         "settings.share" to "Κοινή χρήση διαγνωστικών",
+        "stream.hideBars" to "Απόκρυψη γραμμής κατάστασης",
     )
 
     private val ru = mapOf(
@@ -1652,6 +1673,7 @@ object Strings {
         "menu.favAdd" to "Добавить в избранное",
         "menu.favRemove" to "Удалить из избранного",
         "settings.share" to "Поделиться диагностикой",
+        "stream.hideBars" to "Скрыть строку состояния",
     )
 
     private val uk = mapOf(
@@ -1727,6 +1749,7 @@ object Strings {
         "menu.favAdd" to "Додати до обраного",
         "menu.favRemove" to "Вилучити з обраного",
         "settings.share" to "Поділитися діагностикою",
+        "stream.hideBars" to "Сховати рядок стану",
     )
 
     private val tr = mapOf(
@@ -1802,6 +1825,7 @@ object Strings {
         "menu.favAdd" to "Favorilere ekle",
         "menu.favRemove" to "Favorilerden çıkar",
         "settings.share" to "Tanılamayı paylaş",
+        "stream.hideBars" to "Durum çubuğunu gizle",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -1876,6 +1900,7 @@ object Strings {
         "menu.favAdd" to "お気に入りに追加",
         "menu.favRemove" to "お気に入りから削除",
         "settings.share" to "診断情報を共有",
+        "stream.hideBars" to "ステータスバーを隠す",
     )
 
     private val ko = mapOf(
@@ -1951,6 +1976,7 @@ object Strings {
         "menu.favAdd" to "즐겨찾기에 추가",
         "menu.favRemove" to "즐겨찾기에서 제거",
         "settings.share" to "진단 공유",
+        "stream.hideBars" to "상태 포시줄 숨기기",
     )
 
     private val zhHans = mapOf(
@@ -2026,6 +2052,7 @@ object Strings {
         "menu.favAdd" to "添加到收藏",
         "menu.favRemove" to "从收藏中移除",
         "settings.share" to "分享诊断信息",
+        "stream.hideBars" to "隐藏状态栏",
     )
 
     private val zhHant = mapOf(
@@ -2101,6 +2128,7 @@ object Strings {
         "menu.favAdd" to "加入收藏",
         "menu.favRemove" to "從收藏移除",
         "settings.share" to "分享診斷資訊",
+        "stream.hideBars" to "隱藏狀態列",
     )
 
     private val ar = mapOf(
@@ -2176,6 +2204,7 @@ object Strings {
         "menu.favAdd" to "إضافة إلى المفضلة",
         "menu.favRemove" to "إزالة من المفضلة",
         "settings.share" to "مشاركة الفحص",
+        "stream.hideBars" to "إخفاء شريط الحالة",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(

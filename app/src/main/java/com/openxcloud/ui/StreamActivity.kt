@@ -20,6 +20,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
@@ -71,6 +73,7 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var menuOverlay: LinearLayout
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
+    private lateinit var sessionMenuOverlay: LinearLayout
     private lateinit var inputHandler: GamepadInputHandler
 
     private var webrtcClient: XCloudWebRtcClient? = null
@@ -80,6 +83,7 @@ class StreamActivity : AppCompatActivity() {
     private var hudVisible = true
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
+    private var statusBarHidden = false
     private var exiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -186,7 +190,15 @@ class StreamActivity : AppCompatActivity() {
                 }
                 Diagnostics.event("blade provisioned after ${System.currentTimeMillis() - started}ms")
                 client.connect(host, gsToken, session.sessionPath)
-                Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms")
+                val codec = client.videoCodec.ifBlank { "codec ?" }
+                Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms, codec $codec")
+                if (!exiting) {
+                    updateStatus(
+                        titleName,
+                        "$codec  \u2022  ${width}x${height}  \u2022  ${t("stream.cancel")}",
+                        showSpinner = false,
+                    )
+                }
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
@@ -301,6 +313,42 @@ class StreamActivity : AppCompatActivity() {
             })
         }
         root.addView(surfaceView)
+
+        // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
+        sessionMenuOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#E60B121B"))
+                setStroke(dp(1), Color.parseColor("#334155"))
+            }
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+            ).apply { topMargin = dp(40) }
+        }
+        root.addView(sessionMenuOverlay)
+
+        root.addView(
+            TextView(this).apply {
+                text = "\u25be"
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#E2E8F0"))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(Color.parseColor("#AA0B121B"))
+                    setStroke(dp(1), Color.parseColor("#334155"))
+                }
+                isClickable = true
+                layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                    .apply { topMargin = dp(8) }
+                setOnClickListener { toggleSessionMenu() }
+            },
+        )
 
         // Minimal rounded top-right telemetry pill
         hudView = TextView(this).apply {
@@ -448,12 +496,64 @@ class StreamActivity : AppCompatActivity() {
         }
     }
 
+    private fun toggleSessionMenu() {
+        rebuildSessionMenu()
+        sessionMenuOverlay.visibility =
+            if (sessionMenuOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun rebuildSessionMenu() {
+        sessionMenuOverlay.removeAllViews()
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.hideBars"), statusBarHidden) {
+                statusBarHidden = !statusBarHidden
+                applySystemBars()
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("settings.fit"), fit == StreamFit.FIT) {
+                fit = StreamFit.FIT
+                webrtcClient?.setScalingType(fill = false)
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("settings.fill"), fit == StreamFit.FILL) {
+                fit = StreamFit.FILL
+                webrtcClient?.setScalingType(fill = true)
+                rebuildSessionMenu()
+            },
+        )
+    }
+
+    private fun sessionOption(label: String, active: Boolean, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = if (active) "\u2713  $label" else "     $label"
+            textSize = 13f
+            setTextColor(Color.parseColor(if (active) "#7BE33A" else "#C6D0DC"))
+            setPadding(0, dp(6), 0, dp(6))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun applySystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (statusBarHidden) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     private fun renderHud(s: StreamStats) {
         val llTag = if (s.lowLatencyActive) "LL:ON" else "LL:OFF"
         val decShort = s.decoderName.ifBlank { "hw" }.take(22)
+        val codec = webrtcClient?.videoCodec?.takeIf { it.isNotBlank() }
         val line = String.format(
             Locale.US,
-            "%s (%s) | %dx%d | DT %.1fms | JB %.1fms | FPS %.0f | PING %.0fms | %.1fM | FL %.1f%%",
+            "%s%s (%s) | %dx%d | DT %.1fms | JB %.1fms | FPS %.0f | PING %.0fms | %.1fM | FL %.1f%%",
+            if (codec == null) "" else "$codec  ",
             decShort,
             llTag,
             s.width,

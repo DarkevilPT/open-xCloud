@@ -104,6 +104,10 @@ class XCloudWebRtcClient(
     private val pendingLocalCandidates = java.util.concurrent.CopyOnWriteArrayList<IceCandidate>()
     private val closed = AtomicBoolean(false)
 
+    /** "H.264", "H.265", "AV1"… once the answer has been read; empty before that. */
+    @Volatile
+    var videoCodec: String = ""
+
     // Delta tracking for real-time per-window DT, jitter buffer, drops, and bitrate
     private var prevDecodeTimeSec = 0.0
     private var prevFramesDecoded = 0L
@@ -217,6 +221,7 @@ class XCloudWebRtcClient(
 
         onStatus("Negotiating SDP with xCloud...")
         val remoteAnswerSdp = api.exchangeSdp(host, gsToken, sessionPath, mungedOffer)
+        videoCodec = VideoCodec.fromSdp(remoteAnswerSdp)
         setRemoteDescriptionSuspend(pc, SessionDescription(SessionDescription.Type.ANSWER, remoteAnswerSdp))
         sdpReady.set(true)
         onStatus("Connecting ICE media path...")
@@ -226,6 +231,17 @@ class XCloudWebRtcClient(
 
         startStatsLoop()
         startKeepaliveLoop()
+    }
+
+    /** Fit keeps the whole 16:9 frame with bars; fill stretches it to the panel. */
+    fun setScalingType(fill: Boolean) {
+        renderer.setScalingType(
+            if (fill) {
+                RendererCommon.ScalingType.SCALE_ASPECT_FILL
+            } else {
+                RendererCommon.ScalingType.SCALE_ASPECT_FIT
+            },
+        )
     }
 
     fun requestKeyframe() {
