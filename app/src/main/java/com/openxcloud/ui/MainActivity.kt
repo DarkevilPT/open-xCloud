@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authButtonsRow: LinearLayout
     private lateinit var authRetryBtn: Button
     private var pendingDeviceCode: DeviceCodeResponse? = null
+    private lateinit var emptyState: LinearLayout
     private lateinit var recyclerView: RecyclerView
     private lateinit var footerHint: TextView
 
@@ -94,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         favoritesStore = FavoritesStore(this)
         favoriteIds = favoritesStore.getAll()
         buildUi()
-        startAuthFlow()
+        startAuthFlow(interactive = false)
     }
 
     override fun onDestroy() {
@@ -156,10 +157,16 @@ class MainActivity : AppCompatActivity() {
         }
         topBar.addView(regionToggleBtn)
 
-        signOutBtn = makeTopButton("Sign Out") {
-            authRepo.clearAuth()
-            sessionAuth = null
-            startAuthFlow()
+        signOutBtn = makeTopButton("Sign in") {
+            if (sessionAuth != null) {
+                authRepo.clearAuth()
+                sessionAuth = null
+                allTitles = emptyList()
+                titleAdapter.submit(emptyList(), favoriteIds)
+                showSignedOutDashboard()
+            } else {
+                startAuthFlow()
+            }
         }
         topBar.addView(signOutBtn)
 
@@ -305,6 +312,45 @@ class MainActivity : AppCompatActivity() {
         authPanel.addView(authScroll)
         rootLayout.addView(authPanel)
 
+        // Signed-out dashboard: the app opens here, and the profile button starts sign-in
+        emptyState = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "Your cloud library lives here"
+                    textSize = 20f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#F1F5F9"))
+                    gravity = Gravity.CENTER
+                },
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "Sign in with your Microsoft account to load the games your subscription includes."
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(4))
+                },
+            )
+            addView(
+                makeTopButton("Sign in with Microsoft") { startAuthFlow() }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(12) }
+                },
+            )
+        }
+        rootLayout.addView(emptyState)
+
         // Game Grid
         recyclerView = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@MainActivity, gridSpanCount())
@@ -376,13 +422,14 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show()
     }
 
-    private fun startAuthFlow() {
+    private fun startAuthFlow(interactive: Boolean = true) {
         authJob?.cancel()
         authJob = scope.launch {
             recyclerView.visibility = View.GONE
             searchBarRow.visibility = View.GONE
             footerHint.visibility = View.GONE
             authPanel.visibility = View.GONE
+            emptyState.visibility = View.GONE
 
             if (authRepo.hasSavedRefreshToken()) {
                 headerStatus.text = "  •  Signing in silently..."
@@ -391,8 +438,16 @@ class MainActivity : AppCompatActivity() {
                     onAuthenticated(auth)
                     return@launch
                 } catch (e: Exception) {
-                    headerStatus.text = "  •  Session expired (${e.message}), requesting new code..."
+                    headerStatus.text = "  •  Session expired"
+                    if (!interactive) {
+                        showSignedOutDashboard()
+                        return@launch
+                    }
                 }
+            }
+            if (!interactive) {
+                showSignedOutDashboard()
+                return@launch
             }
 
             try {
@@ -426,9 +481,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showSignedOutDashboard() {
+        authPanel.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        searchBarRow.visibility = View.GONE
+        footerHint.visibility = View.GONE
+        emptyState.visibility = View.VISIBLE
+        signOutBtn.text = "Sign in"
+        headerStatus.text = "  •  Not signed in"
+    }
+
     private suspend fun onAuthenticated(auth: XCloudSessionAuth) {
         sessionAuth = auth
         authPanel.visibility = View.GONE
+        emptyState.visibility = View.GONE
+        signOutBtn.text = "Sign out"
         updateRegionLabel()
         headerStatus.text = "  •  Loading Cloud Gaming library..."
 

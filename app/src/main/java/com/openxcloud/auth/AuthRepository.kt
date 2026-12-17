@@ -49,10 +49,7 @@ class AuthRepository(context: Context) {
     }
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+    private val http = com.openxcloud.net.Http.client
 
     fun hasSavedRefreshToken(): Boolean = !prefs.getString(KEY_REFRESH_TOKEN, null).isNullOrBlank()
 
@@ -118,10 +115,14 @@ class AuthRepository(context: Context) {
 
     suspend fun pollDeviceCodeAndLogin(deviceCode: DeviceCodeResponse): XCloudSessionAuth = withContext(Dispatchers.IO) {
         val deadline = System.currentTimeMillis() + deviceCode.expiresIn * 1000L
-        var intervalMs = (deviceCode.interval.coerceAtLeast(2)) * 1000L
+        var intervalMs = (deviceCode.interval.coerceAtLeast(1)) * 1000L
+        // Poll straight away as well as on the server's interval: most approvals land in the first
+        // few seconds, and waiting a full interval made the app look stuck.
+        var firstAttempt = true
 
         while (System.currentTimeMillis() < deadline) {
-            delay(intervalMs)
+            delay(if (firstAttempt) 1000L else intervalMs)
+            firstAttempt = false
             val body = FormBody.Builder()
                 .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
                 .add("client_id", CLIENT_ID)
@@ -131,16 +132,24 @@ class AuthRepository(context: Context) {
                 .url("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
                 .post(body)
                 .build()
-            http.newCall(req).execute().use { resp ->
-                val txt = resp.body?.string().orEmpty()
-                if (resp.isSuccessful) {
+            val resp = try {
+                http.newCall(req).execute()
+            } catch (e: IOException) {
+                // A DNS blip or a Wi-Fi/mobile handover must not end the sign-in.
+                Log.w(TAG, "Polling retry after network error: ${e.message}")
+                continue
+            }
+            resp.use { answer ->
+                val txt = answer.body?.string().orEmpty()
+                val successful = answer.isSuccessful
+                if (successful) {
                     val json = JSONObject(txt)
                     val accessToken = json.getString("access_token")
                     val refreshToken = json.optString("refresh_token", "")
                     if (refreshToken.isNotBlank()) {
                         prefs.edit().putString(KEY_REFRESH_TOKEN, refreshToken).apply()
                     }
-                    return@withContext exchangeAccessTokenForXCloud(accessToken)
+                    return@withContext retrying { exchangeAccessTokenForXCloud(accessToken) }
                 }
                 val err = runCatching { JSONObject(txt).optString("error") }.getOrDefault("")
                 when (err) {
@@ -151,6 +160,21 @@ class AuthRepository(context: Context) {
             }
         }
         throw IOException("Device code expired before sign-in completed.")
+    }
+
+    /** Retries transient network failures; DNS blips are common on mobile. */
+    private suspend fun <T> retrying(times: Int = 3, block: () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: IOException) {
+                attempt++
+                if (attempt >= times) throw e
+                Log.w(TAG, "Retrying after ${e.message} (attempt $attempt/$times)")
+                delay(500L * attempt)
+            }
+        }
     }
 
     suspend fun refreshAndLogin(): XCloudSessionAuth = withContext(Dispatchers.IO) {
@@ -178,7 +202,7 @@ class AuthRepository(context: Context) {
             if (newRefresh.isNotBlank()) {
                 prefs.edit().putString(KEY_REFRESH_TOKEN, newRefresh).apply()
             }
-            exchangeAccessTokenForXCloud(json.getString("access_token"))
+            retrying { exchangeAccessTokenForXCloud(json.getString("access_token")) }
         }
     }
 

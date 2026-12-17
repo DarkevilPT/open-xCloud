@@ -9,9 +9,14 @@ controller, a keyboard and mouse, or the touch screen.
 
 ## Features
 
+- **Dashboard first.** The app opens straight to your library shell; sign-in is a button in the top
+  bar, and a stored session is restored silently in the background.
 - **Sign-in without a browser page embedded.** Microsoft's device-code flow: the app shows a code,
-  you approve it on any phone or computer, and it signs in by itself and syncs the library. Tokens
-  refresh silently next time.
+  you approve it on any phone or computer, and it signs in by itself and syncs the library. The code
+  screen offers Copy code and Open login page, and polling starts within a second of the code
+  appearing.
+- **Resilient networking.** Requests fall back to DNS-over-HTTPS when the carrier resolver fails, and
+  transient failures during sign-in are retried instead of aborting the flow.
 - **Cloud library.** Titles come from Xbox's lightweight catalogue endpoint, with cover art cached
   at low memory cost, recently played pinned first, search, filters and local favourites.
 - **Native streaming.** `libwebrtc` renders straight onto a `SurfaceView` through a hardware
@@ -47,7 +52,7 @@ The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Requirements: JDK 
 
 ## Signing in
 
-1. Open the app. It requests a Microsoft device code.
+1. Open the app — your library shell appears. Tap **Sign in** in the top bar.
 2. Tap **Open login page**, sign in, and enter the code shown in the app (or tap **Copy code**).
 3. Return to open-xCloud — it notices the approval, signs in, and loads your library.
 
