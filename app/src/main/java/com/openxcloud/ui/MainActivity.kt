@@ -60,6 +60,10 @@ class MainActivity : AppCompatActivity() {
     private var sessionAuth: XCloudSessionAuth? = null
     private var allTitles: List<CloudTitle> = emptyList()
     private var recentTitles: List<CloudTitle> = emptyList()
+    /** productId -> the session service's title id, which is what the stream API takes. */
+    private val launchIds = HashMap<String, String>()
+    private var accountTitleCount = 0
+    private var lastAccountError = ""
     private var favoriteIds: Set<String> = emptySet()
     private var filterMode: LibraryFilterMode = LibraryFilterMode.ALL
     private var searchQuery: String = ""
@@ -733,9 +737,16 @@ class MainActivity : AppCompatActivity() {
             mode = filterMode,
             query = searchQuery,
         )
-        titleAdapter.submit(filtered, favoriteIds, settings.quality == StreamQuality.FULL_HD)
+        titleAdapter.submit(
+            filtered,
+            favoriteIds,
+            signedIn = sessionAuth != null,
+            launchable = launchIds.keys.toSet(),
+        )
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
+        } else if (launchIds.isEmpty() && lastAccountError.isNotEmpty()) {
+            "account titles failed: " + lastAccountError.take(60)
         } else {
             "✓ " + (sessionAuth?.regions?.firstOrNull { it.baseUri == sessionAuth?.host }?.name
                 ?: "Connected") + "  ·  " + t("library.count").format(allTitles.size)
@@ -758,11 +769,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchGame(title: CloudTitle) {
         val auth = sessionAuth ?: return
+        val launchTitleId = launchIds[title.productId]
+        if (launchTitleId.isNullOrBlank()) {
+            Toast.makeText(
+                this,
+                if (title.cloudPlayable) {
+                    "This game is not in your cloud library. Sign in with the account that owns it."
+                } else {
+                    "This title does not stream on cloud."
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         val quality = settings.quality
         val intent = Intent(this, StreamActivity::class.java).apply {
             putExtra(StreamActivity.EXTRA_HOST, auth.host)
             putExtra(StreamActivity.EXTRA_GS_TOKEN, auth.gsToken)
-            putExtra(StreamActivity.EXTRA_TITLE_ID, title.titleId)
+            putExtra(StreamActivity.EXTRA_TITLE_ID, launchTitleId)
             putExtra(StreamActivity.EXTRA_TITLE_NAME, title.name)
             putExtra(StreamActivity.EXTRA_WIDTH, quality.width)
             putExtra(StreamActivity.EXTRA_HEIGHT, quality.height)
@@ -840,18 +864,25 @@ class MainActivity : AppCompatActivity() {
         sessionAuth = auth
         updateAccountButton()
         headerStatus.text = t("status.loading")
-        runCatching { api.fetchRecentTitles(auth.host, auth.gsToken) }
-            .onSuccess { recentTitles = it }
-        // The session list is authoritative and carries titles the public shelf does not.
-        runCatching { api.fetchAccountTitles(auth.host, auth.gsToken) }
+        var accountCount = 0
+        runCatching { api.fetchTitles(auth.host, auth.gsToken) }
             .onSuccess { accountTitles ->
+                accountCount = accountTitles.size
+                accountTitles.forEach { candidate ->
+                    launchIds[candidate.productId] = candidate.titleId
+                    if (candidate.isRecent) recentTitles = recentTitles + candidate
+                }
                 if (accountTitles.isNotEmpty()) {
-                    val known = allTitles.associateBy { it.productId }
-                    val merged = accountTitles.map { candidate -> known[candidate.productId] ?: candidate }
-                    val extra = allTitles.filter { it.productId !in accountTitles.map { a -> a.productId }.toSet() }
-                    allTitles = (merged + extra).sortedBy { it.name.lowercase() }
+                    val byId = LinkedHashMap<String, CloudTitle>()
+                    accountTitles.forEach { byId[it.productId] = it }
+                    allTitles.forEach { byId.putIfAbsent(it.productId, it) }
+                    allTitles = byId.values.sortedBy { it.name.lowercase() }
                 }
             }
+            .onFailure { failure ->
+                lastAccountError = failure.message.orEmpty()
+            }
+        accountTitleCount = accountCount
         if (allTitles.isEmpty()) loadCatalogue() else applyFilter()
     }
 
@@ -941,10 +972,14 @@ class MainActivity : AppCompatActivity() {
 
         private var items: List<CloudTitle> = emptyList()
         private var favs: Set<String> = emptySet()
+        private var signedIn: Boolean = false
+        private var launchable: Set<String> = emptySet()
 
-        fun submit(list: List<CloudTitle>, favorites: Set<String>, qualityBadge: Boolean) {
+        fun submit(list: List<CloudTitle>, favorites: Set<String>, signedIn: Boolean, launchable: Set<String>) {
             items = list
             favs = favorites
+            this.signedIn = signedIn
+            this.launchable = launchable
             notifyDataSetChanged()
         }
 
@@ -1020,7 +1055,11 @@ class MainActivity : AppCompatActivity() {
                 else -> ""
             }
             holder.label.text = "$prefix${item.name}".uppercase()
-            holder.badge.visibility = if (item.cloudPlayable) View.VISIBLE else View.GONE
+            // Signed in, a tile with no session title id is a catalogue entry you cannot start on
+            // this account: keep it visible but quiet, and drop the cloud mark.
+            val startable = !signedIn || item.productId in launchable
+            holder.badge.visibility = if (item.cloudPlayable && startable) View.VISIBLE else View.GONE
+            holder.card.alpha = if (startable) 1f else 0.45f
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.poster.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")

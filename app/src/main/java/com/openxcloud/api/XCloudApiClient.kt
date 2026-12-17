@@ -68,94 +68,33 @@ class XCloudApiClient {
             onPartial?.invoke(recentTitles)
         }
 
-        // 2. Fetch full /v2/titles + official Game Pass Cloud SIGL to filter out unowned BYOG titles
+        // 2. The session service's own title list, unfiltered: this is what the account can start,
+        //    and it carries the title ids the stream API needs.
         val allRaw = runCatching { getJson("https://$host/v2/titles", gsToken) }.getOrNull()
         val allEntries = extractTitleEntries(allRaw)
-        val gamePassSiglIds = fetchGamePassCloudSiglIds()
-
-        val hasExplicitEntitlements = allEntries.any { it.hasEntitlement != null }
         val seenProducts = recentEntries.map { it.productId }.toMutableSet()
-
-        val playableOther = allEntries.filter { entry ->
-            if (!seenProducts.add(entry.productId)) return@filter false
-            when {
-                hasExplicitEntitlements -> entry.hasEntitlement == true
-                gamePassSiglIds.isNotEmpty() -> entry.productId in gamePassSiglIds
-                else -> true
-            }
-        }.take(600)
-
-        Log.i(
-            TAG,
-            "Library filter: total=${allEntries.size}, sigl=${gamePassSiglIds.size}, " +
-                "hasEntitlementField=$hasExplicitEntitlements, playable=${recentEntries.size + playableOther.size}",
-        )
+        val playableOther = allEntries.filter { entry -> seenProducts.add(entry.productId) }
 
         val otherMeta = resolveProductMetaFast(playableOther.map { it.productId })
-        val otherTitles = playableOther.mapNotNull { e ->
+        val otherTitles = playableOther.map { e ->
             val meta = otherMeta[e.productId]
-            // Secondary safeguard: drop titles that are exclusively BYOG (no Game Pass tier / F2P)
-            if (!hasExplicitEntitlements && meta != null && meta.isByogOnly) return@mapNotNull null
             CloudTitle(
                 titleId = e.titleId,
                 productId = e.productId,
-                name = meta?.title ?: e.titleId,
+                name = meta?.title?.takeIf { it.isNotBlank() } ?: e.titleId,
                 imageUrl = meta?.imageUrl.orEmpty(),
-                isRecent = false,
+                isRecent = e.hasEntitlement == true,
+                publisher = meta?.publisher.orEmpty(),
+                cloudPlayable = meta?.xcloudTitleId?.isNotBlank() ?: true,
             )
         }.sortedBy { it.name.lowercase() }
 
         recentTitles + otherTitles
     }
 
-    /** Recently played titles for the signed-in account, used to pin them above the catalogue. */
-    suspend fun fetchRecentTitles(host: String, gsToken: String): List<CloudTitle> =
-        withContext(Dispatchers.IO) {
-            val recentRaw = runCatching { getJson("https://$host/v2/titles/mru?mr=25", gsToken) }.getOrNull()
-            val entries = extractTitleEntries(recentRaw)
-            if (entries.isEmpty()) return@withContext emptyList()
-            val meta = resolveProductMetaFast(entries.map { it.productId })
-            entries.map { e ->
-                val m = meta[e.productId]
-                CloudTitle(
-                    titleId = e.titleId,
-                    productId = e.productId,
-                    name = m?.title ?: e.titleId,
-                    imageUrl = m?.imageUrl.orEmpty(),
-                    isRecent = true,
-                    publisher = m?.publisher.orEmpty(),
-                )
-            }
-        }
-
     /**
-     * Every title the signed-in account can stream, straight from the session service. This is the
-     * authoritative list — it includes titles the public shelf does not carry.
-     */
-    suspend fun fetchAccountTitles(host: String, gsToken: String): List<CloudTitle> =
-        withContext(Dispatchers.IO) {
-            val raw = runCatching { getJson("https://$host/v2/titles", gsToken) }.getOrNull()
-            val entries = extractTitleEntries(raw)
-            if (entries.isEmpty()) return@withContext emptyList()
-            val meta = resolveProductMetaFast(entries.map { it.productId })
-            entries.mapNotNull { e ->
-                val m = meta[e.productId] ?: return@mapNotNull null
-                CloudTitle(
-                    titleId = e.titleId,
-                    productId = e.productId,
-                    name = m.title,
-                    imageUrl = m.imageUrl,
-                    isRecent = e.hasEntitlement == true,
-                    publisher = m.publisher,
-                    cloudPlayable = m.xcloudTitleId.isNotBlank(),
-                )
-            }
-        }
-
-    /**
-     * The full cloud catalogue, with no account: the same Game Pass cloud shelf play.xbox.com
-     * renders (currently 300+ titles). Each product carries its xCloud title id, which is what the
-     * session API needs to launch it, so the library works before and after sign-in.
+     * The public Game Pass cloud shelf — every title play.xbox.com lists when nobody is signed in
+     * (300+), each with its artwork and store metadata. Browsable with no account.
      */
     suspend fun fetchPublicCatalog(
         market: String = "US",
@@ -177,6 +116,7 @@ class XCloudApiClient {
                         name = m.title,
                         imageUrl = m.imageUrl,
                         publisher = m.publisher,
+                        cloudPlayable = m.xcloudTitleId.isNotBlank(),
                     ),
                 )
             }
