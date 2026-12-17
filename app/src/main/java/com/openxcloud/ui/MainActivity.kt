@@ -388,8 +388,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleSearch() {
         val show = searchRow.visibility != View.VISIBLE
+        Diagnostics.event("search ${if (show) "opened" else "closed"}")
         searchRow.visibility = if (show) View.VISIBLE else View.GONE
         if (show) {
+            emptyState.visibility = View.GONE
             searchInput.requestFocus()
             searchInput.postDelayed({
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
@@ -602,12 +604,19 @@ class MainActivity : AppCompatActivity() {
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
         }
         column.addView(
-            TextView(this).apply {
-                text = t("settings.language")
-                textSize = 22f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F1F5F9"))
-                setPadding(dp(4), 0, 0, dp(10))
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(overlayBackButton { toggleLanguagePicker(false); toggleSettings(true) })
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = t("settings.language")
+                        textSize = 22f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setPadding(dp(12), 0, 0, dp(4))
+                    },
+                )
             },
         )
         AppLanguage.entries.forEach { option ->
@@ -631,6 +640,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleSettings(open: Boolean) {
+        Diagnostics.event("settings ${if (open) "opened" else "closed"}")
         if (open) {
             settingsOverlay.removeAllViews()
             settingsOverlay.addView(buildSettingsOverlayContent())
@@ -874,12 +884,19 @@ class MainActivity : AppCompatActivity() {
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
         }
         column.addView(
-            TextView(this).apply {
-                text = t("settings")
-                textSize = 22f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F1F5F9"))
-                setPadding(dp(4), 0, 0, dp(6))
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(overlayBackButton { toggleSettings(false) })
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = t("settings")
+                        textSize = 22f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setPadding(dp(12), 0, 0, 0)
+                    },
+                )
             },
         )
         column.addView(sectionHeader(t("settings.stream")))
@@ -1069,6 +1086,18 @@ class MainActivity : AppCompatActivity() {
         }
         runCatching { startActivity(Intent.createChooser(send, t("settings.share"))) }
             .onFailure { Toast.makeText(this, file.absolutePath, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun overlayBackButton(onClick: () -> Unit): TextView = TextView(this).apply {
+        text = "\u2190"
+        textSize = 20f
+        gravity = Gravity.CENTER
+        setTextColor(Color.parseColor("#E9EFF7"))
+        background = cardBackground(focused = false, fill = "#14203A")
+        setPadding(dp(8), dp(4), dp(8), dp(4))
+        layoutParams = LinearLayout.LayoutParams(dp(46), dp(40))
+        isClickable = true
+        setOnClickListener { onClick() }
     }
 
     private fun sectionHeader(label: String): TextView = TextView(this).apply {
