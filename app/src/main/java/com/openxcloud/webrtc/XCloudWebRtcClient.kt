@@ -11,7 +11,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.VideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.IceCandidate
@@ -116,10 +119,13 @@ class XCloudWebRtcClient(
     private var prevJitterBufEmitted = 0L
     private var prevBytesReceived = 0L
     private var prevStatsTsMs = 0L
+    private var lastTelemetryMs = 0L
 
     fun initRenderer(fillScreen: Boolean = false) {
         renderer.init(eglBase.eglBaseContext, null)
-        renderer.setEnableHardwareScaler(true)
+        // Hardware scaling sizes the surface to the video and letterboxes it whatever the scaling
+        // type says, which is exactly what "stretch to fill" must not do. Let the GPU scale.
+        renderer.setEnableHardwareScaler(false)
         renderer.setMirror(false)
         // The stream is 16:9; a phone is taller. Fit keeps the whole frame with bars, fill stretches
         // it over the display instead of leaving the black bands.
@@ -155,7 +161,14 @@ class XCloudWebRtcClient(
         }.getOrNull()
         audioDeviceModule = adm
 
-        val decoderFactory = AmlogicLowLatencyVideoDecoderFactory(eglBase.eglBaseContext)
+        // The vendor low-latency hooks are worth having, but never worth losing the session to: if
+        // the device rejects them, fall back to WebRTC's own hardware factory.
+        val decoderFactory: VideoDecoderFactory = runCatching {
+            AmlogicLowLatencyVideoDecoderFactory(eglBase.eglBaseContext)
+        }.getOrElse { failure ->
+            com.openxcloud.diagnostics.Diagnostics.event("low-latency decoder unavailable: ${failure.message}")
+            DefaultVideoDecoderFactory(eglBase.eglBaseContext)
+        }
         val encoderFactory = DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true)
 
         val pcfBuilder = PeerConnectionFactory.builder()
@@ -254,6 +267,7 @@ class XCloudWebRtcClient(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        com.openxcloud.diagnostics.Diagnostics.event("webrtc closing")
         runCatching { channels?.close() }
         runCatching { activeVideoTrack?.removeSink(renderer) }
         runCatching { peerConnection?.close() }
@@ -453,6 +467,20 @@ class XCloudWebRtcClient(
         prevStatsTsMs = now
 
         val codecLabel = LowLatencyVideoDecoder.lastCodecName.ifBlank { decoderImpl }
+        // Telemetry to disk even when nobody is watching the overlay: a native death leaves this as
+        // the last thing the app said.
+        if (now - lastTelemetryMs >= 10_000L) {
+            lastTelemetryMs = now
+            com.openxcloud.diagnostics.Diagnostics.event(
+                "stream " + (videoCodec.ifBlank { "?" }) + " " + width + "x" + height +
+                    " fps=" + String.format(Locale.US, "%.1f", fps) +
+                    " dt=" + String.format(Locale.US, "%.1f", dtMs) + "ms" +
+                    " jb=" + String.format(Locale.US, "%.1f", jbMs) + "ms" +
+                    " bitrate=" + String.format(Locale.US, "%.1f", bitrateMbps) + "M" +
+                    " drop=" + String.format(Locale.US, "%.1f", rollingDropPct) + "%" +
+                    " decoder=" + codecLabel.take(24),
+            )
+        }
         onStats(
             StreamStats(
                 width = width,

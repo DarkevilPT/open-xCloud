@@ -16,6 +16,8 @@ class GamepadInputHandler(
     private val onMenuChord: () -> Unit,
 ) {
     private val stateRef = AtomicReference(GamepadFrame())
+    /** On-screen controls; merged over the physical pad so both can be used at once. */
+    private val virtualRef = AtomicReference(GamepadFrame())
     @Volatile
     private var chordTriggered = false
     @Volatile
@@ -25,7 +27,42 @@ class GamepadInputHandler(
         onStateChanged = listener
     }
 
-    fun snapshot(): GamepadFrame = stateRef.get()
+    fun snapshot(): GamepadFrame = merge(stateRef.get(), virtualRef.get())
+
+    fun setVirtualState(frame: GamepadFrame) {
+        virtualRef.set(frame)
+        onStateChanged?.invoke(snapshot(), true)
+    }
+
+    fun clearVirtualState() {
+        virtualRef.set(GamepadFrame())
+        onStateChanged?.invoke(snapshot(), true)
+    }
+
+    private fun merge(physical: GamepadFrame, virtual: GamepadFrame): GamepadFrame = GamepadFrame(
+        gamepadIndex = physical.gamepadIndex,
+        nexus = physical.nexus || virtual.nexus,
+        menu = physical.menu || virtual.menu,
+        view = physical.view || virtual.view,
+        a = physical.a || virtual.a,
+        b = physical.b || virtual.b,
+        x = physical.x || virtual.x,
+        y = physical.y || virtual.y,
+        dpadUp = physical.dpadUp || virtual.dpadUp,
+        dpadDown = physical.dpadDown || virtual.dpadDown,
+        dpadLeft = physical.dpadLeft || virtual.dpadLeft,
+        dpadRight = physical.dpadRight || virtual.dpadRight,
+        leftShoulder = physical.leftShoulder || virtual.leftShoulder,
+        rightShoulder = physical.rightShoulder || virtual.rightShoulder,
+        leftThumb = physical.leftThumb || virtual.leftThumb,
+        rightThumb = physical.rightThumb || virtual.rightThumb,
+        leftThumbX = if (virtual.leftThumbX != 0f) virtual.leftThumbX else physical.leftThumbX,
+        leftThumbY = if (virtual.leftThumbY != 0f) virtual.leftThumbY else physical.leftThumbY,
+        rightThumbX = if (virtual.rightThumbX != 0f) virtual.rightThumbX else physical.rightThumbX,
+        rightThumbY = if (virtual.rightThumbY != 0f) virtual.rightThumbY else physical.rightThumbY,
+        leftTrigger = maxOf(physical.leftTrigger, virtual.leftTrigger),
+        rightTrigger = maxOf(physical.rightTrigger, virtual.rightTrigger),
+    )
 
     fun isGamepadSource(source: Int): Boolean {
         return (source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
@@ -59,7 +96,7 @@ class GamepadInputHandler(
             }
         }
 
-        val current = stateRef.get()
+        val current = snapshot()
         if (handled) {
             onStateChanged?.invoke(current, true)
         }
@@ -114,7 +151,7 @@ class GamepadInputHandler(
             )
         }
         if (changed) {
-            onStateChanged?.invoke(stateRef.get(), false)
+            onStateChanged?.invoke(snapshot(), false)
         }
         return true
     }

@@ -85,6 +85,7 @@ object Strings {
         "stream.hideBars" to "Hide status bar",
         "settings.show" to "Show",
         "settings.hide" to "Hide",
+        "stream.controls" to "On-screen controls",
     )
 
     private val ptBR = mapOf(
@@ -163,6 +164,7 @@ object Strings {
         "stream.hideBars" to "Ocultar barra de status",
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
+        "stream.controls" to "Controles na tela",
     )
 
     private val ptPT = mapOf(
@@ -241,6 +243,7 @@ object Strings {
         "stream.hideBars" to "Ocultar barra de estado",
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
+        "stream.controls" to "Controlos no ecrã",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -318,6 +321,7 @@ object Strings {
         "stream.hideBars" to "Ocultar barra de estado",
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
+        "stream.controls" to "Controles en pantalla",
     )
 
     private val esMX = mapOf(
@@ -396,6 +400,7 @@ object Strings {
         "stream.hideBars" to "Ocultar barra de estado",
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
+        "stream.controls" to "Controles en pantalla",
     )
 
     private val fr = mapOf(
@@ -474,6 +479,7 @@ object Strings {
         "stream.hideBars" to "Masquer la barre d'état",
         "settings.show" to "Afficher",
         "settings.hide" to "Masquer",
+        "stream.controls" to "Commandes à l'écran",
     )
 
     private val de = mapOf(
@@ -552,6 +558,7 @@ object Strings {
         "stream.hideBars" to "Statusleiste ausblenden",
         "settings.show" to "Anzeigen",
         "settings.hide" to "Ausblenden",
+        "stream.controls" to "Steuerung auf dem Bildschirm",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -629,6 +636,7 @@ object Strings {
         "stream.hideBars" to "Nascondi la barra di stato",
         "settings.show" to "Mostra",
         "settings.hide" to "Nascondi",
+        "stream.controls" to "Controlli su schermo",
     )
 
     private val nl = mapOf(
@@ -707,6 +715,7 @@ object Strings {
         "stream.hideBars" to "Statusbalk verbergen",
         "settings.show" to "Tonen",
         "settings.hide" to "Verbergen",
+        "stream.controls" to "Bediening op het scherm",
     )
 
     private val da = mapOf(
@@ -785,6 +794,7 @@ object Strings {
         "stream.hideBars" to "Skjul statuslinje",
         "settings.show" to "Vis",
         "settings.hide" to "Skjul",
+        "stream.controls" to "Betjening på skærmen",
     )
 
     private val nb = mapOf(
@@ -863,6 +873,7 @@ object Strings {
         "stream.hideBars" to "Skjul statuslinje",
         "settings.show" to "Vis",
         "settings.hide" to "Skjul",
+        "stream.controls" to "Styring på skjermen",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -940,6 +951,7 @@ object Strings {
         "stream.hideBars" to "Dölj statusfältet",
         "settings.show" to "Visa",
         "settings.hide" to "Dölj",
+        "stream.controls" to "Kontroller på skärmen",
     )
 
     private val fi = mapOf(
@@ -1018,6 +1030,7 @@ object Strings {
         "stream.hideBars" to "Piilota tilapalkki",
         "settings.show" to "Näytä",
         "settings.hide" to "Piilota",
+        "stream.controls" to "Ohjaus näytöllä",
     )
 
     private val pl = mapOf(
@@ -1096,6 +1109,7 @@ object Strings {
         "stream.hideBars" to "Ukryj pasek stanu",
         "settings.show" to "Pokaż",
         "settings.hide" to "Ukryj",
+        "stream.controls" to "Sterowanie na ekranie",
     )
 
     private val cs = mapOf(
@@ -1174,6 +1188,7 @@ object Strings {
         "stream.hideBars" to "Skrýt stavový řádek",
         "settings.show" to "Zobrazit",
         "settings.hide" to "Skrýt",
+        "stream.controls" to "Ovládání na obrazovce",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1251,6 +1266,7 @@ object Strings {
         "stream.hideBars" to "Skryť stavový riadok",
         "settings.show" to "Zobraziť",
         "settings.hide" to "Skryť",
+        "stream.controls" to "Ovládanie na obrazovke",
     )
 
     private val hu = mapOf(
@@ -1329,6 +1345,7 @@ object Strings {
         "stream.hideBars" to "Állapotsáv elrejtése",
         "settings.show" to "Megjelenítés",
         "settings.hide" to "Elrejtés",
+        "stream.controls" to "Vezérlés a képernyőn",
     )
 
     private val ro = mapOf(
@@ -1407,6 +1424,7 @@ object Strings {
         "stream.hideBars" to "Ascunde bara de stare",
         "settings.show" to "Afișează",
         "settings.hide" to "Ascunde",
+        "stream.controls" to "Comenzi pe ecran",
     )
 
     private val bg = mapOf(
@@ -1485,6 +1503,7 @@ object Strings {
         "stream.hideBars" to "Скрий лентата за състояние",
         "settings.show" to "Покажи",
         "settings.hide" to "Скрий",
+        "stream.controls" to "Контроли на екрана",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1562,6 +1581,7 @@ object Strings {
         "stream.hideBars" to "Sakrij statusnu traku",
         "settings.show" to "Prikaži",
         "settings.hide" to "Sakrij",
+        "stream.controls" to "Upravljanje na zaslonu",
     )
 
     private val el = mapOf(
@@ -1640,6 +1660,7 @@ object Strings {
         "stream.hideBars" to "Απόκρυψη γραμμής κατάστασης",
         "settings.show" to "Εμφάνιση",
         "settings.hide" to "Απόκρυψη",
+        "stream.controls" to "Χειριστήρια στην οθόνη",
     )
 
     private val ru = mapOf(
@@ -1718,6 +1739,7 @@ object Strings {
         "stream.hideBars" to "Скрыть строку состояния",
         "settings.show" to "Показать",
         "settings.hide" to "Скрыть",
+        "stream.controls" to "Экранное управление",
     )
 
     private val uk = mapOf(
@@ -1796,6 +1818,7 @@ object Strings {
         "stream.hideBars" to "Сховати рядок стану",
         "settings.show" to "Показати",
         "settings.hide" to "Сховати",
+        "stream.controls" to "Екранне управління",
     )
 
     private val tr = mapOf(
@@ -1874,6 +1897,7 @@ object Strings {
         "stream.hideBars" to "Durum çubuğunu gizle",
         "settings.show" to "Göster",
         "settings.hide" to "Gizle",
+        "stream.controls" to "Ekran kontrolleri",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -1951,6 +1975,7 @@ object Strings {
         "stream.hideBars" to "ステータスバーを隠す",
         "settings.show" to "表示",
         "settings.hide" to "非表示",
+        "stream.controls" to "画面コントローラー",
     )
 
     private val ko = mapOf(
@@ -2029,6 +2054,7 @@ object Strings {
         "stream.hideBars" to "상태 포시줄 숨기기",
         "settings.show" to "포시",
         "settings.hide" to "숨기기",
+        "stream.controls" to "화면 컨트롤",
     )
 
     private val zhHans = mapOf(
@@ -2107,6 +2133,7 @@ object Strings {
         "stream.hideBars" to "隐藏状态栏",
         "settings.show" to "显示",
         "settings.hide" to "隐藏",
+        "stream.controls" to "屏幕控制",
     )
 
     private val zhHant = mapOf(
@@ -2185,6 +2212,7 @@ object Strings {
         "stream.hideBars" to "隱藏狀態列",
         "settings.show" to "顯示",
         "settings.hide" to "隱藏",
+        "stream.controls" to "螢幕控制",
     )
 
     private val ar = mapOf(
@@ -2263,6 +2291,7 @@ object Strings {
         "stream.hideBars" to "إخفاء شريط الحالة",
         "settings.show" to "إظهار",
         "settings.hide" to "إخفاء",
+        "stream.controls" to "أدوات التحكم على الشاشة",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(

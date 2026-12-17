@@ -72,6 +72,7 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
     private lateinit var sessionMenuOverlay: LinearLayout
+    private lateinit var touchControls: TouchControlsView
     private lateinit var inputHandler: GamepadInputHandler
 
     private var webrtcClient: XCloudWebRtcClient? = null
@@ -252,6 +253,8 @@ class StreamActivity : AppCompatActivity() {
         super.onDestroy()
         val path = sessionPath
         sessionPath = null
+        inputHandler.clearVirtualState()
+        Diagnostics.event("stream activity destroyed")
         webrtcClient?.close()
         if (path != null) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -265,6 +268,8 @@ class StreamActivity : AppCompatActivity() {
         if (exiting) return
         exiting = true
         menuOverlay.visibility = View.GONE
+        sessionMenuOverlay.visibility = View.GONE
+        Diagnostics.event("session exit requested")
         updateStatus(t("stream.quit"), t("stream.returning"), showSpinner = true)
         val path = sessionPath
         sessionPath = null
@@ -312,6 +317,14 @@ class StreamActivity : AppCompatActivity() {
         root.addView(surfaceView)
         applyVideoFit()
 
+        touchControls = TouchControlsView(this) { frame -> inputHandler.setVirtualState(frame) }
+        touchControls.visibility = View.GONE
+        touchControls.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        root.addView(touchControls)
+
         // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
         sessionMenuOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -325,8 +338,11 @@ class StreamActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
-            ).apply { topMargin = dp(40) }
+                Gravity.TOP or Gravity.START,
+            ).apply {
+                topMargin = dp(40)
+                leftMargin = dp(10)
+            }
         }
         root.addView(sessionMenuOverlay)
 
@@ -342,8 +358,11 @@ class StreamActivity : AppCompatActivity() {
                     setStroke(dp(1), Color.parseColor("#334155"))
                 }
                 isClickable = true
-                layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-                    .apply { topMargin = dp(8) }
+                layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.START)
+                    .apply {
+                        topMargin = dp(8)
+                        leftMargin = dp(10)
+                    }
                 setOnClickListener { toggleSessionMenu() }
             },
         )
@@ -525,6 +544,21 @@ class StreamActivity : AppCompatActivity() {
                 rebuildSessionMenu()
             },
         )
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.controls"), touchControls.visibility == View.VISIBLE) {
+                val show = touchControls.visibility != View.VISIBLE
+                touchControls.visibility = if (show) View.VISIBLE else View.GONE
+                if (!show) inputHandler.clearVirtualState()
+                Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.quit"), false) {
+                Diagnostics.event("quit from the session pill")
+                quitStreamGracefully()
+            },
+        )
     }
 
     private fun sessionOption(label: String, active: Boolean, onClick: () -> Unit): TextView =
@@ -556,8 +590,9 @@ class StreamActivity : AppCompatActivity() {
         } else {
             FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
         }
-        surfaceView.requestLayout()
-        webrtcClient?.setScalingType(fill = fit == StreamFit.FILL)
+        runCatching { surfaceView.requestLayout() }
+        runCatching { webrtcClient?.setScalingType(fill = fit == StreamFit.FILL) }
+            .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
         Diagnostics.event(
             "video fit ${fit.name}: surface " + when (fit) {
                 StreamFit.FILL -> "${screenWidth}x${screenHeight}"

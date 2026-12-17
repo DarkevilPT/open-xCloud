@@ -17,6 +17,10 @@ class OpenXCloudApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.openxcloud.diagnostics.Diagnostics.attach(this)
+        com.openxcloud.diagnostics.Diagnostics.event(
+            "app start on ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE}",
+        )
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { record(this, thread, error) }
