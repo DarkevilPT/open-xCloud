@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var content: LinearLayout
     private lateinit var headerStatus: TextView
-    private lateinit var profileBtn: Button
+    private lateinit var accountBtn: ImageButton
     private lateinit var searchRow: LinearLayout
     private lateinit var searchInput: EditText
     private lateinit var searchToggleBtn: ImageButton
@@ -178,6 +178,8 @@ class MainActivity : AppCompatActivity() {
         tabsBar.addView(tabFavorites)
         topBar.addView(tabsBar)
 
+        accountBtn = circularButton(R.drawable.ic_account) { onAccountTapped() }
+        topBar.addView(accountBtn)
         searchToggleBtn = circularButton(R.drawable.ic_search) { toggleSearch() }
         topBar.addView(searchToggleBtn)
         topBar.addView(circularButton(R.drawable.ic_settings) { toggleSettings(true) })
@@ -854,12 +856,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateAccountButton() {
-        profileBtn.text = if (sessionAuth != null) {
-            sessionAuth?.regions?.firstOrNull { it.baseUri == sessionAuth?.host }?.name?.take(10)
-                ?: t("signout")
-        } else {
-            t("signin")
-        }
+        if (!::accountBtn.isInitialized) return
+        accountBtn.setColorFilter(
+            Color.parseColor(if (sessionAuth != null) "#7BE33A" else "#EEF3F5"),
+        )
     }
 
     private fun silentSignIn() {
@@ -904,7 +904,7 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun onAuthenticated(auth: XCloudSessionAuth) {
         sessionAuth = auth
-        updateAccountButton()
+        runCatching { updateAccountButton() }
         headerStatus.text = t("status.loading")
         var accountCount = 0
         runCatching { api.fetchTitles(auth.host, auth.gsToken) }
