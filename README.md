@@ -17,9 +17,11 @@ controller, a keyboard and mouse, or the touch screen.
   appearing.
 - **Resilient networking.** Requests fall back to DNS-over-HTTPS when the carrier resolver fails, and
   transient failures during sign-in are retried instead of aborting the flow.
-- **The whole catalogue, signed in or not.** The library is Xbox's Game Pass cloud shelf — every
-  title play.xbox.com lists, 300+, each with its xCloud title id — so the app opens on games you can
-  browse immediately. Signing in only adds your recently played titles on top.
+- **The whole catalogue, signed in or not.** Signed out, the library is Xbox's public Game Pass
+  cloud shelf (300+ titles, each with its xCloud title id). After signing in, the session service's
+  own title list is merged in, so anything your account can stream — including titles the public
+  shelf does not carry — appears too, with your recently played ones pinned first.
+- **Cloud badge.** Every tile that streams on cloud carries the cloud mark, like play.xbox.com.
 - **Cover art** cached at low memory cost, search, filters and local favourites.
 - **Native streaming.** `libwebrtc` renders straight onto a `SurfaceView` through a hardware
   `MediaCodec` decoder, with low-latency flags and vendor hooks where the device offers them — no

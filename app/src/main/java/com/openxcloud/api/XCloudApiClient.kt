@@ -20,6 +20,7 @@ data class CloudTitle(
     val imageUrl: String = "",
     val isRecent: Boolean = false,
     val publisher: String = "",
+    val cloudPlayable: Boolean = true,
 )
 
 data class PlaySessionInfo(
@@ -123,6 +124,30 @@ class XCloudApiClient {
                     imageUrl = m?.imageUrl.orEmpty(),
                     isRecent = true,
                     publisher = m?.publisher.orEmpty(),
+                )
+            }
+        }
+
+    /**
+     * Every title the signed-in account can stream, straight from the session service. This is the
+     * authoritative list — it includes titles the public shelf does not carry.
+     */
+    suspend fun fetchAccountTitles(host: String, gsToken: String): List<CloudTitle> =
+        withContext(Dispatchers.IO) {
+            val raw = runCatching { getJson("https://$host/v2/titles", gsToken) }.getOrNull()
+            val entries = extractTitleEntries(raw)
+            if (entries.isEmpty()) return@withContext emptyList()
+            val meta = resolveProductMetaFast(entries.map { it.productId })
+            entries.mapNotNull { e ->
+                val m = meta[e.productId] ?: return@mapNotNull null
+                CloudTitle(
+                    titleId = e.titleId,
+                    productId = e.productId,
+                    name = m.title,
+                    imageUrl = m.imageUrl,
+                    isRecent = e.hasEntitlement == true,
+                    publisher = m.publisher,
+                    cloudPlayable = m.xcloudTitleId.isNotBlank(),
                 )
             }
         }

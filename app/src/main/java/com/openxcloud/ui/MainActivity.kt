@@ -842,6 +842,16 @@ class MainActivity : AppCompatActivity() {
         headerStatus.text = t("status.loading")
         runCatching { api.fetchRecentTitles(auth.host, auth.gsToken) }
             .onSuccess { recentTitles = it }
+        // The session list is authoritative and carries titles the public shelf does not.
+        runCatching { api.fetchAccountTitles(auth.host, auth.gsToken) }
+            .onSuccess { accountTitles ->
+                if (accountTitles.isNotEmpty()) {
+                    val known = allTitles.associateBy { it.productId }
+                    val merged = accountTitles.map { candidate -> known[candidate.productId] ?: candidate }
+                    val extra = allTitles.filter { it.productId !in accountTitles.map { a -> a.productId }.toSet() }
+                    allTitles = (merged + extra).sortedBy { it.name.lowercase() }
+                }
+            }
         if (allTitles.isEmpty()) loadCatalogue() else applyFilter()
     }
 
@@ -970,6 +980,21 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             poster.addView(img)
+
+            val badge = ImageView(parent.context).apply {
+                setImageResource(R.drawable.ic_cloud)
+                setColorFilter(Color.parseColor("#0B1220"))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#CC7BE33A"))
+                }
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.END).apply {
+                    setMargins(dp(6), dp(6), dp(6), dp(6))
+                }
+                visibility = View.GONE
+            }
+            poster.addView(badge)
             column.addView(poster)
 
             val caption = TextView(parent.context).apply {
@@ -983,7 +1008,7 @@ class MainActivity : AppCompatActivity() {
             }
             column.addView(caption)
 
-            return VH(column, poster, img, caption)
+            return VH(column, poster, img, caption, badge)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -995,6 +1020,7 @@ class MainActivity : AppCompatActivity() {
                 else -> ""
             }
             holder.label.text = "$prefix${item.name}".uppercase()
+            holder.badge.visibility = if (item.cloudPlayable) View.VISIBLE else View.GONE
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.poster.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
@@ -1025,6 +1051,7 @@ class MainActivity : AppCompatActivity() {
             val poster: FrameLayout,
             val image: ImageView,
             val label: TextView,
+            val badge: ImageView,
         ) : RecyclerView.ViewHolder(card)
     }
 }
