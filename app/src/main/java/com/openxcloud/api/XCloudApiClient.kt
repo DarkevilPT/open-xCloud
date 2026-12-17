@@ -44,7 +44,43 @@ class XCloudApiClient {
 
     private val http = com.openxcloud.net.Http.client
 
+    /** The host that answered the title list, so the stream uses the same one. */
+    @Volatile
+    var lastWorkingHost: String = ""
+
+    /** Cloud hosts worth trying when the region host does not answer the title list. */
+    internal fun libraryHostCandidates(host: String): List<String> {
+        val region = host.substringBefore('.')
+        val candidates = linkedSetOf(host)
+        candidates.add("xgpuwebf2p.gssv-play-prod.xboxlive.com")
+        candidates.add("xgpuweb.gssv-play-prod.xboxlive.com")
+        candidates.add("$region.core.gssv-play-prod.xboxlive.com")
+        candidates.add("$region.core.gssv-play-prodxhome.xboxlive.com")
+        return candidates.filter { it.isNotBlank() }
+    }
+
     suspend fun fetchTitles(
+        host: String,
+        gsToken: String,
+        onPartial: ((List<CloudTitle>) -> Unit)? = null,
+    ): List<CloudTitle> = withContext(Dispatchers.IO) {
+        var lastFailure = ""
+        for (candidate in libraryHostCandidates(host)) {
+            try {
+                val titles = fetchTitlesFrom(candidate, gsToken, if (candidate == host) onPartial else null)
+                if (titles.isNotEmpty()) {
+                    lastWorkingHost = candidate
+                    return@withContext titles
+                }
+                lastFailure = "no titles from $candidate"
+            } catch (e: Exception) {
+                lastFailure = "$candidate: ${e.message?.take(80)}"
+            }
+        }
+        throw IOException(lastFailure.ifBlank { "The account title list was empty." })
+    }
+
+    private suspend fun fetchTitlesFrom(
         host: String,
         gsToken: String,
         onPartial: ((List<CloudTitle>) -> Unit)? = null,
@@ -478,6 +514,8 @@ class XCloudApiClient {
         val req = Request.Builder()
             .url(url)
             .header("Authorization", "Bearer $gsToken")
+            .header("x-gssv-client", "XboxComBrowser")
+            .header("Accept", "application/json")
             .header("Content-Type", "application/json")
             .get()
             .build()

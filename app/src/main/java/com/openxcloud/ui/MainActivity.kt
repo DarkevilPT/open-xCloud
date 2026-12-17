@@ -746,10 +746,11 @@ class MainActivity : AppCompatActivity() {
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
         } else if (launchIds.isEmpty() && lastAccountError.isNotEmpty()) {
-            "account titles failed: " + lastAccountError.take(60)
+            "titles: " + lastAccountError.take(72)
         } else {
             "✓ " + (sessionAuth?.regions?.firstOrNull { it.baseUri == sessionAuth?.host }?.name
-                ?: "Connected") + "  ·  " + t("library.count").format(allTitles.size)
+                ?: "Connected") + "  ·  " + t("library.count").format(allTitles.size) +
+                if (accountTitleCount > 0) "  ·  conta " + accountTitleCount else ""
         }
     }
 
@@ -784,7 +785,10 @@ class MainActivity : AppCompatActivity() {
         }
         val quality = settings.quality
         val intent = Intent(this, StreamActivity::class.java).apply {
-            putExtra(StreamActivity.EXTRA_HOST, auth.host)
+            putExtra(
+                StreamActivity.EXTRA_HOST,
+                api.lastWorkingHost.takeIf { it.isNotBlank() } ?: auth.host,
+            )
             putExtra(StreamActivity.EXTRA_GS_TOKEN, auth.gsToken)
             putExtra(StreamActivity.EXTRA_TITLE_ID, launchTitleId)
             putExtra(StreamActivity.EXTRA_TITLE_NAME, title.name)
