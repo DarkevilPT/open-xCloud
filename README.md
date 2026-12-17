@@ -45,6 +45,10 @@ controller, a keyboard and mouse, or the touch screen.
   as touch shortcuts bottom-right.
 - **Menu behind the mark.** Tap the wordmark for your gamertag and tier, Make this my default
   launcher, Settings and Close app. Long-press a cover for Play and Add or Remove favourite.
+- **On-screen controls, laid out as an Xbox pad.** Triggers and shoulders at the corners, D-pad and
+  left stick, ABXY and the right stick, L3/R3, View/Menu and a top-centre controller that puts the
+  pad away. Size and opacity are settings, and Edit controls opens a layout editor where every
+  control is dragged to its place and sized with − / +; Reset restores the preset. Off by default.
 - **Diagnostics.** Device, language, settings, hosts, timings and a timestamped event log, shareable
   as a text file straight from Settings.
 - **Phones, tablets and TV.** Responsive poster grid, no orientation lock outside the stream,

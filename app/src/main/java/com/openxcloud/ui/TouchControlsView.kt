@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -18,20 +17,30 @@ import kotlin.math.hypot
  * stick buttons beside them, View and Menu at the bottom, and a small controller at the top centre
  * that puts the pad away again.
  *
+ * Its layout is data ([TouchPad]): in the editor each control is dragged to a new place and sized
+ * with the bar, so the same pad can be tuned for one pair of thumbs.
+ *
  * It writes [GamepadFrame]s through the same handler as a physical pad, so the input channel cannot
  * tell them apart, and the two sources merge.
  */
 @SuppressLint("ViewConstructor")
 class TouchControlsView(
     context: Context,
+    layout: Map<String, PadElement>,
     scalePercent: Int,
     opacityPercent: Int,
+    private val editing: Boolean,
+    private val doneLabel: String,
+    private val resetLabel: String,
     private val onFrame: (GamepadFrame) -> Unit,
     private val onHide: () -> Unit,
+    private val onEdited: (Map<String, PadElement>) -> Unit,
+    private val onDone: () -> Unit,
 ) : View(context) {
 
     private val scale = scalePercent.coerceIn(60, 140) / 100f
     private val alpha = (opacityPercent.coerceIn(20, 100) * 255 / 100)
+    private val elements = LinkedHashMap(layout)
 
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -41,6 +50,11 @@ class TouchControlsView(
         style = Paint.Style.STROKE
         strokeWidth = dp(1.6f)
         color = Color.argb(alpha, 0x7B, 0xE3, 0x3A)
+    }
+    private val selectedRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2.4f)
+        color = Color.parseColor("#4CC2FF")
     }
     private val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -56,6 +70,10 @@ class TouchControlsView(
         textSize = dp(15f)
         isFakeBoldText = true
     }
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#E60B121B")
+    }
 
     private var padWidth = 0
     private var padHeight = 0
@@ -65,83 +83,33 @@ class TouchControlsView(
     private var rightStickY = 0f
     private val held = mutableSetOf<String>()
 
+    private var dragging: String? = null
+    private var lastDragX = 0f
+    private var lastDragY = 0f
+    private var selected: String? = null
+
     private fun unit(): Float = minOf(padWidth, padHeight).toFloat() * scale
-    private fun stickRadius(): Float = unit() * 0.115f
-    private fun leftStick(): Pair<Float, Float> = padWidth * 0.19f to padHeight * 0.70f
-    private fun rightStick(): Pair<Float, Float> = padWidth * 0.81f to padHeight * 0.70f
-    private fun dpadCenter(): Pair<Float, Float> = padWidth * 0.135f to padHeight * 0.38f
-    private fun abxyCenter(): Pair<Float, Float> = padWidth * 0.865f to padHeight * 0.38f
-
-    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-        padWidth = width
-        padHeight = height
+    private fun element(id: String): PadElement = elements[id] ?: TouchPad.initial()[id]!!
+    private fun centre(id: String): Pair<Float, Float> {
+        val e = element(id)
+        return padWidth * e.x to padHeight * e.y
     }
 
-    override fun onDraw(canvas: Canvas) {
-        val (lsx, lsy) = leftStick()
-        val (rsx, rsy) = rightStick()
-
-        drawPill(canvas, pill(0.030f, 0.030f, 0.115f, 0.080f), "LT", held.contains("LT"))
-        drawPill(canvas, pill(0.030f, 0.095f, 0.120f, 0.145f), "LB", held.contains("LB"))
-        drawPill(canvas, pill(0.880f, 0.030f, 0.965f, 0.080f), "RT", held.contains("RT"))
-        drawPill(canvas, pill(0.875f, 0.095f, 0.965f, 0.145f), "RB", held.contains("RB"))
-
-        drawDpad(canvas)
-        drawStick(canvas, lsx, lsy, stickRadius(), leftStickX, leftStickY)
-        drawStick(canvas, rsx, rsy, stickRadius(), rightStickX, rightStickY)
-
-        drawPill(canvas, pill(0.130f, 0.900f, 0.200f, 0.950f), "L3", held.contains("L3"))
-        drawPill(canvas, pill(0.800f, 0.900f, 0.870f, 0.950f), "R3", held.contains("R3"))
-        drawPill(canvas, pill(0.430f, 0.910f, 0.470f, 0.955f), "◄", held.contains("VIEW"))
-        drawPill(canvas, pill(0.530f, 0.910f, 0.570f, 0.955f), "►", held.contains("MENU"))
-
-        val abxy = abxyCentres()
-        val padRadius = unit() * 0.040f
-        abxy.forEach { (name, centre) ->
-            drawPad(canvas, centre.first, centre.second, padRadius, name, held.contains(name))
-        }
-
-        drawPad(canvas, padWidth * 0.5f, padHeight * 0.048f, unit() * 0.030f, "◉", false)
+    private fun pillRect(id: String): RectF {
+        val e = element(id)
+        val (cx, cy) = centre(id)
+        val halfWidth = unit() * 0.062f * e.size
+        val halfHeight = unit() * 0.026f * e.size
+        return RectF(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight)
     }
 
-    private fun pill(left: Float, top: Float, right: Float, bottom: Float): RectF = RectF(
-        padWidth * left,
-        padHeight * top,
-        padWidth * right,
-        padHeight * bottom,
-    )
+    private fun stickRadius(id: String): Float = unit() * 0.115f * element(id).size
+    private fun padRadius(id: String): Float = unit() * 0.040f * element(id).size
+    private fun dpadArm(id: String): Float = unit() * 0.062f * element(id).size
 
-    private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean) {
-        canvas.drawRoundRect(box, dp(12f), dp(12f), if (pressed) active else plate)
-        canvas.drawRoundRect(box, dp(12f), dp(12f), ring)
-        canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
-    }
-
-    private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean) {
-        canvas.drawCircle(cx, cy, radius, if (pressed) active else plate)
-        canvas.drawCircle(cx, cy, radius, ring)
-        canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
-    }
-
-    private fun drawStick(canvas: Canvas, cx: Float, cy: Float, radius: Float, x: Float, y: Float) {
-        canvas.drawCircle(cx, cy, radius, plate)
-        canvas.drawCircle(cx, cy, radius, ring)
-        canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
-    }
-
-    private fun drawDpad(canvas: Canvas) {
-        val (cx, cy) = dpadCenter()
-        val arm = unit() * 0.062f
-        val r = unit() * 0.030f
-        drawPad(canvas, cx, cy - arm, r, "▲", held.contains("UP"))
-        drawPad(canvas, cx, cy + arm, r, "▼", held.contains("DOWN"))
-        drawPad(canvas, cx - arm, cy, r, "◀", held.contains("LEFT"))
-        drawPad(canvas, cx + arm, cy, r, "▶", held.contains("RIGHT"))
-    }
-
-    private fun abxyCentres(): Map<String, Pair<Float, Float>> {
-        val (cx, cy) = abxyCenter()
-        val offset = unit() * 0.070f
+    private fun abxyButtons(id: String): Map<String, Pair<Float, Float>> {
+        val (cx, cy) = centre(id)
+        val offset = unit() * 0.070f * element(id).size
         return mapOf(
             "X" to (cx to cy - offset),
             "Y" to (cx - offset to cy),
@@ -150,12 +118,117 @@ class TouchControlsView(
         )
     }
 
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        padWidth = width
+        padHeight = height
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        drawPill(canvas, pillRect("LT"), "LT", held.contains("LT"), "LT")
+        drawPill(canvas, pillRect("LB"), "LB", held.contains("LB"), "LB")
+        drawPill(canvas, pillRect("RT"), "RT", held.contains("RT"), "RT")
+        drawPill(canvas, pillRect("RB"), "RB", held.contains("RB"), "RB")
+        drawPill(canvas, pillRect("L3"), "L3", held.contains("L3"), "L3")
+        drawPill(canvas, pillRect("R3"), "R3", held.contains("R3"), "R3")
+        drawPill(canvas, pillRect("VIEW"), "◄", held.contains("VIEW"), "VIEW")
+        drawPill(canvas, pillRect("MENU"), "►", held.contains("MENU"), "MENU")
+
+        drawDpad(canvas)
+        drawStick(canvas, "LSTICK", leftStickX, leftStickY)
+        drawStick(canvas, "RSTICK", rightStickX, rightStickY)
+
+        abxyButtons("ABXY").forEach { (name, centre) ->
+            drawPad(canvas, centre.first, centre.second, padRadius("ABXY"), name, held.contains(name), "ABXY")
+        }
+
+        drawPad(canvas, padWidth * 0.5f, padHeight * 0.048f, unit() * 0.030f, "◉", false, "HIDE")
+
+        if (editing) drawEditorBar(canvas)
+    }
+
+    private fun drawEditorBar(canvas: Canvas) {
+        val height = padHeight * 0.10f
+        canvas.drawRect(0f, 0f, padWidth.toFloat(), height, barPaint)
+        val text = Paint(label).apply { textSize = dp(14f) }
+        selected?.let { id ->
+            canvas.drawText(
+                "${id}  ${String.format(java.util.Locale.US, "%.0f", element(id).size * 100)}%",
+                padWidth * 0.42f,
+                height / 2f - (text.descent() + text.ascent()) / 2f,
+                text,
+            )
+        }
+        drawBarButton(canvas, RectF(padWidth * 0.76f, height * 0.18f, padWidth * 0.88f, height * 0.82f), "−")
+        drawBarButton(canvas, RectF(padWidth * 0.885f, height * 0.18f, padWidth * 0.985f, height * 0.82f), "＋")
+        drawBarButton(canvas, RectF(padWidth * 0.02f, height * 0.18f, padWidth * 0.14f, height * 0.82f), resetLabel)
+        drawBarButton(canvas, RectF(padWidth * 0.60f, height * 0.18f, padWidth * 0.73f, height * 0.82f), doneLabel)
+        if (selected != null) {
+            outline(canvas, selected!!)
+        }
+    }
+
+    private fun drawBarButton(canvas: Canvas, box: RectF, text: String) {
+        canvas.drawRoundRect(box, dp(10f), dp(10f), plate)
+        canvas.drawRoundRect(box, dp(10f), dp(10f), ring)
+        canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
+    }
+
+    private fun outline(canvas: Canvas, id: String) {
+        when (id) {
+            "LSTICK", "RSTICK" -> {
+                val (cx, cy) = centre(id)
+                canvas.drawCircle(cx, cy, stickRadius(id) * 1.15f, selectedRing)
+            }
+            "ABXY" -> {
+                val (cx, cy) = centre(id)
+                canvas.drawCircle(cx, cy, unit() * 0.155f * element(id).size, selectedRing)
+            }
+            "DPAD" -> {
+                val (cx, cy) = centre(id)
+                canvas.drawCircle(cx, cy, dpadArm(id) * 1.5f, selectedRing)
+            }
+            else -> canvas.drawRoundRect(pillRect(id), dp(12f), dp(12f), selectedRing)
+        }
+    }
+
+    private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        canvas.drawRoundRect(box, dp(12f), dp(12f), if (pressed) active else plate)
+        canvas.drawRoundRect(box, dp(12f), dp(12f), if (editing && selected == id) selectedRing else ring)
+        canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
+    }
+
+    private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        canvas.drawCircle(cx, cy, radius, if (pressed) active else plate)
+        canvas.drawCircle(cx, cy, radius, ring)
+        canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
+    }
+
+    private fun drawStick(canvas: Canvas, id: String, x: Float, y: Float) {
+        val (cx, cy) = centre(id)
+        val radius = stickRadius(id)
+        canvas.drawCircle(cx, cy, radius, plate)
+        canvas.drawCircle(cx, cy, radius, if (editing && selected == id) selectedRing else ring)
+        canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
+    }
+
+    private fun drawDpad(canvas: Canvas) {
+        val (cx, cy) = centre("DPAD")
+        val arm = dpadArm("DPAD")
+        val r = unit() * 0.030f * element("DPAD").size
+        drawPad(canvas, cx, cy - arm, r, "▲", held.contains("UP"), "DPAD")
+        drawPad(canvas, cx, cy + arm, r, "▼", held.contains("DOWN"), "DPAD")
+        drawPad(canvas, cx - arm, cy, r, "◀", held.contains("LEFT"), "DPAD")
+        drawPad(canvas, cx + arm, cy, r, "▶", held.contains("RIGHT"), "DPAD")
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> Unit
             else -> return false
         }
+
+        if (editing) return handleEditorTouch(event)
 
         if (event.actionMasked == MotionEvent.ACTION_DOWN &&
             hypot(event.x - padWidth * 0.5f, event.y - padHeight * 0.048f) <= unit() * 0.05f
@@ -171,18 +244,18 @@ class TouchControlsView(
         for (i in 0 until event.pointerCount) {
             val x = event.getX(i)
             val y = event.getY(i)
-            val (lsx, lsy) = leftStick()
-            val (rsx, rsy) = rightStick()
-            if (!leftHeld && hypot(x - lsx, y - lsy) <= stickRadius() * 1.3f) {
+            val (lsx, lsy) = centre("LSTICK")
+            val (rsx, rsy) = centre("RSTICK")
+            if (!leftHeld && hypot(x - lsx, y - lsy) <= stickRadius("LSTICK") * 1.3f) {
                 leftHeld = true
-                leftStickX = ((x - lsx) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
-                leftStickY = ((y - lsy) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
+                leftStickX = ((x - lsx) / (stickRadius("LSTICK") * 0.6f)).coerceIn(-1f, 1f)
+                leftStickY = ((y - lsy) / (stickRadius("LSTICK") * 0.6f)).coerceIn(-1f, 1f)
                 continue
             }
-            if (!rightHeld && hypot(x - rsx, y - rsy) <= stickRadius() * 1.3f) {
+            if (!rightHeld && hypot(x - rsx, y - rsy) <= stickRadius("RSTICK") * 1.3f) {
                 rightHeld = true
-                rightStickX = ((x - rsx) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
-                rightStickY = ((y - rsy) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
+                rightStickX = ((x - rsx) / (stickRadius("RSTICK") * 0.6f)).coerceIn(-1f, 1f)
+                rightStickY = ((y - rsy) / (stickRadius("RSTICK") * 0.6f)).coerceIn(-1f, 1f)
                 continue
             }
             buttonAt(x, y)?.let { held.add(it) }
@@ -234,29 +307,122 @@ class TouchControlsView(
         return true
     }
 
-    private fun buttonAt(x: Float, y: Float): String? {
-        val hit = unit() * 0.05f
-        if (pill(0.030f, 0.030f, 0.115f, 0.080f).contains(x, y)) return "LT"
-        if (pill(0.030f, 0.095f, 0.120f, 0.145f).contains(x, y)) return "LB"
-        if (pill(0.880f, 0.030f, 0.965f, 0.080f).contains(x, y)) return "RT"
-        if (pill(0.875f, 0.095f, 0.965f, 0.145f).contains(x, y)) return "RB"
-        if (pill(0.130f, 0.900f, 0.200f, 0.950f).contains(x, y)) return "L3"
-        if (pill(0.800f, 0.900f, 0.870f, 0.950f).contains(x, y)) return "R3"
-        if (pill(0.430f, 0.910f, 0.470f, 0.955f).contains(x, y)) return "VIEW"
-        if (pill(0.530f, 0.910f, 0.570f, 0.955f).contains(x, y)) return "MENU"
+    private fun handleEditorTouch(event: MotionEvent): Boolean {
+        val bandHeight = padHeight * 0.10f
+        val x = event.x
+        val y = event.y
 
-        val (dcx, dcy) = dpadCenter()
-        val arm = unit() * 0.062f
+        if (y <= bandHeight) {
+            if (x in padWidth * 0.60f..padWidth * 0.73f) {
+                onEdited(elements)
+                onDone()
+                return true
+            }
+            if (x in padWidth * 0.02f..padWidth * 0.14f) {
+                elements.clear()
+                elements.putAll(TouchPad.initial())
+                selected = null
+                invalidate()
+                return true
+            }
+            if (selected != null && x in padWidth * 0.76f..padWidth * 0.88f) {
+                resizeSelected(-0.1f)
+                return true
+            }
+            if (selected != null && x in padWidth * 0.885f..padWidth * 0.985f) {
+                resizeSelected(0.1f)
+                return true
+            }
+            return true
+        }
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                selected = elementAt(x, y)
+                dragging = selected
+                lastDragX = x
+                lastDragY = y
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val id = dragging
+                if (id != null) {
+                    val e = elements[id] ?: return true
+                    val dx = (x - lastDragX) / padWidth
+                    val dy = (y - lastDragY) / padHeight
+                    elements[id] = e.copy(
+                        x = (e.x + dx).coerceIn(0.02f, 0.98f),
+                        y = (e.y + dy).coerceIn(0.02f, 0.98f),
+                    )
+                    lastDragX = x
+                    lastDragY = y
+                    invalidate()
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                dragging = null
+                invalidate()
+            }
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun resizeSelected(delta: Float) {
+        val id = selected ?: return
+        val e = elements[id] ?: return
+        elements[id] = e.copy(size = (e.size + delta).coerceIn(0.4f, 2.5f))
+        invalidate()
+    }
+
+    private fun elementAt(x: Float, y: Float): String? {
+        held.clear()
+        return TouchPad.ids.firstOrNull { id -> hits(id, x, y) }
+    }
+
+    private fun buttonAt(x: Float, y: Float): String? {
+        if (pillRect("LT").contains(x, y)) return "LT"
+        if (pillRect("LB").contains(x, y)) return "LB"
+        if (pillRect("RT").contains(x, y)) return "RT"
+        if (pillRect("RB").contains(x, y)) return "RB"
+        if (pillRect("L3").contains(x, y)) return "L3"
+        if (pillRect("R3").contains(x, y)) return "R3"
+        if (pillRect("VIEW").contains(x, y)) return "VIEW"
+        if (pillRect("MENU").contains(x, y)) return "MENU"
+
+        val (dcx, dcy) = centre("DPAD")
+        val arm = dpadArm("DPAD")
+        val hit = unit() * 0.05f * element("DPAD").size
         if (hypot(x - dcx, y - (dcy - arm)) <= hit) return "UP"
         if (hypot(x - dcx, y - (dcy + arm)) <= hit) return "DOWN"
         if (hypot(x - (dcx - arm), y - dcy) <= hit) return "LEFT"
         if (hypot(x - (dcx + arm), y - dcy) <= hit) return "RIGHT"
 
-        val radius = unit() * 0.050f
-        abxyCentres().forEach { (name, centre) ->
+        val radius = unit() * 0.050f * element("ABXY").size
+        for ((name, centre) in abxyButtons("ABXY")) {
             if (hypot(x - centre.first, y - centre.second) <= radius) return name
         }
         return null
+    }
+
+    private fun hits(id: String, x: Float, y: Float): Boolean = when (id) {
+        "LSTICK" -> {
+            val (cx, cy) = centre(id)
+            hypot(x - cx, y - cy) <= stickRadius(id) * 1.3f
+        }
+        "RSTICK" -> {
+            val (cx, cy) = centre(id)
+            hypot(x - cx, y - cy) <= stickRadius(id) * 1.3f
+        }
+        "DPAD" -> {
+            val (cx, cy) = centre(id)
+            hypot(x - cx, y - cy) <= dpadArm(id) * 1.8f
+        }
+        "ABXY" -> {
+            val (cx, cy) = centre(id)
+            hypot(x - cx, y - cy) <= unit() * 0.155f * element(id).size
+        }
+        else -> pillRect(id).contains(x, y)
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density

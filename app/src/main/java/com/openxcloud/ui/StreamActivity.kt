@@ -81,6 +81,7 @@ class StreamActivity : AppCompatActivity() {
     private var sessionPath: String? = null
     private var hudVisible = true
     private lateinit var settings: SettingsStore
+    private var editingPad = false
     private lateinit var rootView: FrameLayout
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
@@ -519,13 +520,27 @@ class StreamActivity : AppCompatActivity() {
         if (::touchControls.isInitialized) runCatching { rootView.removeView(touchControls) }
         touchControls = TouchControlsView(
             this,
+            layout = TouchPad.decode(settings.touchPadLayout),
             scalePercent = settings.touchPadScale,
             opacityPercent = settings.touchPadOpacity,
+            editing = editingPad,
+            doneLabel = t("stream.padDone"),
+            resetLabel = t("stream.padReset"),
             onFrame = { frame -> inputHandler.setVirtualState(frame) },
             onHide = {
                 touchControls.visibility = View.GONE
                 inputHandler.clearVirtualState()
                 Diagnostics.event("on-screen controls hidden from the pad")
+            },
+            onEdited = { layout ->
+                settings.touchPadLayout = TouchPad.encode(layout)
+                Diagnostics.event("on-screen pad layout saved")
+            },
+            onDone = {
+                editingPad = false
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
             },
         )
         touchControls.visibility = View.GONE
@@ -579,6 +594,16 @@ class StreamActivity : AppCompatActivity() {
                 touchControls.visibility = if (show) View.VISIBLE else View.GONE
                 if (!show) inputHandler.clearVirtualState()
                 Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.padEdit"), editingPad) {
+                editingPad = !editingPad
+                touchControls.visibility = View.VISIBLE
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
                 rebuildSessionMenu()
             },
         )

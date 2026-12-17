@@ -119,6 +119,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt("pad_opacity", 100)
         set(value) = prefs.edit().putInt("pad_opacity", value).apply()
 
+    /** Where the on-screen controls sit, as [TouchPad.encode] writes it. */
+    var touchPadLayout: String
+        get() = prefs.getString("pad_layout", "").orEmpty()
+        set(value) = prefs.edit().putString("pad_layout", value).apply()
+
     /** Inner stick deadzone, as a fraction of full deflection. */
     var deadzone: Float
         get() = prefs.getFloat("deadzone", 0.06f)

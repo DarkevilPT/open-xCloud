@@ -89,6 +89,9 @@ object Strings {
         "settings.stretch" to "Stretch to fill",
         "stream.padSize" to "Controls size",
         "stream.padOpacity" to "Controls opacity",
+        "stream.padEdit" to "Edit controls",
+        "stream.padDone" to "Done",
+        "stream.padReset" to "Reset",
     )
 
     private val ptBR = mapOf(
@@ -171,6 +174,9 @@ object Strings {
         "settings.stretch" to "Esticar para preencher",
         "stream.padSize" to "Tamanho dos controles",
         "stream.padOpacity" to "Opacidade dos controles",
+        "stream.padEdit" to "Editar controles",
+        "stream.padDone" to "Concluir",
+        "stream.padReset" to "Repor",
     )
 
     private val ptPT = mapOf(
@@ -253,6 +259,9 @@ object Strings {
         "settings.stretch" to "Esticar para preencher",
         "stream.padSize" to "Tamanho dos controlos",
         "stream.padOpacity" to "Opacidade dos controlos",
+        "stream.padEdit" to "Editar controlos",
+        "stream.padDone" to "Concluir",
+        "stream.padReset" to "Repor",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -334,6 +343,9 @@ object Strings {
         "settings.stretch" to "Estirar para rellenar",
         "stream.padSize" to "Tamaño de los controles",
         "stream.padOpacity" to "Opacidad de los controles",
+        "stream.padEdit" to "Editar controles",
+        "stream.padDone" to "Hecho",
+        "stream.padReset" to "Restablecer",
     )
 
     private val esMX = mapOf(
@@ -416,6 +428,9 @@ object Strings {
         "settings.stretch" to "Estirar para rellenar",
         "stream.padSize" to "Tamaño de los controles",
         "stream.padOpacity" to "Opacidad de los controles",
+        "stream.padEdit" to "Editar controles",
+        "stream.padDone" to "Listo",
+        "stream.padReset" to "Restablecer",
     )
 
     private val fr = mapOf(
@@ -498,6 +513,9 @@ object Strings {
         "settings.stretch" to "Étirer pour remplir",
         "stream.padSize" to "Taille des commandes",
         "stream.padOpacity" to "Opacité des commandes",
+        "stream.padEdit" to "Modifier les commandes",
+        "stream.padDone" to "Terminé",
+        "stream.padReset" to "Réinitialiser",
     )
 
     private val de = mapOf(
@@ -580,6 +598,9 @@ object Strings {
         "settings.stretch" to "Zum Füllen strecken",
         "stream.padSize" to "Größe der Steuerung",
         "stream.padOpacity" to "Deckkraft der Steuerung",
+        "stream.padEdit" to "Steuerung bearbeiten",
+        "stream.padDone" to "Fertig",
+        "stream.padReset" to "Zurücksetzen",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -661,6 +682,9 @@ object Strings {
         "settings.stretch" to "Estira per riempire",
         "stream.padSize" to "Dimensione dei controlli",
         "stream.padOpacity" to "Opacità dei controlli",
+        "stream.padEdit" to "Modifica controlli",
+        "stream.padDone" to "Fatto",
+        "stream.padReset" to "Ripristina",
     )
 
     private val nl = mapOf(
@@ -743,6 +767,9 @@ object Strings {
         "settings.stretch" to "Uitrekken om te vullen",
         "stream.padSize" to "Grootte van de bediening",
         "stream.padOpacity" to "Doorzichtigheid van de bediening",
+        "stream.padEdit" to "Bediening aanpassen",
+        "stream.padDone" to "Klaar",
+        "stream.padReset" to "Herstellen",
     )
 
     private val da = mapOf(
@@ -825,6 +852,9 @@ object Strings {
         "settings.stretch" to "Stræk til at fylde",
         "stream.padSize" to "Størrelse på betjening",
         "stream.padOpacity" to "Uigennemsigtighed",
+        "stream.padEdit" to "Rediger betjening",
+        "stream.padDone" to "Færdig",
+        "stream.padReset" to "Nulstil",
     )
 
     private val nb = mapOf(
@@ -907,6 +937,9 @@ object Strings {
         "settings.stretch" to "Strekk til å fylle",
         "stream.padSize" to "Størrelse på styring",
         "stream.padOpacity" to "Gjennomsiktighet",
+        "stream.padEdit" to "Rediger styring",
+        "stream.padDone" to "Ferdig",
+        "stream.padReset" to "Tilbakestill",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -988,6 +1021,9 @@ object Strings {
         "settings.stretch" to "Sträck för att fylla",
         "stream.padSize" to "Kontrollernas storlek",
         "stream.padOpacity" to "Kontrollernas opacitet",
+        "stream.padEdit" to "Redigera kontroller",
+        "stream.padDone" to "Klar",
+        "stream.padReset" to "Återställ",
     )
 
     private val fi = mapOf(
@@ -1070,6 +1106,9 @@ object Strings {
         "settings.stretch" to "Venytä täyttämään",
         "stream.padSize" to "Ohjauksen koko",
         "stream.padOpacity" to "Ohjauksen peittävyys",
+        "stream.padEdit" to "Muokkaa ohjausta",
+        "stream.padDone" to "Valmis",
+        "stream.padReset" to "Palauta",
     )
 
     private val pl = mapOf(
@@ -1152,6 +1191,9 @@ object Strings {
         "settings.stretch" to "Rozciągnij, aby wypełnić",
         "stream.padSize" to "Rozmiar sterowania",
         "stream.padOpacity" to "Przezroczystość sterowania",
+        "stream.padEdit" to "Edytuj sterowanie",
+        "stream.padDone" to "Gotowe",
+        "stream.padReset" to "Przywróć",
     )
 
     private val cs = mapOf(
@@ -1234,6 +1276,9 @@ object Strings {
         "settings.stretch" to "Roztáhnout pro vyplnění",
         "stream.padSize" to "Velikost ovládání",
         "stream.padOpacity" to "Krytí ovládání",
+        "stream.padEdit" to "Upravit ovládání",
+        "stream.padDone" to "Hotovo",
+        "stream.padReset" to "Obnovit",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1315,6 +1360,9 @@ object Strings {
         "settings.stretch" to "Roztiahnuť na vyplnenie",
         "stream.padSize" to "Veľkosť ovládania",
         "stream.padOpacity" to "Krytie ovládania",
+        "stream.padEdit" to "Upraviť ovládanie",
+        "stream.padDone" to "Hotovo",
+        "stream.padReset" to "Obnoviť",
     )
 
     private val hu = mapOf(
@@ -1397,6 +1445,9 @@ object Strings {
         "settings.stretch" to "Nyújtás kitöltéshez",
         "stream.padSize" to "Vezérlés mérete",
         "stream.padOpacity" to "Vezérlés átlátszósága",
+        "stream.padEdit" to "Vezérlés szerkesztése",
+        "stream.padDone" to "Kész",
+        "stream.padReset" to "Visszaállítás",
     )
 
     private val ro = mapOf(
@@ -1479,6 +1530,9 @@ object Strings {
         "settings.stretch" to "Extinde pentru a umple",
         "stream.padSize" to "Mărimea comenzilor",
         "stream.padOpacity" to "Opacitatea comenzilor",
+        "stream.padEdit" to "Editează comenzile",
+        "stream.padDone" to "Gata",
+        "stream.padReset" to "Resetează",
     )
 
     private val bg = mapOf(
@@ -1561,6 +1615,9 @@ object Strings {
         "settings.stretch" to "Разтегли за запълване",
         "stream.padSize" to "Размер на контролите",
         "stream.padOpacity" to "Прозрачност на контролите",
+        "stream.padEdit" to "Редактирай контролите",
+        "stream.padDone" to "Готово",
+        "stream.padReset" to "Нулирай",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1642,6 +1699,9 @@ object Strings {
         "settings.stretch" to "Proširi za ispunu",
         "stream.padSize" to "Veličina upravljanja",
         "stream.padOpacity" to "Prozirnost upravljanja",
+        "stream.padEdit" to "Uredi upravljanje",
+        "stream.padDone" to "Gotovo",
+        "stream.padReset" to "Vrati",
     )
 
     private val el = mapOf(
@@ -1724,6 +1784,9 @@ object Strings {
         "settings.stretch" to "Επέκταση για γέμισμα",
         "stream.padSize" to "Μέγεθος χειριστηρίων",
         "stream.padOpacity" to "Αδιαφάνεια χειριστηρίων",
+        "stream.padEdit" to "Επικές χειριστηρίων",
+        "stream.padDone" to "Έτοιμο",
+        "stream.padReset" to "Επαναφορά",
     )
 
     private val ru = mapOf(
@@ -1806,6 +1869,9 @@ object Strings {
         "settings.stretch" to "Растянуть до заполнения",
         "stream.padSize" to "Размер управления",
         "stream.padOpacity" to "Непрозрачность управления",
+        "stream.padEdit" to "Изменить управление",
+        "stream.padDone" to "Готово",
+        "stream.padReset" to "Сбросить",
     )
 
     private val uk = mapOf(
@@ -1888,6 +1954,9 @@ object Strings {
         "settings.stretch" to "Розтягнути до заповнення",
         "stream.padSize" to "Розмір управління",
         "stream.padOpacity" to "Непрозрачність управління",
+        "stream.padEdit" to "Змінити управління",
+        "stream.padDone" to "Готово",
+        "stream.padReset" to "Скинути",
     )
 
     private val tr = mapOf(
@@ -1970,6 +2039,9 @@ object Strings {
         "settings.stretch" to "Doldurmak için genişlet",
         "stream.padSize" to "Kontrol boyutu",
         "stream.padOpacity" to "Kontrol opaklığı",
+        "stream.padEdit" to "Kontrolleri düzenle",
+        "stream.padDone" to "Bitti",
+        "stream.padReset" to "Sıfırla",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -2051,6 +2123,9 @@ object Strings {
         "settings.stretch" to "伸ばして埋める",
         "stream.padSize" to "コントローラーのサイズ",
         "stream.padOpacity" to "コントローラーの透明度",
+        "stream.padEdit" to "コントローラーを編集",
+        "stream.padDone" to "完了",
+        "stream.padReset" to "リセット",
     )
 
     private val ko = mapOf(
@@ -2133,6 +2208,9 @@ object Strings {
         "settings.stretch" to "늘려서 채우기",
         "stream.padSize" to "컨트롤 크기",
         "stream.padOpacity" to "컨트롤 불통명도",
+        "stream.padEdit" to "컨트롤 편집",
+        "stream.padDone" to "완료",
+        "stream.padReset" to "초기화",
     )
 
     private val zhHans = mapOf(
@@ -2215,6 +2293,9 @@ object Strings {
         "settings.stretch" to "拉伸以填充",
         "stream.padSize" to "控制大小",
         "stream.padOpacity" to "控制透明度",
+        "stream.padEdit" to "编辑控制",
+        "stream.padDone" to "完成",
+        "stream.padReset" to "重置",
     )
 
     private val zhHant = mapOf(
@@ -2297,6 +2378,9 @@ object Strings {
         "settings.stretch" to "拉伸以填滿",
         "stream.padSize" to "控制大小",
         "stream.padOpacity" to "控制透明度",
+        "stream.padEdit" to "編輯控制",
+        "stream.padDone" to "完成",
+        "stream.padReset" to "重設",
     )
 
     private val ar = mapOf(
@@ -2379,6 +2463,9 @@ object Strings {
         "settings.stretch" to "توسيع للتعبئة",
         "stream.padSize" to "حجم أدوات التحكم",
         "stream.padOpacity" to "عتامة أدوات التحكم",
+        "stream.padEdit" to "تعديل أدوات التحكم",
+        "stream.padDone" to "تم",
+        "stream.padReset" to "إعادة",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(
