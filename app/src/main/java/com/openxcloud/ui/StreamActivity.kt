@@ -20,8 +20,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
@@ -83,7 +81,6 @@ class StreamActivity : AppCompatActivity() {
     private var hudVisible = true
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
-    private var statusBarHidden = false
     private var exiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -313,6 +310,7 @@ class StreamActivity : AppCompatActivity() {
             })
         }
         root.addView(surfaceView)
+        applyVideoFit()
 
         // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
         sessionMenuOverlay = LinearLayout(this).apply {
@@ -371,6 +369,7 @@ class StreamActivity : AppCompatActivity() {
                 rightMargin = dp(12)
             }
         }
+        hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
         root.addView(hudView)
 
         // Center dark-glass status / loading card
@@ -505,23 +504,24 @@ class StreamActivity : AppCompatActivity() {
     private fun rebuildSessionMenu() {
         sessionMenuOverlay.removeAllViews()
         sessionMenuOverlay.addView(
-            sessionOption(t("stream.hideBars"), statusBarHidden) {
-                statusBarHidden = !statusBarHidden
-                applySystemBars()
+            sessionOption(if (hudVisible) t("stream.hudHide") else t("stream.hudShow"), hudVisible) {
+                hudVisible = !hudVisible
+                hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
+                Diagnostics.event("stats overlay " + if (hudVisible) "shown" else "hidden")
                 rebuildSessionMenu()
             },
         )
         sessionMenuOverlay.addView(
             sessionOption(t("settings.fit"), fit == StreamFit.FIT) {
                 fit = StreamFit.FIT
-                webrtcClient?.setScalingType(fill = false)
+                applyVideoFit()
                 rebuildSessionMenu()
             },
         )
         sessionMenuOverlay.addView(
             sessionOption(t("settings.fill"), fit == StreamFit.FILL) {
                 fit = StreamFit.FILL
-                webrtcClient?.setScalingType(fill = true)
+                applyVideoFit()
                 rebuildSessionMenu()
             },
         )
@@ -537,13 +537,33 @@ class StreamActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun applySystemBars() {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (statusBarHidden) {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
+    /**
+     * Fit gives the renderer exactly the 16:9 box it is streaming, so the video is whole and the
+     * bars sit outside it; fill gives it the panel and lets the scaler crop to it. Both change the
+     * surface's real size, which is what a SurfaceView needs to re-layout.
+     */
+    private fun applyVideoFit() {
+        val metrics = resources.displayMetrics
+        val screenWidth = metrics.widthPixels
+        val screenHeight = metrics.heightPixels
+        val (fittedWidth, fittedHeight) = ScreenFit.fitted(screenWidth, screenHeight)
+        surfaceView.layoutParams = if (fit == StreamFit.FILL) {
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER,
+            )
         } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
+            FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
         }
+        surfaceView.requestLayout()
+        webrtcClient?.setScalingType(fill = fit == StreamFit.FILL)
+        Diagnostics.event(
+            "video fit ${fit.name}: surface " + when (fit) {
+                StreamFit.FILL -> "${screenWidth}x${screenHeight}"
+                else -> "${fittedWidth}x${fittedHeight}"
+            },
+        )
     }
 
     private fun renderHud(s: StreamStats) {

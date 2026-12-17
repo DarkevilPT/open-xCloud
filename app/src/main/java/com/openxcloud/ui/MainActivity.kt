@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
     private var authJob: Job? = null
     private var catalogJob: Job? = null
     private var expandedSetting: String? = null
+    private var diagnosticsVisible = false
     private var catalogueMillis = -1L
     private var accountMillis = -1L
     private var link: LinkState = LinkState.LOADING
@@ -1008,34 +1009,45 @@ class MainActivity : AppCompatActivity() {
         )
         column.addView(sectionHeader(t("settings.diagnostics")))
         column.addView(
-            TextView(this).apply {
-                text = diagnosticsText()
-                textSize = 11.5f
-                setTextColor(Color.parseColor("#8B99AD"))
-                typeface = android.graphics.Typeface.MONOSPACE
-                setPadding(dp(4), dp(4), dp(4), dp(8))
+            settingsRow(
+                t("settings.diagnostics"),
+                if (diagnosticsVisible) t("settings.hide") else t("settings.show"),
+            ) {
+                diagnosticsVisible = !diagnosticsVisible
+                toggleSettings(true)
             },
         )
-        column.addView(
-            makePill(t("settings.share")) { shareDiagnostics() }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = dp(8) }
-            },
-        )
-        column.addView(
-            makePill(t("settings.copy")) {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
-                Toast.makeText(this@MainActivity, t("settings.copied"), Toast.LENGTH_SHORT).show()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = dp(10) }
-            },
-        )
+        if (diagnosticsVisible) {
+            column.addView(
+                TextView(this).apply {
+                    text = diagnosticsText()
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#8B99AD"))
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    setPadding(dp(4), dp(4), dp(4), dp(8))
+                },
+            )
+            column.addView(
+                makePill(t("settings.share")) { shareDiagnostics() }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { bottomMargin = dp(8) }
+                },
+            )
+            column.addView(
+                makePill(t("settings.copy")) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
+                    Toast.makeText(this@MainActivity, t("settings.copied"), Toast.LENGTH_SHORT).show()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { bottomMargin = dp(10) }
+                },
+            )
+        }
         column.addView(
             TextView(this).apply {
                 text = t("settings.about")
