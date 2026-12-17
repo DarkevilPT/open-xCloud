@@ -46,6 +46,7 @@ object Strings {
         "status.loading" to "Loading library…",
         "favorites" to "Favourites",
         "back" to "Back",
+        "play" to "Play",
     )
 
     private val pt = mapOf(
@@ -92,6 +93,7 @@ object Strings {
         "status.loading" to "A carregar biblioteca…",
         "favorites" to "Favoritos",
         "back" to "Voltar",
+        "play" to "Jogar",
     )
 
     private val es = mapOf(
@@ -103,6 +105,7 @@ object Strings {
         "guest.title" to "Tu biblioteca en la nube está aquí",
         "settings.quality" to "Calidad",
         "settings.language" to "Idioma",
+        "play" to "Jugar",
     )
 
     private val fr = mapOf(
@@ -114,6 +117,7 @@ object Strings {
         "guest.title" to "Votre bibliothèque cloud est ici",
         "settings.quality" to "Qualité du flux",
         "settings.language" to "Langue",
+        "play" to "Jouer",
     )
 
     fun of(language: AppLanguage): (String) -> String = { key ->

@@ -32,6 +32,9 @@ controller, a keyboard and mouse, or the touch screen.
 - **Settings that work.** Stream quality, region, stats overlay, rumble, stick deadzone, app
   language (English, Português, Español, Français) and storefront — all applied to the session, not
   decorative switches.
+- **Dashboard.** Section tabs (all games, recently played, favourites) in a pill at the top with
+  search and settings beside it, a wall of large covers on a night sky, the wordmark and connection
+  state bottom-left, and controller glyphs bottom-right — the same shape as LunaONE's library.
 - **Phones, tablets and TV.** Responsive poster grid, no orientation lock outside the stream,
   system-bar insets honoured, leanback entry and banner.
 

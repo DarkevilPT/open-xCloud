@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -71,12 +72,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var profileBtn: Button
     private lateinit var searchRow: LinearLayout
     private lateinit var searchInput: EditText
-    private lateinit var clearSearchBtn: Button
-    private lateinit var filterModeBtn: Button
-    private lateinit var sectionTitle: TextView
+    private lateinit var searchToggleBtn: ImageButton
+    private lateinit var tabsBar: LinearLayout
+    private lateinit var tabAll: TextView
+    private lateinit var tabRecent: TextView
+    private lateinit var tabFavorites: TextView
     private lateinit var grid: RecyclerView
     private lateinit var emptyState: LinearLayout
-    private lateinit var footerHint: TextView
 
     private lateinit var signInOverlay: FrameLayout
     private lateinit var authCodeText: TextView
@@ -117,9 +119,15 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- UI
 
     private fun buildUi() {
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#060A10"))
-        }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#070B14")) }
+        root.addView(
+            StarfieldView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            },
+        )
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -131,61 +139,46 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(content)
 
-        // Header: logo, wordmark, status, settings and account
-        val header = LinearLayout(this).apply {
+        // ---- top bar: logo | section tabs | search | settings
+        val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(52),
             ).apply { bottomMargin = dp(10) }
         }
-        header.addView(
+        topBar.addView(
             ImageView(this).apply {
                 setImageResource(R.drawable.ic_logo)
                 layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
             },
         )
-        val wordmark = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f,
-            )
-        }
-        wordmark.addView(
-            TextView(this).apply {
-                text = "open-xCloud"
-                textSize = 21f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F1F5F9"))
-            },
-        )
-        headerStatus = TextView(this).apply {
-            text = t("status.loading")
-            textSize = 12f
-            setTextColor(Color.parseColor("#7C8BA1"))
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        wordmark.addView(headerStatus)
-        header.addView(wordmark)
 
-        profileBtn = makePill(t("signin")) { onAccountTapped() }
-        header.addView(
-            makePill("⚙") { toggleSettings(true) }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { rightMargin = dp(8) }
-            },
-        )
-        header.addView(profileBtn)
-        content.addView(header)
+        tabsBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = cardBackground(focused = false, fill = "#14203A")
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                leftMargin = dp(12)
+                rightMargin = dp(12)
+            }
+        }
+        tabAll = makeTab(t("library.all"), LibraryFilterMode.ALL)
+        tabRecent = makeTab(t("library.recent"), LibraryFilterMode.RECENT)
+        tabFavorites = makeTab("♥", LibraryFilterMode.FAVORITES)
+        tabsBar.addView(tabAll)
+        tabsBar.addView(tabRecent)
+        tabsBar.addView(tabFavorites)
+        topBar.addView(tabsBar)
 
-        // Search + filters
+        searchToggleBtn = circularButton(R.drawable.ic_search) { toggleSearch() }
+        topBar.addView(searchToggleBtn)
+        topBar.addView(circularButton(R.drawable.ic_settings) { toggleSettings(true) })
+        content.addView(topBar)
+
+        // ---- search row (hidden until asked for)
         searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -193,62 +186,44 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(6) }
+            ).apply { bottomMargin = dp(8) }
         }
         searchInput = EditText(this).apply {
             hint = t("search.hint")
-            setHintTextColor(Color.parseColor("#5C6B80"))
+            setHintTextColor(Color.parseColor("#6C7A92"))
             setTextColor(Color.parseColor("#F1F5F9"))
             textSize = 14f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            background = cardBackground(focused = false, fill = "#101722")
-            setPadding(dp(18), dp(11), dp(18), dp(11))
+            background = cardBackground(focused = false, fill = "#121A2B")
+            setPadding(dp(18), dp(10), dp(18), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnFocusChangeListener { v, hasFocus ->
-                v.background = cardBackground(focused = hasFocus, fill = "#101722")
+                v.background = cardBackground(focused = hasFocus, fill = "#121A2B")
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun afterTextChanged(s: Editable?) {
                     searchQuery = s?.toString().orEmpty()
-                    clearSearchBtn.visibility = if (searchQuery.isEmpty()) View.GONE else View.VISIBLE
                     applyFilter()
                 }
             })
         }
         searchRow.addView(searchInput)
-        clearSearchBtn = makePill("✕") {
+        searchRow.addView(makePill(t("back")) {
             searchInput.setText("")
-            searchInput.requestFocus()
-        }.apply { visibility = View.GONE }
-        searchRow.addView(clearSearchBtn)
-        filterModeBtn = makePill(filterLabel()) {
-            filterMode = filterMode.next()
-            filterModeBtn.text = filterLabel()
-            applyFilter()
-        }
-        searchRow.addView(filterModeBtn)
+            searchRow.visibility = View.GONE
+            toggleSearchIcon(active = false)
+        })
         content.addView(searchRow)
 
-        sectionTitle = TextView(this).apply {
-            text = ""
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#9BA8BC"))
-            setPadding(dp(4), dp(6), 0, dp(6))
-            visibility = View.GONE
-        }
-        content.addView(sectionTitle)
-
-        // Library grid
+        // ---- cover wall
         grid = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@MainActivity, gridSpanCount())
             adapter = titleAdapter
             itemAnimator = null
             clipToPadding = false
-            setPadding(0, 0, 0, dp(16))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
@@ -280,7 +255,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = t("guest.body")
                     textSize = 14f
-                    setTextColor(Color.parseColor("#8B99AD"))
+                    setTextColor(Color.parseColor("#93A1B6"))
                     gravity = Gravity.CENTER
                     setPadding(dp(24), dp(10), dp(24), dp(8))
                 },
@@ -296,14 +271,39 @@ class MainActivity : AppCompatActivity() {
         }
         content.addView(emptyState)
 
-        footerHint = TextView(this).apply {
-            text = "A: play  ·  hold: favourite  ·  View + Menu in game: overlay"
-            textSize = 11f
-            setTextColor(Color.parseColor("#57647A"))
-            gravity = Gravity.CENTER
-            visibility = View.GONE
+        // ---- bottom bar: wordmark + state on the left, controller hints on the right
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(10), dp(4), dp(2))
         }
-        content.addView(footerHint)
+        val bottomLeft = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        bottomLeft.addView(
+            TextView(this).apply {
+                text = "● open-xCloud"
+                textSize = 13f
+                letterSpacing = 0.18f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#E9EFF7"))
+            },
+        )
+        headerStatus = TextView(this).apply {
+            text = t("status.loading")
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#7C8BA1"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        bottomLeft.addView(headerStatus)
+        bottomBar.addView(bottomLeft)
+
+        bottomBar.addView(glyphHint("A", t("play")))
+        bottomBar.addView(glyphHint("X", t("search.hint").substringBefore(' ')))
+        bottomBar.addView(glyphHint("Y", t("settings")))
+        content.addView(bottomBar)
 
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
@@ -316,6 +316,95 @@ class MainActivity : AppCompatActivity() {
             content.setPadding(edge() + bars.left, dp(10) + bars.top, edge() + bars.right, dp(8) + bars.bottom)
             insets
         }
+        updateTabs()
+    }
+
+    private fun toggleSearch() {
+        val show = searchRow.visibility != View.VISIBLE
+        searchRow.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            searchInput.requestFocus()
+            searchInput.postDelayed({
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.showSoftInput(searchInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }, 120)
+        } else {
+            searchInput.setText("")
+        }
+        toggleSearchIcon(active = show)
+    }
+
+    private fun toggleSearchIcon(active: Boolean) {
+        searchToggleBtn.alpha = if (active) 1f else 0.85f
+        searchToggleBtn.background = cardBackground(focused = active, fill = "#14203A")
+    }
+
+    private fun makeTab(label: String, mode: LibraryFilterMode): TextView = TextView(this).apply {
+        text = label
+        textSize = 12.5f
+        gravity = Gravity.CENTER
+        setTypeface(null, Typeface.BOLD)
+        letterSpacing = 0.06f
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        setOnClickListener {
+            filterMode = mode
+            updateTabs()
+            applyFilter()
+        }
+    }
+
+    private fun updateTabs() {
+        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
+            val active = filterMode == mode
+            view.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#8C97AC"))
+            view.background = if (active) {
+                GradientDrawable().apply {
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Color.parseColor("#1F3357"))
+                }
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun glyphHint(glyph: String, label: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(8), 0, dp(2), 0)
+        addView(
+            TextView(this@MainActivity).apply {
+                text = glyph
+                textSize = 11f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#08120A"))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#7BE33A"))
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
+            },
+        )
+        addView(
+            TextView(this@MainActivity).apply {
+                text = label
+                textSize = 11.5f
+                setTextColor(Color.parseColor("#A8B4C7"))
+                setPadding(dp(6), 0, dp(4), 0)
+            },
+        )
+    }
+
+    private fun circularButton(iconRes: Int, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
+        setImageResource(iconRes)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        setBackgroundColor(Color.TRANSPARENT)
+        background = cardBackground(focused = false, fill = "#14203A")
+        setPadding(dp(11), dp(11), dp(11), dp(11))
+        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(8) }
+        setOnClickListener { onClick() }
     }
 
     private fun buildSignInOverlay(): FrameLayout {
@@ -622,7 +711,6 @@ class MainActivity : AppCompatActivity() {
                     emptyState.visibility = View.VISIBLE
                     grid.visibility = View.GONE
                     searchRow.visibility = View.GONE
-                    sectionTitle.visibility = View.GONE
                 }
             }
         }
@@ -631,9 +719,7 @@ class MainActivity : AppCompatActivity() {
     private fun showLibrary() {
         emptyState.visibility = View.GONE
         grid.visibility = View.VISIBLE
-        searchRow.visibility = View.VISIBLE
-        footerHint.visibility = View.VISIBLE
-        sectionTitle.visibility = View.VISIBLE
+        searchRow.visibility = if (searchRow.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         applyFilter()
     }
 
@@ -648,7 +734,6 @@ class MainActivity : AppCompatActivity() {
             query = searchQuery,
         )
         titleAdapter.submit(filtered, favoriteIds, settings.quality == StreamQuality.FULL_HD)
-        sectionTitle.text = "${t("library.all")}  ·  ${t("library.count").format(filtered.size)}"
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
         } else {
@@ -846,66 +931,59 @@ class MainActivity : AppCompatActivity() {
 
         private var items: List<CloudTitle> = emptyList()
         private var favs: Set<String> = emptySet()
-        private var showQualityBadge: Boolean = true
 
         fun submit(list: List<CloudTitle>, favorites: Set<String>, qualityBadge: Boolean) {
             items = list
             favs = favorites
-            showQualityBadge = qualityBadge
             notifyDataSetChanged()
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val card = FrameLayout(parent.context).apply {
+            val widthPx = resources.displayMetrics.widthPixels - 2 * edge() - 2 * gridSpanCount() * dp(5)
+            val cardWidth = (widthPx / gridSpanCount()).coerceAtLeast(dp(90))
+            val posterHeight = (cardWidth * 1.46f).toInt()
+
+            val column = LinearLayout(parent.context).apply {
+                orientation = LinearLayout.VERTICAL
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                clipToOutline = true
-                background = cardBackground(focused = false)
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(196),
-                ).apply { setMargins(dp(5), dp(5), dp(5), dp(9)) }
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { setMargins(dp(5), dp(6), dp(5), dp(10)) }
+            }
+
+            val poster = FrameLayout(parent.context).apply {
+                background = cardBackground(focused = false, fill = "#0D1420", strokeColor = "#233046")
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    posterHeight,
+                )
             }
             val img = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.parseColor("#0D141D"))
+                setBackgroundColor(Color.parseColor("#0B111C"))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
-            card.addView(img)
+            poster.addView(img)
+            column.addView(poster)
 
-            val scrim = View(parent.context).apply {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.BOTTOM_TOP,
-                    intArrayOf(0xE6070B12.toInt(), 0x33070B12, 0x00070B12),
-                )
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(76),
-                    Gravity.BOTTOM,
-                )
-            }
-            card.addView(scrim)
-
-            val label = TextView(parent.context).apply {
-                textSize = 12.5f
-                maxLines = 2
+            val caption = TextView(parent.context).apply {
+                textSize = 12f
+                maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F8FAFC"))
-                setPadding(dp(10), dp(6), dp(10), dp(9))
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM,
-                )
+                letterSpacing = 0.04f
+                setTextColor(Color.parseColor("#E9EFF7"))
+                setPadding(dp(2), dp(8), dp(2), 0)
             }
-            card.addView(label)
+            column.addView(caption)
 
-            return VH(card, img, label)
+            return VH(column, poster, img, caption)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -916,13 +994,12 @@ class MainActivity : AppCompatActivity() {
                 item.isRecent -> "★ "
                 else -> ""
             }
-            holder.label.text = "$prefix${item.name}"
+            holder.label.text = "$prefix${item.name}".uppercase()
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
-            holder.card.setOnFocusChangeListener { v, hasFocus ->
-                v.background = cardBackground(focused = hasFocus)
-                v.scaleX = if (hasFocus) 1.04f else 1.0f
-                v.scaleY = if (hasFocus) 1.04f else 1.0f
-                v.elevation = if (hasFocus) dp(10).toFloat() else 0f
+            holder.card.setOnFocusChangeListener { _, hasFocus ->
+                holder.poster.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
+                holder.card.scaleX = if (hasFocus) 1.05f else 1.0f
+                holder.card.scaleY = if (hasFocus) 1.05f else 1.0f
             }
             holder.card.setOnClickListener { onSelect(item) }
             holder.card.setOnLongClickListener {
@@ -944,7 +1021,8 @@ class MainActivity : AppCompatActivity() {
         override fun getItemCount(): Int = items.size
 
         inner class VH(
-            val card: FrameLayout,
+            val card: LinearLayout,
+            val poster: FrameLayout,
             val image: ImageView,
             val label: TextView,
         ) : RecyclerView.ViewHolder(card)
