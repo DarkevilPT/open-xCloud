@@ -364,9 +364,10 @@ class MainActivity : AppCompatActivity() {
         bottomLeft.isClickable = true
         bottomLeft.setOnClickListener { toggleSettings(true) }
 
-        bottomBar.addView(glyphHint("A", t("play")))
-        bottomBar.addView(glyphHint("X", t("search.hint").substringBefore(' ')))
-        bottomBar.addView(glyphHint("Y", t("settings")))
+        // The legend doubles as touch controls: on a phone the glyph is the shortcut.
+        bottomBar.addView(glyphHint("A", t("play")) { playFocusedTile() })
+        bottomBar.addView(glyphHint("X", t("search.hint").substringBefore(' ')) { toggleSearch() })
+        bottomBar.addView(glyphHint("Y", t("settings")) { toggleSettings(true) })
         content.addView(bottomBar)
 
         root.addView(buildSignInOverlay())
@@ -438,32 +439,46 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun glyphHint(glyph: String, label: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8), 0, dp(2), 0)
-        addView(
-            TextView(this@MainActivity).apply {
-                text = glyph
-                textSize = 11f
-                setTypeface(null, Typeface.BOLD)
-                gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#08120A"))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#7BE33A"))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
-            },
-        )
-        addView(
-            TextView(this@MainActivity).apply {
-                text = label
-                textSize = 11.5f
-                setTextColor(Color.parseColor("#A8B4C7"))
-                setPadding(dp(6), 0, dp(4), 0)
-            },
-        )
+    private fun glyphHint(glyph: String, label: String, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(4), dp(2), dp(4))
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = glyph
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor("#08120A"))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#7BE33A"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
+                },
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#A8B4C7"))
+                    setPadding(dp(6), 0, dp(4), 0)
+                },
+            )
+        }
+
+    /** A on the legend: start whatever the user has highlighted, else the first cover. */
+    private fun playFocusedTile() {
+        val target = grid.findFocus() as? View
+            ?: ((grid.layoutManager as? GridLayoutManager)?.findViewByPosition(0))
+        target?.requestFocus()
+        if (target == null) return
+        val position = (grid.layoutManager as? GridLayoutManager)?.getPosition(target) ?: -1
+        val title = titleAdapter.titleAt(position)
+        if (title != null) onTitleSelected(title)
     }
 
     private fun circularButton(iconRes: Int, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
@@ -1536,6 +1551,9 @@ class MainActivity : AppCompatActivity() {
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
         private var launchable: Set<String> = emptySet()
+
+        fun titleAt(position: Int): CloudTitle? =
+            if (position in 0 until items.size) items[position] else null
 
         fun submit(list: List<CloudTitle>, favorites: Set<String>, signedIn: Boolean, launchable: Set<String>) {
             items = list
