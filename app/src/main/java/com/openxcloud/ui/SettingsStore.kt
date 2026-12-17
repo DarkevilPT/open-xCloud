@@ -12,7 +12,11 @@ enum class StreamQuality(val label: String, val width: Int, val height: Int, val
 
 /** How the 16:9 stream is placed on a phone that is taller or narrower than that. */
 enum class StreamFit(val labelKey: String) {
+    /** Whole frame, bars outside it. */
     FIT("settings.fit"),
+    /** Whole frame, scaled unevenly so it reaches the panel's edges — nothing is cropped. */
+    STRETCH("settings.stretch"),
+    /** Panel filled, the overflow cropped away. */
     FILL("settings.fill"),
 }
 

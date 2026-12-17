@@ -246,7 +246,7 @@ class XCloudWebRtcClient(
         startKeepaliveLoop()
     }
 
-    /** Fit keeps the whole 16:9 frame with bars; fill stretches it to the panel. */
+    /** Fit keeps the whole 16:9 frame with bars; fill crawls to the panel's edges and crops. */
     fun setScalingType(fill: Boolean) {
         renderer.setScalingType(
             if (fill) {
@@ -256,6 +256,8 @@ class XCloudWebRtcClient(
             },
         )
     }
+
+
 
     fun requestKeyframe() {
         channels?.requestKeyframe()
@@ -270,10 +272,16 @@ class XCloudWebRtcClient(
         com.openxcloud.diagnostics.Diagnostics.event("webrtc closing")
         runCatching { channels?.close() }
         runCatching { activeVideoTrack?.removeSink(renderer) }
+        activeVideoTrack = null
         runCatching { peerConnection?.close() }
         runCatching { peerConnection?.dispose() }
-        runCatching { factory?.dispose() }
+        peerConnection = null
+        // The audio module belongs to the factory: releasing it after the factory has been disposed
+        // is a native release of a dead object, which kills the process without a Java exception.
         runCatching { audioDeviceModule?.release() }
+        audioDeviceModule = null
+        runCatching { factory?.dispose() }
+        factory = null
         runCatching { renderer.release() }
         runCatching { eglBase.release() }
     }

@@ -274,12 +274,15 @@ class StreamActivity : AppCompatActivity() {
         val path = sessionPath
         sessionPath = null
         scope.launch {
+            // Let the last frame drain before the peer connection and its EGL context go away.
+            delay(220)
             webrtcClient?.close()
             if (path != null) {
                 withTimeoutOrNull(1500L) {
                     api.stopSession(host, gsToken, path)
                 }
             }
+            delay(150)
             finish()
         }
     }
@@ -538,6 +541,13 @@ class StreamActivity : AppCompatActivity() {
             },
         )
         sessionMenuOverlay.addView(
+            sessionOption(t("settings.stretch"), fit == StreamFit.STRETCH) {
+                fit = StreamFit.STRETCH
+                applyVideoFit()
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
             sessionOption(t("settings.fill"), fit == StreamFit.FILL) {
                 fit = StreamFit.FILL
                 applyVideoFit()
@@ -593,11 +603,19 @@ class StreamActivity : AppCompatActivity() {
         runCatching { surfaceView.requestLayout() }
         runCatching { webrtcClient?.setScalingType(fill = fit == StreamFit.FILL) }
             .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
+        // Stretch keeps the frame whole and pulls it to the panel's edges. From Android 10 a
+        // SurfaceView is composed in the view hierarchy, so a view transform scales its surface.
+        val stretchX = if (fit == StreamFit.STRETCH) screenWidth.toFloat() / fittedWidth else 1f
+        val stretchY = if (fit == StreamFit.STRETCH) screenHeight.toFloat() / fittedHeight else 1f
+        runCatching {
+            surfaceView.scaleX = stretchX
+            surfaceView.scaleY = stretchY
+        }
         Diagnostics.event(
             "video fit ${fit.name}: surface " + when (fit) {
                 StreamFit.FILL -> "${screenWidth}x${screenHeight}"
                 else -> "${fittedWidth}x${fittedHeight}"
-            },
+            } + if (fit == StreamFit.STRETCH) " x${"%.2f".format(stretchX)}" else "",
         )
     }
 

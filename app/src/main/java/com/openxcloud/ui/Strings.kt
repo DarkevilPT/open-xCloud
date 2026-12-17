@@ -86,6 +86,7 @@ object Strings {
         "settings.show" to "Show",
         "settings.hide" to "Hide",
         "stream.controls" to "On-screen controls",
+        "settings.stretch" to "Stretch to fill",
     )
 
     private val ptBR = mapOf(
@@ -165,6 +166,7 @@ object Strings {
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles na tela",
+        "settings.stretch" to "Esticar para preencher",
     )
 
     private val ptPT = mapOf(
@@ -244,6 +246,7 @@ object Strings {
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controlos no ecrã",
+        "settings.stretch" to "Esticar para preencher",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -322,6 +325,7 @@ object Strings {
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles en pantalla",
+        "settings.stretch" to "Estirar para rellenar",
     )
 
     private val esMX = mapOf(
@@ -401,6 +405,7 @@ object Strings {
         "settings.show" to "Mostrar",
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles en pantalla",
+        "settings.stretch" to "Estirar para rellenar",
     )
 
     private val fr = mapOf(
@@ -480,6 +485,7 @@ object Strings {
         "settings.show" to "Afficher",
         "settings.hide" to "Masquer",
         "stream.controls" to "Commandes à l'écran",
+        "settings.stretch" to "Étirer pour remplir",
     )
 
     private val de = mapOf(
@@ -559,6 +565,7 @@ object Strings {
         "settings.show" to "Anzeigen",
         "settings.hide" to "Ausblenden",
         "stream.controls" to "Steuerung auf dem Bildschirm",
+        "settings.stretch" to "Zum Füllen strecken",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -637,6 +644,7 @@ object Strings {
         "settings.show" to "Mostra",
         "settings.hide" to "Nascondi",
         "stream.controls" to "Controlli su schermo",
+        "settings.stretch" to "Estira per riempire",
     )
 
     private val nl = mapOf(
@@ -716,6 +724,7 @@ object Strings {
         "settings.show" to "Tonen",
         "settings.hide" to "Verbergen",
         "stream.controls" to "Bediening op het scherm",
+        "settings.stretch" to "Uitrekken om te vullen",
     )
 
     private val da = mapOf(
@@ -795,6 +804,7 @@ object Strings {
         "settings.show" to "Vis",
         "settings.hide" to "Skjul",
         "stream.controls" to "Betjening på skærmen",
+        "settings.stretch" to "Stræk til at fylde",
     )
 
     private val nb = mapOf(
@@ -874,6 +884,7 @@ object Strings {
         "settings.show" to "Vis",
         "settings.hide" to "Skjul",
         "stream.controls" to "Styring på skjermen",
+        "settings.stretch" to "Strekk til å fylle",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -952,6 +963,7 @@ object Strings {
         "settings.show" to "Visa",
         "settings.hide" to "Dölj",
         "stream.controls" to "Kontroller på skärmen",
+        "settings.stretch" to "Sträck för att fylla",
     )
 
     private val fi = mapOf(
@@ -1031,6 +1043,7 @@ object Strings {
         "settings.show" to "Näytä",
         "settings.hide" to "Piilota",
         "stream.controls" to "Ohjaus näytöllä",
+        "settings.stretch" to "Venytä täyttämään",
     )
 
     private val pl = mapOf(
@@ -1110,6 +1123,7 @@ object Strings {
         "settings.show" to "Pokaż",
         "settings.hide" to "Ukryj",
         "stream.controls" to "Sterowanie na ekranie",
+        "settings.stretch" to "Rozciągnij, aby wypełnić",
     )
 
     private val cs = mapOf(
@@ -1189,6 +1203,7 @@ object Strings {
         "settings.show" to "Zobrazit",
         "settings.hide" to "Skrýt",
         "stream.controls" to "Ovládání na obrazovce",
+        "settings.stretch" to "Roztáhnout pro vyplnění",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1267,6 +1282,7 @@ object Strings {
         "settings.show" to "Zobraziť",
         "settings.hide" to "Skryť",
         "stream.controls" to "Ovládanie na obrazovke",
+        "settings.stretch" to "Roztiahnuť na vyplnenie",
     )
 
     private val hu = mapOf(
@@ -1346,6 +1362,7 @@ object Strings {
         "settings.show" to "Megjelenítés",
         "settings.hide" to "Elrejtés",
         "stream.controls" to "Vezérlés a képernyőn",
+        "settings.stretch" to "Nyújtás kitöltéshez",
     )
 
     private val ro = mapOf(
@@ -1425,6 +1442,7 @@ object Strings {
         "settings.show" to "Afișează",
         "settings.hide" to "Ascunde",
         "stream.controls" to "Comenzi pe ecran",
+        "settings.stretch" to "Extinde pentru a umple",
     )
 
     private val bg = mapOf(
@@ -1504,6 +1522,7 @@ object Strings {
         "settings.show" to "Покажи",
         "settings.hide" to "Скрий",
         "stream.controls" to "Контроли на екрана",
+        "settings.stretch" to "Разтегли за запълване",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1582,6 +1601,7 @@ object Strings {
         "settings.show" to "Prikaži",
         "settings.hide" to "Sakrij",
         "stream.controls" to "Upravljanje na zaslonu",
+        "settings.stretch" to "Proširi za ispunu",
     )
 
     private val el = mapOf(
@@ -1661,6 +1681,7 @@ object Strings {
         "settings.show" to "Εμφάνιση",
         "settings.hide" to "Απόκρυψη",
         "stream.controls" to "Χειριστήρια στην οθόνη",
+        "settings.stretch" to "Επέκταση για γέμισμα",
     )
 
     private val ru = mapOf(
@@ -1740,6 +1761,7 @@ object Strings {
         "settings.show" to "Показать",
         "settings.hide" to "Скрыть",
         "stream.controls" to "Экранное управление",
+        "settings.stretch" to "Растянуть до заполнения",
     )
 
     private val uk = mapOf(
@@ -1819,6 +1841,7 @@ object Strings {
         "settings.show" to "Показати",
         "settings.hide" to "Сховати",
         "stream.controls" to "Екранне управління",
+        "settings.stretch" to "Розтягнути до заповнення",
     )
 
     private val tr = mapOf(
@@ -1898,6 +1921,7 @@ object Strings {
         "settings.show" to "Göster",
         "settings.hide" to "Gizle",
         "stream.controls" to "Ekran kontrolleri",
+        "settings.stretch" to "Doldurmak için genişlet",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -1976,6 +2000,7 @@ object Strings {
         "settings.show" to "表示",
         "settings.hide" to "非表示",
         "stream.controls" to "画面コントローラー",
+        "settings.stretch" to "伸ばして埋める",
     )
 
     private val ko = mapOf(
@@ -2055,6 +2080,7 @@ object Strings {
         "settings.show" to "포시",
         "settings.hide" to "숨기기",
         "stream.controls" to "화면 컨트롤",
+        "settings.stretch" to "늘려서 채우기",
     )
 
     private val zhHans = mapOf(
@@ -2134,6 +2160,7 @@ object Strings {
         "settings.show" to "显示",
         "settings.hide" to "隐藏",
         "stream.controls" to "屏幕控制",
+        "settings.stretch" to "拉伸以填充",
     )
 
     private val zhHant = mapOf(
@@ -2213,6 +2240,7 @@ object Strings {
         "settings.show" to "顯示",
         "settings.hide" to "隱藏",
         "stream.controls" to "螢幕控制",
+        "settings.stretch" to "拉伸以填滿",
     )
 
     private val ar = mapOf(
@@ -2292,6 +2320,7 @@ object Strings {
         "settings.show" to "إظهار",
         "settings.hide" to "إخفاء",
         "stream.controls" to "أدوات التحكم على الشاشة",
+        "settings.stretch" to "توسيع للتعبئة",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(
