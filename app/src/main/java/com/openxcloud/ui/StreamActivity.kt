@@ -54,6 +54,8 @@ class StreamActivity : AppCompatActivity() {
         const val EXTRA_HUD = "hud"
         const val EXTRA_RUMBLE = "rumble"
         const val EXTRA_DEADZONE = "deadzone"
+        const val EXTRA_LANGUAGE = "language"
+        const val EXTRA_FIT = "fit"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -75,6 +77,8 @@ class StreamActivity : AppCompatActivity() {
     private var gsToken = ""
     private var sessionPath: String? = null
     private var hudVisible = true
+    private var language = AppLanguage.ENGLISH
+    private var fit = StreamFit.FIT
     private var exiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +87,10 @@ class StreamActivity : AppCompatActivity() {
         runCatching { window.setSustainedPerformanceMode(true) }
 
         hudVisible = intent?.getBooleanExtra(EXTRA_HUD, true) ?: true
+        language = AppLanguage.entries
+            .firstOrNull { it.tag == intent?.getStringExtra(EXTRA_LANGUAGE) } ?: AppLanguage.ENGLISH
+        fit = StreamFit.entries
+            .firstOrNull { it.name == intent?.getStringExtra(EXTRA_FIT) } ?: StreamFit.FIT
         host = intent?.getStringExtra(EXTRA_HOST).orEmpty()
         gsToken = intent?.getStringExtra(EXTRA_GS_TOKEN).orEmpty()
         val titleId = intent?.getStringExtra(EXTRA_TITLE_ID).orEmpty()
@@ -107,6 +115,8 @@ class StreamActivity : AppCompatActivity() {
         }
     }
 
+    private fun t(key: String): String = Strings.of(language)(key)
+
     private fun buildStream(titleName: String, titleId: String, width: Int, height: Int, bitrateKbps: Int) {
         buildUi(titleName)
 
@@ -130,29 +140,29 @@ class StreamActivity : AppCompatActivity() {
                         // In-game quit (or cloud session closed cleanly): smoothly return to library
                         exiting = true
                         menuOverlay.visibility = View.GONE
-                        updateStatus(reason, "Returning to library...", showSpinner = true)
+                        updateStatus(reason, t("stream.returning"), showSpinner = true)
                         scope.launch {
                             webrtcClient?.close()
                             delay(850L)
                             finish()
                         }
                     } else {
-                        updateStatus(reason, "Press Back or choose Exit below", showSpinner = false)
+                        updateStatus(reason, t("stream.cancel"), showSpinner = false)
                         menuOverlay.visibility = View.VISIBLE
                         menuOverlay.getChildAt(2)?.requestFocus()
                     }
                 }
             },
         )
-        client.initRenderer()
+        client.initRenderer(fillScreen = fit == StreamFit.FILL)
         webrtcClient = client
 
         val authRepo = AuthRepository(this)
         scope.launch {
             try {
                 updateStatus(
-                    "Launching $titleName",
-                    "${width}x${height} @ ${bitrateKbps / 1000} Mbps  •  Press Back to cancel",
+                    t("stream.launching").format(titleName),
+                    "${width}x${height} @ ${bitrateKbps / 1000} Mbps  •  ${t("stream.cancel")}",
                     showSpinner = true,
                 )
                 val session = api.startCloudSession(host, gsToken, titleId, width, height)
@@ -162,14 +172,20 @@ class StreamActivity : AppCompatActivity() {
                     gsToken = gsToken,
                     sessionPath = session.sessionPath,
                     fetchMsalTransferToken = { authRepo.getMsalTransferToken() },
-                ) { s ->
-                    runOnUiThread { updateStatus(s, "Press Back or View+Menu to cancel", showSpinner = true) }
+                ) {
+                    runOnUiThread {
+                        updateStatus(
+                            t("stream.provisioning"),
+                            "${width}x${height}  •  ${t("stream.cancel")}",
+                            showSpinner = true,
+                        )
+                    }
                 }
                 client.connect(host, gsToken, session.sessionPath)
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
-                updateStatus("Failed to start stream", e.message.orEmpty(), showSpinner = false)
+                updateStatus(t("stream.failed"), e.message.orEmpty(), showSpinner = false)
                 menuOverlay.visibility = View.VISIBLE
             }
         }
@@ -177,7 +193,7 @@ class StreamActivity : AppCompatActivity() {
 
     private fun showSetupFailure(error: Throwable) {
         val message = TextView(this).apply {
-            text = "The stream could not start.\n\n" + (error.message ?: error.javaClass.simpleName)
+            text = t("stream.failed") + "\n\n" + (error.message ?: error.javaClass.simpleName)
             setTextColor(android.graphics.Color.WHITE)
             textSize = 15f
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -234,7 +250,7 @@ class StreamActivity : AppCompatActivity() {
         if (exiting) return
         exiting = true
         menuOverlay.visibility = View.GONE
-        updateStatus("Ending cloud session...", "Cleaning up stream & freeing cloud blade", showSpinner = true)
+        updateStatus(t("stream.quit"), t("stream.returning"), showSpinner = true)
         val path = sessionPath
         sessionPath = null
         scope.launch {
@@ -282,7 +298,7 @@ class StreamActivity : AppCompatActivity() {
 
         // Minimal rounded top-right telemetry pill
         hudView = TextView(this).apply {
-            text = "NATIVE • Connecting..."
+            text = "NATIVE • " + t("stream.connecting")
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor("#E2E8F0"))
@@ -326,14 +342,14 @@ class StreamActivity : AppCompatActivity() {
             }
         }
         statusText = TextView(this).apply {
-            text = "Starting $titleName..."
+            text = t("stream.launching").format(titleName)
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#F8FAFC"))
             gravity = Gravity.CENTER
         }
         statusSubtext = TextView(this).apply {
-            text = "Press Back or View+Menu to cancel"
+            text = t("stream.cancel")
             textSize = 13f
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
@@ -382,23 +398,23 @@ class StreamActivity : AppCompatActivity() {
         }
         menuOverlay.addView(menuStatsView)
 
-        menuOverlay.addView(makeMenuButton("Resume Game") { toggleMenuOverlay() })
-        menuOverlay.addView(makeMenuButton("Open Xbox Guide  (Save / Quit in Game)") {
+        menuOverlay.addView(makeMenuButton(t("stream.resume")) { toggleMenuOverlay() })
+        menuOverlay.addView(makeMenuButton(t("stream.guide")) {
             toggleMenuOverlay()
             webrtcClient?.sendXboxGuideTap()
         })
-        hudToggleBtn = makeMenuButton("Hide Stats HUD") {
+        hudToggleBtn = makeMenuButton(t("stream.hudHide")) {
             hudVisible = !hudVisible
             hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
-            hudToggleBtn.text = if (hudVisible) "Hide Stats HUD" else "Show Stats HUD"
+            hudToggleBtn.text = if (hudVisible) t("stream.hudHide") else t("stream.hudShow")
             toggleMenuOverlay()
         }
         menuOverlay.addView(hudToggleBtn)
-        menuOverlay.addView(makeMenuButton("Request Keyframe") {
+        menuOverlay.addView(makeMenuButton(t("stream.keyframe")) {
             webrtcClient?.requestKeyframe()
             toggleMenuOverlay()
         })
-        menuOverlay.addView(makeMenuButton("Quit & End Cloud Session", destructive = true) {
+        menuOverlay.addView(makeMenuButton(t("stream.quit"), destructive = true) {
             quitStreamGracefully()
         })
 

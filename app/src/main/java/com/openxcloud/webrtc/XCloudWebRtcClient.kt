@@ -25,6 +25,7 @@ import org.webrtc.RtpReceiver
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
@@ -112,10 +113,19 @@ class XCloudWebRtcClient(
     private var prevBytesReceived = 0L
     private var prevStatsTsMs = 0L
 
-    fun initRenderer() {
+    fun initRenderer(fillScreen: Boolean = false) {
         renderer.init(eglBase.eglBaseContext, null)
         renderer.setEnableHardwareScaler(true)
         renderer.setMirror(false)
+        // The stream is 16:9; a phone is taller. Fit keeps the whole frame with bars, fill stretches
+        // it over the display instead of leaving the black bands.
+        renderer.setScalingType(
+            if (fillScreen) {
+                RendererCommon.ScalingType.SCALE_ASPECT_FILL
+            } else {
+                RendererCommon.ScalingType.SCALE_ASPECT_FIT
+            },
+        )
     }
 
     suspend fun connect(host: String, gsToken: String, sessionPath: String) {

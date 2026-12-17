@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authRepo: AuthRepository
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var settings: SettingsStore
+    private lateinit var libraryCache: LibraryCache
     private val api = XCloudApiClient()
 
     private var sessionAuth: XCloudSessionAuth? = null
@@ -70,10 +71,12 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String = ""
     private var authJob: Job? = null
     private var catalogJob: Job? = null
+    private var link: LinkState = LinkState.LOADING
     private var pendingDeviceCode: DeviceCodeResponse? = null
 
     private lateinit var content: LinearLayout
     private lateinit var headerStatus: TextView
+    private lateinit var statusDot: TextView
     private lateinit var accountBtn: ImageButton
     private lateinit var searchRow: LinearLayout
     private lateinit var searchInput: EditText
@@ -92,6 +95,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authRetryBtn: Button
 
     private lateinit var settingsOverlay: FrameLayout
+    private lateinit var languageOverlay: FrameLayout
+
+    /** What the bottom-left dot reports: the app's link to Xbox, not the game's stream. */
+    private enum class LinkState { LOADING, SYNCED, OFFLINE }
 
     private companion object {
         const val REQ_AUDIO = 4101
@@ -109,11 +116,26 @@ class MainActivity : AppCompatActivity() {
         authRepo = AuthRepository(this)
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
+        libraryCache = LibraryCache(this)
         favoriteIds = favoritesStore.getAll()
+        allTitles = libraryCache.catalog(catalogueKey()).orEmpty()
         buildUi()
+        if (allTitles.isNotEmpty()) showLibrary()
         loadCatalogue()
-        silentSignIn()
+        // A still-valid GSSV token makes a relaunch instant: fetching it costs four Microsoft
+        // round trips, so only pay that when the cached session has actually lapsed.
+        val cached = authRepo.cachedSession()
+        if (cached != null) {
+            sessionAuth = cached
+            updateAccountButton()
+            scope.launch { onAuthenticated(cached) }
+        } else if (authRepo.hasSavedRefreshToken()) {
+            silentSignIn()
+        }
     }
+
+    private fun catalogueKey(): String =
+        settings.resolvedMarket() + "|" + settings.resolvedLanguageTag()
 
     override fun onDestroy() {
         super.onDestroy()
@@ -294,13 +316,24 @@ class MainActivity : AppCompatActivity() {
         }
         bottomLeft.addView(
             TextView(this).apply {
-                text = "● open-xCloud"
+                text = "open-xCloud"
                 textSize = 13f
                 letterSpacing = 0.18f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#E9EFF7"))
             },
         )
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        statusDot = TextView(this).apply {
+            text = "●"
+            textSize = 12f
+            setTextColor(Color.parseColor("#E7B03B"))
+            setPadding(0, 0, dp(5), 0)
+        }
+        statusRow.addView(statusDot)
         headerStatus = TextView(this).apply {
             text = t("status.loading")
             textSize = 11.5f
@@ -308,7 +341,8 @@ class MainActivity : AppCompatActivity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-        bottomLeft.addView(headerStatus)
+        statusRow.addView(headerStatus)
+        bottomLeft.addView(statusRow)
         bottomBar.addView(bottomLeft)
 
         bottomBar.addView(glyphHint("A", t("play")))
@@ -318,6 +352,7 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
+        root.addView(buildLanguageOverlay())
         setContentView(root)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -518,6 +553,62 @@ class MainActivity : AppCompatActivity() {
         return settingsOverlay
     }
 
+    private fun buildLanguageOverlay(): FrameLayout {
+        languageOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#F504070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        return languageOverlay
+    }
+
+    private fun toggleLanguagePicker(open: Boolean) {
+        if (open) {
+            languageOverlay.removeAllViews()
+            languageOverlay.addView(buildLanguagePicker())
+        }
+        languageOverlay.visibility = if (open) View.VISIBLE else View.GONE
+    }
+
+    private fun buildLanguagePicker(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
+        }
+        column.addView(
+            TextView(this).apply {
+                text = t("settings.language")
+                textSize = 22f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#F1F5F9"))
+                setPadding(dp(4), 0, 0, dp(10))
+            },
+        )
+        AppLanguage.entries.forEach { option ->
+            column.addView(
+                settingsRow(option.label, if (option == settings.language) "✓" else "") {
+                    settings.language = option
+                    recreate()
+                },
+            )
+        }
+        column.addView(
+            makePill(t("back")) { toggleLanguagePicker(false) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+            },
+        )
+        scroll.addView(column)
+        return scroll
+    }
+
     private fun toggleSettings(open: Boolean) {
         if (open) {
             settingsOverlay.removeAllViews()
@@ -574,11 +665,20 @@ class MainActivity : AppCompatActivity() {
                 toggleSettings(true)
             },
         )
+        column.addView(
+            settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
+                settings.fit = when (settings.fit) {
+                    StreamFit.FIT -> StreamFit.FILL
+                    StreamFit.FILL -> StreamFit.FIT
+                }
+                toggleSettings(true)
+            },
+        )
         column.addView(sectionHeader(t("settings.app")))
         column.addView(
             settingsRow(t("settings.language"), settings.language.label) {
-                settings.language = AppLanguage.entries[(settings.language.ordinal + 1) % AppLanguage.entries.size]
-                recreate()
+                toggleSettings(false)
+                toggleLanguagePicker(true)
             },
         )
         column.addView(
@@ -598,8 +698,11 @@ class MainActivity : AppCompatActivity() {
             ) {
                 if (sessionAuth != null) {
                     authRepo.clearAuth()
+                    libraryCache.clearAccount()
                     sessionAuth = null
                     recentTitles = emptyList()
+                    launchIds.clear()
+                    accountTitleCount = 0
                     updateAccountButton()
                     toggleSettings(false)
                     applyFilter()
@@ -609,7 +712,7 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-        column.addView(sectionHeader("Diagnóstico"))
+        column.addView(sectionHeader(t("settings.diagnostics")))
         column.addView(
             TextView(this).apply {
                 text = diagnosticsText()
@@ -620,10 +723,10 @@ class MainActivity : AppCompatActivity() {
             },
         )
         column.addView(
-            makePill("Copiar diagnóstico") {
+            makePill(t("settings.copy")) {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
-                Toast.makeText(this@MainActivity, "Copiado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, t("settings.copied"), Toast.LENGTH_SHORT).show()
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -740,6 +843,7 @@ class MainActivity : AppCompatActivity() {
                 emptyState.visibility = View.GONE
                 grid.visibility = View.GONE
                 headerStatus.text = t("loading")
+                paintLink(LinkState.LOADING)
             }
             try {
                 val titles = api.fetchPublicCatalog(
@@ -752,9 +856,12 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 allTitles = titles
+                libraryCache.saveCatalog(catalogueKey(), titles)
+                paintLink(LinkState.SYNCED)
                 showLibrary()
             } catch (e: Exception) {
-                headerStatus.text = e.message ?: "Could not load the catalogue"
+                headerStatus.text = e.message ?: t("stream.failed")
+                paintLink(LinkState.OFFLINE)
                 if (allTitles.isEmpty()) {
                     emptyState.visibility = View.VISIBLE
                     grid.visibility = View.GONE
@@ -790,12 +897,26 @@ class MainActivity : AppCompatActivity() {
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
         } else if (launchIds.isEmpty() && lastAccountError.isNotEmpty()) {
-            "titles: " + lastAccountError.take(72)
+            lastAccountError.take(72)
         } else {
-            "✓ " + (sessionAuth?.regions?.firstOrNull { it.baseUri == sessionAuth?.host }?.name
-                ?: "Connected") + "  ·  " + t("library.count").format(allTitles.size) +
-                if (accountTitleCount > 0) "  ·  conta " + accountTitleCount else ""
+            (sessionAuth?.regions?.firstOrNull { it.baseUri == sessionAuth?.host }?.name
+                ?: t("status.connected")) + "  ·  " + t("library.count").format(allTitles.size) +
+                if (accountTitleCount > 0) "  ·  " + t("status.synced") else ""
         }
+    }
+
+    private fun paintLink(state: LinkState) {
+        link = state
+        if (!::statusDot.isInitialized) return
+        statusDot.setTextColor(
+            Color.parseColor(
+                when (state) {
+                    LinkState.SYNCED -> "#7BE33A"
+                    LinkState.LOADING -> "#E7B03B"
+                    LinkState.OFFLINE -> "#E0534D"
+                },
+            ),
+        )
     }
 
     private fun filterLabel(): String = when (filterMode) {
@@ -868,6 +989,8 @@ class MainActivity : AppCompatActivity() {
             putExtra(StreamActivity.EXTRA_HUD, settings.hudEnabled)
             putExtra(StreamActivity.EXTRA_RUMBLE, settings.rumbleEnabled)
             putExtra(StreamActivity.EXTRA_DEADZONE, settings.deadzone)
+            putExtra(StreamActivity.EXTRA_LANGUAGE, settings.language.tag)
+            putExtra(StreamActivity.EXTRA_FIT, settings.fit.name)
         }
         startActivity(intent)
     }
@@ -937,27 +1060,44 @@ class MainActivity : AppCompatActivity() {
     private suspend fun onAuthenticated(auth: XCloudSessionAuth) {
         sessionAuth = auth
         runCatching { updateAccountButton() }
+        // The account list from the last launch is enough to make tiles launchable straight away;
+        // the network answer only has to confirm it.
+        if (launchIds.isEmpty()) {
+            val saved = libraryCache.account()
+            if (saved.isNotEmpty()) {
+                applyAccountTitles(saved)
+                applyFilter()
+            }
+        }
         headerStatus.text = t("status.loading")
-        var accountCount = 0
+        paintLink(LinkState.LOADING)
         runCatching { api.fetchTitles(auth.host, auth.gsToken) }
             .onSuccess { accountTitles ->
-                accountCount = accountTitles.size
-                accountTitles.forEach { candidate ->
-                    launchIds[candidate.productId] = candidate.titleId
-                    if (candidate.isRecent) recentTitles = recentTitles + candidate
-                }
+                libraryCache.saveAccount(accountTitles)
+                applyAccountTitles(accountTitles)
                 if (accountTitles.isNotEmpty()) {
                     val byId = LinkedHashMap<String, CloudTitle>()
                     accountTitles.forEach { byId[it.productId] = it }
                     allTitles.forEach { byId.putIfAbsent(it.productId, it) }
                     allTitles = byId.values.sortedBy { it.name.lowercase() }
                 }
+                paintLink(LinkState.SYNCED)
             }
             .onFailure { failure ->
                 lastAccountError = failure.message.orEmpty()
+                paintLink(LinkState.OFFLINE)
             }
-        accountTitleCount = accountCount
         if (allTitles.isEmpty()) loadCatalogue() else applyFilter()
+    }
+
+    private fun applyAccountTitles(titles: List<CloudTitle>) {
+        accountTitleCount = titles.size
+        val recents = mutableListOf<CloudTitle>()
+        titles.forEach { candidate ->
+            launchIds[candidate.productId] = candidate.titleId
+            if (candidate.isRecent) recents.add(candidate)
+        }
+        recentTitles = recents
     }
 
     private fun openLoginPage() {
@@ -1090,20 +1230,6 @@ class MainActivity : AppCompatActivity() {
             }
             poster.addView(img)
 
-            val badge = ImageView(parent.context).apply {
-                setImageResource(R.drawable.ic_cloud)
-                setColorFilter(Color.parseColor("#0B1220"))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#CC7BE33A"))
-                }
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.END).apply {
-                    setMargins(dp(6), dp(6), dp(6), dp(6))
-                }
-                visibility = View.GONE
-            }
-            poster.addView(badge)
             column.addView(poster)
 
             val caption = TextView(parent.context).apply {
@@ -1117,7 +1243,7 @@ class MainActivity : AppCompatActivity() {
             }
             column.addView(caption)
 
-            return VH(column, poster, img, caption, badge)
+            return VH(column, poster, img, caption)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -1130,9 +1256,8 @@ class MainActivity : AppCompatActivity() {
             }
             holder.label.text = "$prefix${item.name}".uppercase()
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
-            // this account: keep it visible but quiet, and drop the cloud mark.
+            // this account: keep it visible but quiet.
             val startable = !signedIn || item.productId in launchable
-            holder.badge.visibility = if (item.cloudPlayable && startable) View.VISIBLE else View.GONE
             holder.card.alpha = if (startable) 1f else 0.45f
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
@@ -1164,7 +1289,6 @@ class MainActivity : AppCompatActivity() {
             val poster: FrameLayout,
             val image: ImageView,
             val label: TextView,
-            val badge: ImageView,
         ) : RecyclerView.ViewHolder(card)
     }
 }

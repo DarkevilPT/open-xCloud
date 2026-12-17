@@ -45,6 +45,7 @@ class AuthRepository(context: Context) {
         private const val PREFS_NAME = "xcloud_tv_auth"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
         private const val KEY_SELECTED_REGION = "selected_region_host"
+        private const val KEY_SESSION = "gssv_session"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     }
 
@@ -62,7 +63,64 @@ class AuthRepository(context: Context) {
     }
 
     fun clearAuth() {
-        prefs.edit().remove(KEY_REFRESH_TOKEN).apply()
+        prefs.edit().remove(KEY_REFRESH_TOKEN).remove(KEY_SESSION).apply()
+    }
+
+    /**
+     * The GSSV session minted by the last login. The token lives about an hour, and refreshing it
+     * costs four sequential Microsoft round trips, so a relaunch inside that window reuses it
+     * instead of signing in again.
+     */
+    fun cachedSession(): XCloudSessionAuth? {
+        val raw = prefs.getString(KEY_SESSION, null) ?: return null
+        val auth = runCatching { decodeSession(JSONObject(raw)) }.getOrNull()
+        if (auth == null || auth.expiresAtMs - 60_000L <= System.currentTimeMillis()) return null
+        return auth
+    }
+
+    private fun saveSession(auth: XCloudSessionAuth): XCloudSessionAuth {
+        val json = JSONObject().apply {
+            put("gsToken", auth.gsToken)
+            put("host", auth.host)
+            put("expiresAtMs", auth.expiresAtMs)
+            put("regions", JSONArray().apply {
+                auth.regions.forEach { region ->
+                    put(JSONObject().apply {
+                        put("name", region.name)
+                        put("baseUri", region.baseUri)
+                        put("isDefault", region.isDefault)
+                    })
+                }
+            })
+        }
+        prefs.edit().putString(KEY_SESSION, json.toString()).apply()
+        return auth
+    }
+
+    private fun decodeSession(json: JSONObject): XCloudSessionAuth {
+        val regions = mutableListOf<CloudRegion>()
+        val array = json.optJSONArray("regions")
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                val region = array.optJSONObject(i) ?: continue
+                val baseUri = region.optString("baseUri", "")
+                if (baseUri.isNotBlank()) {
+                    regions.add(
+                        CloudRegion(
+                            name = region.optString("name", baseUri),
+                            baseUri = baseUri,
+                            isDefault = region.optBoolean("isDefault", false),
+                        ),
+                    )
+                }
+            }
+        }
+        return XCloudSessionAuth(
+            gsToken = json.getString("gsToken"),
+            host = json.optString("host", regions.firstOrNull()?.baseUri.orEmpty()),
+            regions = regions,
+            expiresAtMs = json.optLong("expiresAtMs", 0L),
+        )
     }
 
     /**
@@ -301,11 +359,13 @@ class AuthRepository(context: Context) {
                 ?: regions.firstOrNull()?.baseUri
                 ?: "$offering.gssv-play-prod.xboxlive.com"
 
-            return XCloudSessionAuth(
-                gsToken = gsToken,
-                host = chosenHost,
-                regions = regions,
-                expiresAtMs = System.currentTimeMillis() + durationSec * 1000L,
+            return saveSession(
+                XCloudSessionAuth(
+                    gsToken = gsToken,
+                    host = chosenHost,
+                    regions = regions,
+                    expiresAtMs = System.currentTimeMillis() + durationSec * 1000L,
+                ),
             )
         }
     }

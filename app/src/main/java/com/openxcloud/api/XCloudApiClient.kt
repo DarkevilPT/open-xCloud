@@ -2,6 +2,8 @@ package com.openxcloud.api
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -85,8 +87,17 @@ class XCloudApiClient {
         gsToken: String,
         onPartial: ((List<CloudTitle>) -> Unit)? = null,
     ): List<CloudTitle> = withContext(Dispatchers.IO) {
-        val recentRaw = runCatching { getJson("https://$host/v2/titles/mru?mr=25", gsToken) }.getOrNull()
-        val recentEntries = extractTitleEntries(recentRaw)
+        // Both lists are independent, so ask for them together: the account list is what a game
+        // launch needs, and the recently played shelf fills the UI while the rest resolves.
+        val (recentEntries, allEntries) = coroutineScope {
+            val recent = async {
+                extractTitleEntries(runCatching { getJson("https://$host/v2/titles/mru?mr=25", gsToken) }.getOrNull())
+            }
+            val all = async {
+                extractTitleEntries(runCatching { getJson("https://$host/v2/titles", gsToken) }.getOrNull())
+            }
+            recent.await() to all.await()
+        }
 
         // 1. Immediately resolve & emit recently played titles (< 1s)
         val recentMeta = resolveProductMetaFast(recentEntries.map { it.productId })
@@ -103,11 +114,6 @@ class XCloudApiClient {
         if (recentTitles.isNotEmpty()) {
             onPartial?.invoke(recentTitles)
         }
-
-        // 2. The session service's own title list, unfiltered: this is what the account can start,
-        //    and it carries the title ids the stream API needs.
-        val allRaw = runCatching { getJson("https://$host/v2/titles", gsToken) }.getOrNull()
-        val allEntries = extractTitleEntries(allRaw)
         val seenProducts = recentEntries.map { it.productId }.toMutableSet()
         val playableOther = allEntries.filter { entry -> seenProducts.add(entry.productId) }
 
@@ -241,60 +247,74 @@ class XCloudApiClient {
      * Uses Xbox Game Pass's lightweight `RemoteLowJade0` hydration endpoint (~20 KB per 50 titles)
      * returning `ProductTitle`, `Image_Tile`/`Image_Poster` CDN URLs, and subscription `Programs`.
      */
-    private fun resolveProductMetaFast(
+    private suspend fun resolveProductMetaFast(
         productIds: List<String>,
         market: String = "US",
         language: String = "en-US",
     ): Map<String, ProductMeta> {
+        // Hydration is capped at 50 products per request; the batches are independent, so the
+        // whole shelf resolves in one round trip's worth of time instead of one per batch.
+        val batches = coroutineScope {
+            productIds.chunked(50)
+                .filter { it.isNotEmpty() }
+                .map { chunk -> async { resolveProductMetaBatch(chunk, market, language) } }
+                .map { it.await() }
+        }
+        val meta = LinkedHashMap<String, ProductMeta>(productIds.size)
+        batches.forEach { meta.putAll(it) }
+        return meta
+    }
+
+    private suspend fun resolveProductMetaBatch(
+        chunk: List<String>,
+        market: String,
+        language: String,
+    ): Map<String, ProductMeta> = withContext(Dispatchers.IO) {
         val meta = mutableMapOf<String, ProductMeta>()
-        for (chunk in productIds.chunked(50)) {
-            if (chunk.isEmpty()) continue
-            val payload = JSONObject().put("Products", JSONArray(chunk))
-            val req = Request.Builder()
-                .url("https://catalog.gamepass.com/products?market=$market&language=$language&hydration=RemoteLowJade0")
-                .post(payload.toString().toRequestBody(JSON_MEDIA))
-                .build()
-            runCatching {
-                http.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val json = JSONObject(resp.body?.string().orEmpty())
-                        val products = json.optJSONObject("Products") ?: return@use
-                        val keys = products.keys()
-                        while (keys.hasNext()) {
-                            val pid = keys.next()
-                            val p = products.optJSONObject(pid) ?: continue
-                            val title = p.optString("ProductTitle", "").ifBlank { pid }
-                            val rawUrl = p.optJSONObject("Image_Tile")?.optString("URL", "").orEmpty()
-                                .ifBlank { p.optJSONObject("Image_Poster")?.optString("URL", "").orEmpty() }
-                            val imgUrl = when {
-                                rawUrl.startsWith("//") -> "https:$rawUrl?w=360&h=240&q=80&mode=crop"
-                                rawUrl.startsWith("http") -> "$rawUrl?w=360&h=240&q=80&mode=crop"
-                                else -> ""
-                            }
-                            val programsArr = p.optJSONObject("XCloudOfferings")
-                                ?.optJSONObject("XGPU")
-                                ?.optJSONArray("Programs")
-                            val programs = mutableSetOf<String>()
-                            if (programsArr != null) {
-                                for (j in 0 until programsArr.length()) {
-                                    programs.add(programsArr.optString(j, "").uppercase())
-                                }
-                            }
-                            val isByogOnly = programs.isNotEmpty() &&
-                                programs.all { it == "BYOG" }
-                            meta[pid] = ProductMeta(
-                                title = title,
-                                imageUrl = imgUrl,
-                                isByogOnly = isByogOnly,
-                                xcloudTitleId = p.optString("XCloudTitleId", "").ifBlank { pid },
-                                publisher = p.optString("PublisherName", ""),
-                            )
+        val payload = JSONObject().put("Products", JSONArray(chunk))
+        val req = Request.Builder()
+            .url("https://catalog.gamepass.com/products?market=$market&language=$language&hydration=RemoteLowJade0")
+            .post(payload.toString().toRequestBody(JSON_MEDIA))
+            .build()
+        runCatching {
+            http.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val json = JSONObject(resp.body?.string().orEmpty())
+                    val products = json.optJSONObject("Products") ?: return@use
+                    val keys = products.keys()
+                    while (keys.hasNext()) {
+                        val pid = keys.next()
+                        val p = products.optJSONObject(pid) ?: continue
+                        val title = p.optString("ProductTitle", "").ifBlank { pid }
+                        val rawUrl = p.optJSONObject("Image_Tile")?.optString("URL", "").orEmpty()
+                            .ifBlank { p.optJSONObject("Image_Poster")?.optString("URL", "").orEmpty() }
+                        val imgUrl = when {
+                            rawUrl.startsWith("//") -> "https:$rawUrl?w=360&h=240&q=80&mode=crop"
+                            rawUrl.startsWith("http") -> "$rawUrl?w=360&h=240&q=80&mode=crop"
+                            else -> ""
                         }
+                        val programsArr = p.optJSONObject("XCloudOfferings")
+                            ?.optJSONObject("XGPU")
+                            ?.optJSONArray("Programs")
+                        val programs = mutableSetOf<String>()
+                        if (programsArr != null) {
+                            for (j in 0 until programsArr.length()) {
+                                programs.add(programsArr.optString(j, "").uppercase())
+                            }
+                        }
+                        val isByogOnly = programs.isNotEmpty() && programs.all { it == "BYOG" }
+                        meta[pid] = ProductMeta(
+                            title = title,
+                            imageUrl = imgUrl,
+                            isByogOnly = isByogOnly,
+                            xcloudTitleId = p.optString("XCloudTitleId", "").ifBlank { pid },
+                            publisher = p.optString("PublisherName", ""),
+                        )
                     }
                 }
-            }.onFailure { Log.w(TAG, "GamePass catalog batch failed: ${it.message}") }
-        }
-        return meta
+            }
+        }.onFailure { Log.w(TAG, "GamePass catalog batch failed: ${it.message}") }
+        meta
     }
 
     suspend fun startCloudSession(
@@ -384,6 +404,10 @@ class XCloudApiClient {
         onStatus: (String) -> Unit,
     ) = withContext(Dispatchers.IO) {
         var msalSent = false
+        // The console transfer token is independent of the blade state, so ask for it while the
+        // session is still provisioning instead of after ReadyToConnect: one less round trip on
+        // the critical path of every launch.
+        val prefetchedMsal = coroutineScope { async { runCatching { fetchMsalTransferToken() }.getOrNull() } }
         while (true) {
             val json = getJson("https://$host/$sessionPath/state", gsToken)
             val state = json.optString("state", "")
@@ -394,7 +418,7 @@ class XCloudApiClient {
                     if (!msalSent) {
                         msalSent = true
                         onStatus("Authorizing cloud session (MSAL connect)...")
-                        val lpt = fetchMsalTransferToken()
+                        val lpt = prefetchedMsal.await() ?: fetchMsalTransferToken()
                         postJson(
                             "https://$host/$sessionPath/connect",
                             gsToken,
@@ -414,7 +438,7 @@ class XCloudApiClient {
                 }
                 else -> onStatus("Provisioning ($state)...")
             }
-            delay(1000L)
+            delay(700L)
         }
     }
 

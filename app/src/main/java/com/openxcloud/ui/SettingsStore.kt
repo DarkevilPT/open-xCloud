@@ -1,6 +1,7 @@
 package com.openxcloud.ui
 
 import android.content.Context
+import java.util.Locale
 
 /** Stream quality presets the session API accepts. */
 enum class StreamQuality(val label: String, val width: Int, val height: Int, val bitrateKbps: Int) {
@@ -9,11 +10,64 @@ enum class StreamQuality(val label: String, val width: Int, val height: Int, val
     FULL_HD_BOOST("1080p · 20 Mbps", 1920, 1080, 20000),
 }
 
-enum class AppLanguage(val tag: String, val label: String) {
-    ENGLISH("en", "English"),
-    PORTUGUESE("pt", "Português"),
-    SPANISH("es", "Español"),
-    FRENCH("fr", "Français"),
+/** How the 16:9 stream is placed on a phone that is taller or narrower than that. */
+enum class StreamFit(val labelKey: String) {
+    FIT("settings.fit"),
+    FILL("settings.fill"),
+}
+
+/**
+ * Every language the Xbox catalogue itself offers. `tag` selects the [Strings] table and
+ * `catalogTag` is the BCP-47 value the catalogue and store requests take.
+ */
+enum class AppLanguage(val tag: String, val catalogTag: String, val label: String) {
+    ENGLISH("en", "en-US", "English"),
+    PORTUGUESE_BRAZIL("pt-BR", "pt-BR", "Português (Brasil)"),
+    PORTUGUESE_PORTUGAL("pt-PT", "pt-PT", "Português (Portugal)"),
+    SPANISH_SPAIN("es-ES", "es-ES", "Español (España)"),
+    SPANISH_MEXICO("es-MX", "es-MX", "Español (México)"),
+    FRENCH("fr", "fr-FR", "Français"),
+    GERMAN("de", "de-DE", "Deutsch"),
+    ITALIAN("it", "it-IT", "Italiano"),
+    DUTCH("nl", "nl-NL", "Nederlands"),
+    DANISH("da", "da-DK", "Dansk"),
+    NORWEGIAN("nb", "nb-NO", "Norsk bokmål"),
+    SWEDISH("sv", "sv-SE", "Svenska"),
+    FINNISH("fi", "fi-FI", "Suomi"),
+    POLISH("pl", "pl-PL", "Polski"),
+    CZECH("cs", "cs-CZ", "Čeština"),
+    SLOVAK("sk", "sk-SK", "Slovenčina"),
+    HUNGARIAN("hu", "hu-HU", "Magyar"),
+    ROMANIAN("ro", "ro-RO", "Română"),
+    BULGARIAN("bg", "bg-BG", "Български"),
+    CROATIAN("hr", "hr-HR", "Hrvatski"),
+    GREEK("el", "el-GR", "Ελληνικά"),
+    RUSSIAN("ru", "ru-RU", "Русский"),
+    UKRAINIAN("uk", "uk-UA", "Українська"),
+    TURKISH("tr", "tr-TR", "Türkçe"),
+    JAPANESE("ja", "ja-JP", "日本語"),
+    KOREAN("ko", "ko-KR", "한국어"),
+    CHINESE_SIMPLIFIED("zh-Hans", "zh-CN", "中文（简体）"),
+    CHINESE_TRADITIONAL("zh-Hant", "zh-TW", "中文（繁體）"),
+    ARABIC("ar", "ar-SA", "العربية");
+
+    companion object {
+        /** The entry the device locale asks for, so a first launch already reads natively. */
+        fun fromLocale(locale: Locale): AppLanguage {
+            val language = locale.language.lowercase()
+            val country = locale.country.uppercase()
+            return when (language) {
+                "pt" -> if (country == "BR") PORTUGUESE_BRAZIL else PORTUGUESE_PORTUGAL
+                "es" -> if (country == "MX") SPANISH_MEXICO else SPANISH_SPAIN
+                "zh" -> if (locale.script == "Hant" || country == "TW" || country == "HK") {
+                    CHINESE_TRADITIONAL
+                } else {
+                    CHINESE_SIMPLIFIED
+                }
+                else -> entries.firstOrNull { it.tag == language } ?: ENGLISH
+            }
+        }
+    }
 }
 
 /**
@@ -31,7 +85,7 @@ class SettingsStore(context: Context) {
 
     var language: AppLanguage
         get() = AppLanguage.entries.firstOrNull { it.tag == prefs.getString("language", null) }
-            ?: defaultLanguage()
+            ?: AppLanguage.fromLocale(Locale.getDefault())
         set(value) = prefs.edit().putString("language", value.tag).apply()
 
     /** Storefront market for the catalogue, `auto` follows the device region. */
@@ -47,6 +101,10 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("rumble", true)
         set(value) = prefs.edit().putBoolean("rumble", value).apply()
 
+    var fit: StreamFit
+        get() = StreamFit.entries.firstOrNull { it.name == prefs.getString("fit", null) } ?: StreamFit.FIT
+        set(value) = prefs.edit().putString("fit", value.name).apply()
+
     /** Inner stick deadzone, as a fraction of full deflection. */
     var deadzone: Float
         get() = prefs.getFloat("deadzone", 0.06f)
@@ -60,21 +118,11 @@ class SettingsStore(context: Context) {
 
     fun resolvedMarket(): String =
         if (market == "auto") {
-            val country = java.util.Locale.getDefault().country
+            val country = Locale.getDefault().country
             if (country.isBlank()) "US" else country.uppercase()
         } else {
             market
         }
 
-    fun resolvedLanguageTag(): String = when (language) {
-        AppLanguage.ENGLISH -> "en-US"
-        AppLanguage.PORTUGUESE -> "pt-PT"
-        AppLanguage.SPANISH -> "es-ES"
-        AppLanguage.FRENCH -> "fr-FR"
-    }
-
-    private fun defaultLanguage(): AppLanguage {
-        val tag = java.util.Locale.getDefault().language.lowercase()
-        return AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.ENGLISH
-    }
+    fun resolvedLanguageTag(): String = language.catalogTag
 }
