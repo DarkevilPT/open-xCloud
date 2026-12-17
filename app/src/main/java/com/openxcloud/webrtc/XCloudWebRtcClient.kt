@@ -58,6 +58,7 @@ class XCloudWebRtcClient(
     private val width: Int,
     private val height: Int,
     private val maxBitrateKbps: Int,
+    private val rumbleEnabled: Boolean = true,
     private val isHudEnabled: () -> Boolean,
     private val onStatus: (String) -> Unit,
     private val onStats: (StreamStats) -> Unit,
@@ -173,6 +174,7 @@ class XCloudWebRtcClient(
             height = height,
             inputHandler = inputHandler,
             analogMinIntervalMs = 8L,
+            rumbleEnabled = rumbleEnabled,
         )
         channels = chCoordinator
 

@@ -17,8 +17,10 @@ controller, a keyboard and mouse, or the touch screen.
   appearing.
 - **Resilient networking.** Requests fall back to DNS-over-HTTPS when the carrier resolver fails, and
   transient failures during sign-in are retried instead of aborting the flow.
-- **Cloud library.** Titles come from Xbox's lightweight catalogue endpoint, with cover art cached
-  at low memory cost, recently played pinned first, search, filters and local favourites.
+- **The whole catalogue, signed in or not.** The library is Xbox's Game Pass cloud shelf — every
+  title play.xbox.com lists, 300+, each with its xCloud title id — so the app opens on games you can
+  browse immediately. Signing in only adds your recently played titles on top.
+- **Cover art** cached at low memory cost, search, filters and local favourites.
 - **Native streaming.** `libwebrtc` renders straight onto a `SurfaceView` through a hardware
   `MediaCodec` decoder, with low-latency flags and vendor hooks where the device offers them — no
   Chromium `<video>` element in the path.
@@ -27,7 +29,10 @@ controller, a keyboard and mouse, or the touch screen.
   `Select + Start` toggles the in-stream overlay.
 - **Live telemetry.** Decoder name, low-latency indicator, resolution, decode time, FPS, ping,
   bitrate and frame loss.
-- **Phones, tablets and TV.** Responsive cover grid, no orientation lock outside the stream,
+- **Settings that work.** Stream quality, region, stats overlay, rumble, stick deadzone, app
+  language (English, Português, Español, Français) and storefront — all applied to the session, not
+  decorative switches.
+- **Phones, tablets and TV.** Responsive poster grid, no orientation lock outside the stream,
   system-bar insets honoured, leanback entry and banner.
 
 ## Requirements

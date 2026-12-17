@@ -26,6 +26,7 @@ class ControlAndMessageChannels(
     private val height: Int,
     private val inputHandler: GamepadInputHandler,
     private val analogMinIntervalMs: Long = 8L, // max 125 Hz analog sends, 0ms delay on buttons
+    private val rumbleEnabled: Boolean = true,
 ) {
     companion object {
         private const val TAG = "XCloudChannels"
@@ -38,7 +39,7 @@ class ControlAndMessageChannels(
     private var inputChannel: DataChannel? = null
 
     private val sequence = AtomicInteger(0)
-    private val rumbleController = GamepadRumbleController()
+    private val rumbleController by lazy { GamepadRumbleController() }
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
         Thread({
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
@@ -102,7 +103,7 @@ class ControlAndMessageChannels(
                 val bytes = ByteArray(buffer.data.remaining())
                 buffer.data.get(bytes)
                 val vib = InputPacketSerializer.parseVibrationPacket(bytes)
-                if (vib != null) {
+                if (vib != null && rumbleEnabled) {
                     rumbleController.handleVibration(vib)
                 }
             }

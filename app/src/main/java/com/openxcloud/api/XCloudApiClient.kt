@@ -19,6 +19,7 @@ data class CloudTitle(
     val name: String,
     val imageUrl: String = "",
     val isRecent: Boolean = false,
+    val publisher: String = "",
 )
 
 data class PlaySessionInfo(
@@ -106,6 +107,81 @@ class XCloudApiClient {
         recentTitles + otherTitles
     }
 
+    /** Recently played titles for the signed-in account, used to pin them above the catalogue. */
+    suspend fun fetchRecentTitles(host: String, gsToken: String): List<CloudTitle> =
+        withContext(Dispatchers.IO) {
+            val recentRaw = runCatching { getJson("https://$host/v2/titles/mru?mr=25", gsToken) }.getOrNull()
+            val entries = extractTitleEntries(recentRaw)
+            if (entries.isEmpty()) return@withContext emptyList()
+            val meta = resolveProductMetaFast(entries.map { it.productId })
+            entries.map { e ->
+                val m = meta[e.productId]
+                CloudTitle(
+                    titleId = e.titleId,
+                    productId = e.productId,
+                    name = m?.title ?: e.titleId,
+                    imageUrl = m?.imageUrl.orEmpty(),
+                    isRecent = true,
+                    publisher = m?.publisher.orEmpty(),
+                )
+            }
+        }
+
+    /**
+     * The full cloud catalogue, with no account: the same Game Pass cloud shelf play.xbox.com
+     * renders (currently 300+ titles). Each product carries its xCloud title id, which is what the
+     * session API needs to launch it, so the library works before and after sign-in.
+     */
+    suspend fun fetchPublicCatalog(
+        market: String = "US",
+        language: String = "en-US",
+        onPartial: ((List<CloudTitle>) -> Unit)? = null,
+    ): List<CloudTitle> = withContext(Dispatchers.IO) {
+        val ids = fetchCloudShelfIds(market, language)
+        if (ids.isEmpty()) throw IOException("The Xbox catalogue returned no games.")
+
+        val titles = mutableListOf<CloudTitle>()
+        for (chunk in ids.chunked(50)) {
+            val meta = resolveProductMetaFast(chunk, market, language)
+            chunk.forEach { productId ->
+                val m = meta[productId] ?: return@forEach
+                titles.add(
+                    CloudTitle(
+                        titleId = m.xcloudTitleId,
+                        productId = productId,
+                        name = m.title,
+                        imageUrl = m.imageUrl,
+                        publisher = m.publisher,
+                    ),
+                )
+            }
+            onPartial?.invoke(titles.sortedBy { it.name.lowercase() })
+        }
+        titles.sortedBy { it.name.lowercase() }
+    }
+
+    /** Product ids of the cloud shelf; the first entry of the answer is the shelf metadata. */
+    private fun fetchCloudShelfIds(market: String, language: String): List<String> {
+        val url = "https://catalog.gamepass.com/sigls/v3?id=$GAMEPASS_CLOUD_SIGL_ID" +
+            "&market=$market&language=$language&subscriptionContext=none&platformContext=PC"
+        return runCatching {
+            val req = Request.Builder().url(url).get().build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                val arr = JSONArray(resp.body?.string().orEmpty())
+                val ids = LinkedHashSet<String>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val id = arr.optJSONObject(i)?.optString("id", "").orEmpty()
+                    if (id.isNotBlank()) ids.add(id)
+                }
+                ids.toList()
+            }
+        }.getOrElse {
+            Log.w(TAG, "Failed fetching the cloud shelf: ${it.message}")
+            emptyList()
+        }
+    }
+
     private data class RawTitleEntry(
         val titleId: String,
         val productId: String,
@@ -116,6 +192,8 @@ class XCloudApiClient {
         val title: String,
         val imageUrl: String,
         val isByogOnly: Boolean,
+        val xcloudTitleId: String = "",
+        val publisher: String = "",
     )
 
     private fun extractTitleEntries(raw: JSONObject?): List<RawTitleEntry> {
@@ -162,13 +240,17 @@ class XCloudApiClient {
      * Uses Xbox Game Pass's lightweight `RemoteLowJade0` hydration endpoint (~20 KB per 50 titles)
      * returning `ProductTitle`, `Image_Tile`/`Image_Poster` CDN URLs, and subscription `Programs`.
      */
-    private fun resolveProductMetaFast(productIds: List<String>): Map<String, ProductMeta> {
+    private fun resolveProductMetaFast(
+        productIds: List<String>,
+        market: String = "US",
+        language: String = "en-US",
+    ): Map<String, ProductMeta> {
         val meta = mutableMapOf<String, ProductMeta>()
         for (chunk in productIds.chunked(50)) {
             if (chunk.isEmpty()) continue
             val payload = JSONObject().put("Products", JSONArray(chunk))
             val req = Request.Builder()
-                .url("https://catalog.gamepass.com/products?market=US&language=en-us&hydration=RemoteLowJade0")
+                .url("https://catalog.gamepass.com/products?market=$market&language=$language&hydration=RemoteLowJade0")
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
                 .build()
             runCatching {
@@ -199,7 +281,13 @@ class XCloudApiClient {
                             }
                             val isByogOnly = programs.isNotEmpty() &&
                                 programs.all { it == "BYOG" }
-                            meta[pid] = ProductMeta(title = title, imageUrl = imgUrl, isByogOnly = isByogOnly)
+                            meta[pid] = ProductMeta(
+                                title = title,
+                                imageUrl = imgUrl,
+                                isByogOnly = isByogOnly,
+                                xcloudTitleId = p.optString("XCloudTitleId", "").ifBlank { pid },
+                                publisher = p.optString("PublisherName", ""),
+                            )
                         }
                     }
                 }

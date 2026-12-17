@@ -51,6 +51,9 @@ class StreamActivity : AppCompatActivity() {
         const val EXTRA_WIDTH = "width"
         const val EXTRA_HEIGHT = "height"
         const val EXTRA_BITRATE_KBPS = "bitrate_kbps"
+        const val EXTRA_HUD = "hud"
+        const val EXTRA_RUMBLE = "rumble"
+        const val EXTRA_DEADZONE = "deadzone"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -71,7 +74,7 @@ class StreamActivity : AppCompatActivity() {
     private var host = ""
     private var gsToken = ""
     private var sessionPath: String? = null
-    private var hudVisible = true
+    private var hudVisible = intent.getBooleanExtra(EXTRA_HUD, true)
     private var exiting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,7 +90,9 @@ class StreamActivity : AppCompatActivity() {
         val height = intent.getIntExtra(EXTRA_HEIGHT, 1080)
         val bitrateKbps = intent.getIntExtra(EXTRA_BITRATE_KBPS, 12000)
 
-        inputHandler = GamepadInputHandler(stickDeadzone = 0.06f) {
+        inputHandler = GamepadInputHandler(
+            stickDeadzone = intent.getFloatExtra(EXTRA_DEADZONE, 0.06f),
+        ) {
             runOnUiThread { if (!exiting) toggleMenuOverlay() }
         }
 
@@ -102,6 +107,7 @@ class StreamActivity : AppCompatActivity() {
             width = width,
             height = height,
             maxBitrateKbps = bitrateKbps,
+            rumbleEnabled = intent.getBooleanExtra(EXTRA_RUMBLE, true),
             isHudEnabled = { hudVisible || menuOverlay.visibility == View.VISIBLE },
             onStatus = { msg -> runOnUiThread { updateStatus(msg) } },
             onStats = { stats -> runOnUiThread { renderHud(stats) } },
