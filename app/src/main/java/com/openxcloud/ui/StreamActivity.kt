@@ -80,6 +80,8 @@ class StreamActivity : AppCompatActivity() {
     private var gsToken = ""
     private var sessionPath: String? = null
     private var hudVisible = true
+    private lateinit var settings: SettingsStore
+    private lateinit var rootView: FrameLayout
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
     private var exiting = false
@@ -89,6 +91,7 @@ class StreamActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         runCatching { window.setSustainedPerformanceMode(true) }
 
+        settings = SettingsStore(this)
         hudVisible = intent?.getBooleanExtra(EXTRA_HUD, true) ?: true
         language = AppLanguage.entries
             .firstOrNull { it.tag == intent?.getStringExtra(EXTRA_LANGUAGE) } ?: AppLanguage.ENGLISH
@@ -320,13 +323,8 @@ class StreamActivity : AppCompatActivity() {
         root.addView(surfaceView)
         applyVideoFit()
 
-        touchControls = TouchControlsView(this) { frame -> inputHandler.setVirtualState(frame) }
-        touchControls.visibility = View.GONE
-        touchControls.layoutParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-        )
-        root.addView(touchControls)
+        rootView = root
+        buildTouchPad()
 
         // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
         sessionMenuOverlay = LinearLayout(this).apply {
@@ -517,6 +515,27 @@ class StreamActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildTouchPad() {
+        if (::touchControls.isInitialized) runCatching { rootView.removeView(touchControls) }
+        touchControls = TouchControlsView(
+            this,
+            scalePercent = settings.touchPadScale,
+            opacityPercent = settings.touchPadOpacity,
+            onFrame = { frame -> inputHandler.setVirtualState(frame) },
+            onHide = {
+                touchControls.visibility = View.GONE
+                inputHandler.clearVirtualState()
+                Diagnostics.event("on-screen controls hidden from the pad")
+            },
+        )
+        touchControls.visibility = View.GONE
+        touchControls.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        rootView.addView(touchControls)
+    }
+
     private fun toggleSessionMenu() {
         rebuildSessionMenu()
         sessionMenuOverlay.visibility =
@@ -560,6 +579,28 @@ class StreamActivity : AppCompatActivity() {
                 touchControls.visibility = if (show) View.VISIBLE else View.GONE
                 if (!show) inputHandler.clearVirtualState()
                 Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption("${t("stream.padSize")}  ${settings.touchPadScale}%", false) {
+                val sizes = listOf(60, 80, 100, 120, 140)
+                val index = sizes.indexOf(settings.touchPadScale).coerceAtLeast(0)
+                settings.touchPadScale = sizes[(index + 1) % sizes.size]
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption("${t("stream.padOpacity")}  ${settings.touchPadOpacity}%", false) {
+                val opacities = listOf(20, 40, 60, 80, 100)
+                val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
+                settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
                 rebuildSessionMenu()
             },
         )

@@ -109,6 +109,16 @@ class SettingsStore(context: Context) {
         get() = StreamFit.entries.firstOrNull { it.name == prefs.getString("fit", null) } ?: StreamFit.FIT
         set(value) = prefs.edit().putString("fit", value.name).apply()
 
+    /** On-screen pad size, in percent of the unit the layout is drawn from. */
+    var touchPadScale: Int
+        get() = prefs.getInt("pad_scale", 100)
+        set(value) = prefs.edit().putInt("pad_scale", value).apply()
+
+    /** On-screen pad opacity, in percent: from barely visible to solid. */
+    var touchPadOpacity: Int
+        get() = prefs.getInt("pad_opacity", 100)
+        set(value) = prefs.edit().putInt("pad_opacity", value).apply()
+
     /** Inner stick deadzone, as a fraction of full deflection. */
     var deadzone: Float
         get() = prefs.getFloat("deadzone", 0.06f)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -12,36 +13,45 @@ import com.openxcloud.input.GamepadFrame
 import kotlin.math.hypot
 
 /**
- * A touch pad laid over the stream, following the Switch/emulator preset: shoulders and triggers
- * at the top corners, a D-pad and the analogue sticks low on each side, ABXY on the right, and
- * Select/Start at the bottom. It writes [GamepadFrame]s through the same handler as a physical pad,
- * so the input channel cannot tell them apart.
+ * The on-screen controller over the game picture, laid out as an Xbox pad: triggers and shoulders
+ * at the top corners, D-pad and left stick on the left, ABXY and the right stick on the right, the
+ * stick buttons beside them, View and Menu at the bottom, and a small controller at the top centre
+ * that puts the pad away again.
+ *
+ * It writes [GamepadFrame]s through the same handler as a physical pad, so the input channel cannot
+ * tell them apart, and the two sources merge.
  */
 @SuppressLint("ViewConstructor")
 class TouchControlsView(
     context: Context,
+    scalePercent: Int,
+    opacityPercent: Int,
     private val onFrame: (GamepadFrame) -> Unit,
+    private val onHide: () -> Unit,
 ) : View(context) {
 
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val scale = scalePercent.coerceIn(60, 140) / 100f
+    private val alpha = (opacityPercent.coerceIn(20, 100) * 255 / 100)
+
+    private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(alpha / 3, 16, 26, 38)
+    }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1.6f)
-        color = Color.parseColor("#997BE33A")
+        color = Color.argb(alpha, 0x7B, 0xE3, 0x3A)
     }
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#66101A26")
+        color = Color.argb(alpha * 2 / 5, 0x7B, 0xE3, 0x3A)
     }
-    private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#667BE33A")
+        color = Color.argb(alpha * 3 / 4, 0x7B, 0xE3, 0x3A)
     }
-    private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.parseColor("#B37BE33A")
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E9EFF7")
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(alpha, 233, 239, 247)
         textAlign = Paint.Align.CENTER
         textSize = dp(15f)
         isFakeBoldText = true
@@ -49,17 +59,18 @@ class TouchControlsView(
 
     private var padWidth = 0
     private var padHeight = 0
-
     private var leftStickX = 0f
     private var leftStickY = 0f
     private var rightStickX = 0f
     private var rightStickY = 0f
-    private val pressed = mutableSetOf<String>()
+    private val held = mutableSetOf<String>()
 
-    private fun scale(): Float = minOf(padWidth, padHeight).toFloat()
-    private fun stickRadius(): Float = scale() * 0.115f
-    private fun leftStick(): Pair<Float, Float> = padWidth * 0.21f to padHeight * 0.58f
-    private fun rightStick(): Pair<Float, Float> = padWidth * 0.72f to padHeight * 0.62f
+    private fun unit(): Float = minOf(padWidth, padHeight).toFloat() * scale
+    private fun stickRadius(): Float = unit() * 0.115f
+    private fun leftStick(): Pair<Float, Float> = padWidth * 0.19f to padHeight * 0.70f
+    private fun rightStick(): Pair<Float, Float> = padWidth * 0.81f to padHeight * 0.70f
+    private fun dpadCenter(): Pair<Float, Float> = padWidth * 0.135f to padHeight * 0.38f
+    private fun abxyCenter(): Pair<Float, Float> = padWidth * 0.865f to padHeight * 0.38f
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         padWidth = width
@@ -69,104 +80,75 @@ class TouchControlsView(
     override fun onDraw(canvas: Canvas) {
         val (lsx, lsy) = leftStick()
         val (rsx, rsy) = rightStick()
-        drawPill(canvas, pillRect(0.055f, 0.05f, 0.125f, 0.1f), "ZL", pressed.contains("ZL"))
-        drawPill(canvas, pillRect(0.055f, 0.115f, 0.125f, 0.165f), "L", pressed.contains("L"))
-        drawPill(canvas, pillRect(0.875f, 0.05f, 0.945f, 0.1f), "ZR", pressed.contains("ZR"))
-        drawPill(canvas, pillRect(0.875f, 0.115f, 0.945f, 0.165f), "R", pressed.contains("R"))
 
-        drawDpad(canvas, padWidth * 0.13f, padHeight * 0.33f, scale() * 0.028f)
+        drawPill(canvas, pill(0.030f, 0.030f, 0.115f, 0.080f), "LT", held.contains("LT"))
+        drawPill(canvas, pill(0.030f, 0.095f, 0.120f, 0.145f), "LB", held.contains("LB"))
+        drawPill(canvas, pill(0.880f, 0.030f, 0.965f, 0.080f), "RT", held.contains("RT"))
+        drawPill(canvas, pill(0.875f, 0.095f, 0.965f, 0.145f), "RB", held.contains("RB"))
 
+        drawDpad(canvas)
         drawStick(canvas, lsx, lsy, stickRadius(), leftStickX, leftStickY)
         drawStick(canvas, rsx, rsy, stickRadius(), rightStickX, rightStickY)
 
-        drawPill(canvas, pillRect(0.13f, 0.855f, 0.215f, 0.905f), "L3", pressed.contains("L3"))
-        drawPill(canvas, pillRect(0.79f, 0.855f, 0.875f, 0.905f), "R3", pressed.contains("R3"))
+        drawPill(canvas, pill(0.130f, 0.900f, 0.200f, 0.950f), "L3", held.contains("L3"))
+        drawPill(canvas, pill(0.800f, 0.900f, 0.870f, 0.950f), "R3", held.contains("R3"))
+        drawPill(canvas, pill(0.430f, 0.910f, 0.470f, 0.955f), "◄", held.contains("VIEW"))
+        drawPill(canvas, pill(0.530f, 0.910f, 0.570f, 0.955f), "►", held.contains("MENU"))
 
-        drawPill(canvas, pillRect(0.455f, 0.895f, 0.49f, 0.945f), "-", pressed.contains("VIEW"))
-        drawPill(canvas, pillRect(0.51f, 0.895f, 0.545f, 0.945f), "+", pressed.contains("MENU"))
+        val abxy = abxyCentres()
+        val padRadius = unit() * 0.040f
+        abxy.forEach { (name, centre) ->
+            drawPad(canvas, centre.first, centre.second, padRadius, name, held.contains(name))
+        }
 
-        val abxy = abxyCenters()
-        drawPad(canvas, abxy["X"]!!.first, abxy["X"]!!.second, padWidth * 0.030f, "X", pressed.contains("X"))
-        drawPad(canvas, abxy["Y"]!!.first, abxy["Y"]!!.second, padWidth * 0.030f, "Y", pressed.contains("Y"))
-        drawPad(canvas, abxy["A"]!!.first, abxy["A"]!!.second, padWidth * 0.030f, "A", pressed.contains("A"))
-        drawPad(canvas, abxy["B"]!!.first, abxy["B"]!!.second, padWidth * 0.030f, "B", pressed.contains("B"))
-
-        drawPad(canvas, padWidth * 0.5f, padHeight * 0.06f, scale() * 0.032f, "⌂", pressed.contains("NEXUS"))
+        drawPad(canvas, padWidth * 0.5f, padHeight * 0.048f, unit() * 0.030f, "◉", false)
     }
 
-    private fun pillRect(left: Float, top: Float, right: Float, bottom: Float): RectF = RectF(
+    private fun pill(left: Float, top: Float, right: Float, bottom: Float): RectF = RectF(
         padWidth * left,
         padHeight * top,
         padWidth * right,
         padHeight * bottom,
     )
 
-    private fun drawPill(canvas: Canvas, box: RectF, label: String, active: Boolean) {
-        canvas.drawRoundRect(box, dp(14f), dp(14f), if (active) activePaint else platePaint)
-        canvas.drawRoundRect(box, dp(14f), dp(14f), ringPaint)
-        canvas.drawText(
-            label,
-            box.centerX(),
-            box.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f,
-            textPaint,
-        )
+    private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean) {
+        canvas.drawRoundRect(box, dp(12f), dp(12f), if (pressed) active else plate)
+        canvas.drawRoundRect(box, dp(12f), dp(12f), ring)
+        canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
     }
 
-    private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, label: String, active: Boolean) {
-        canvas.drawCircle(cx, cy, radius, if (active) activePaint else platePaint)
-        canvas.drawCircle(cx, cy, radius, ringPaint)
-        canvas.drawText(
-            label,
-            cx,
-            cy - (textPaint.descent() + textPaint.ascent()) / 2f,
-            textPaint,
-        )
+    private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean) {
+        canvas.drawCircle(cx, cy, radius, if (pressed) active else plate)
+        canvas.drawCircle(cx, cy, radius, ring)
+        canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
     }
 
     private fun drawStick(canvas: Canvas, cx: Float, cy: Float, radius: Float, x: Float, y: Float) {
-        canvas.drawCircle(cx, cy, radius, platePaint)
-        canvas.drawCircle(cx, cy, radius, ringPaint)
-        canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.42f, knobPaint)
+        canvas.drawCircle(cx, cy, radius, plate)
+        canvas.drawCircle(cx, cy, radius, ring)
+        canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
     }
 
-    private fun drawDpad(canvas: Canvas, cx: Float, cy: Float, arm: Float) {
-        val r = arm * 0.9f
-        drawArrow(canvas, cx, cy - arm, 0f, pressed.contains("UP"))
-        drawArrow(canvas, cx, cy + arm, 180f, pressed.contains("DOWN"))
-        drawArrow(canvas, cx - arm, cy, 270f, pressed.contains("LEFT"))
-        drawArrow(canvas, cx + arm, cy, 90f, pressed.contains("RIGHT"))
-        canvas.drawCircle(cx, cy, r * 0.35f, platePaint)
+    private fun drawDpad(canvas: Canvas) {
+        val (cx, cy) = dpadCenter()
+        val arm = unit() * 0.062f
+        val r = unit() * 0.030f
+        drawPad(canvas, cx, cy - arm, r, "▲", held.contains("UP"))
+        drawPad(canvas, cx, cy + arm, r, "▼", held.contains("DOWN"))
+        drawPad(canvas, cx - arm, cy, r, "◀", held.contains("LEFT"))
+        drawPad(canvas, cx + arm, cy, r, "▶", held.contains("RIGHT"))
     }
 
-    private fun drawArrow(canvas: Canvas, cx: Float, cy: Float, angle: Float, active: Boolean) {
-        val r = dp(15f)
-        canvas.drawCircle(cx, cy, r, if (active) activePaint else platePaint)
-        canvas.drawCircle(cx, cy, r, ringPaint)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = Color.parseColor("#E9EFF7")
-        }
-        val path = android.graphics.Path()
-        val half = r * 0.42f
-        val tip = r * 0.75f
-        val radians = Math.toRadians(angle.toDouble())
-        val dx = Math.cos(radians).toFloat()
-        val dy = Math.sin(radians).toFloat()
-        val px = -dy
-        val py = dx
-        path.moveTo(cx + dx * tip, cy + dy * tip)
-        path.lineTo(cx - dx * half + px * half, cy - dy * half + py * half)
-        path.lineTo(cx - dx * half - px * half, cy - dy * half - py * half)
-        path.close()
-        canvas.drawPath(path, paint)
+    private fun abxyCentres(): Map<String, Pair<Float, Float>> {
+        val (cx, cy) = abxyCenter()
+        val offset = unit() * 0.070f
+        return mapOf(
+            "X" to (cx to cy - offset),
+            "Y" to (cx - offset to cy),
+            "B" to (cx to cy + offset),
+            "A" to (cx + offset to cy),
+        )
     }
-
-    private fun abxyCenters(): Map<String, Pair<Float, Float>> = mapOf(
-        "X" to (padWidth * 0.905f to padHeight * 0.34f),
-        "Y" to (padWidth * 0.82f to padHeight * 0.46f),
-        "B" to (padWidth * 0.905f to padHeight * 0.58f),
-        "A" to (padWidth * 0.965f to padHeight * 0.46f),
-    )
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -175,7 +157,14 @@ class TouchControlsView(
             else -> return false
         }
 
-        pressed.clear()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            hypot(event.x - padWidth * 0.5f, event.y - padHeight * 0.048f) <= unit() * 0.05f
+        ) {
+            onHide()
+            return true
+        }
+
+        held.clear()
         var leftHeld = false
         var rightHeld = false
 
@@ -184,25 +173,29 @@ class TouchControlsView(
             val y = event.getY(i)
             val (lsx, lsy) = leftStick()
             val (rsx, rsy) = rightStick()
-            if (!leftHeld && hypot(x - lsx, y - lsy) <= stickRadius() * 1.25f) {
+            if (!leftHeld && hypot(x - lsx, y - lsy) <= stickRadius() * 1.3f) {
                 leftHeld = true
                 leftStickX = ((x - lsx) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
                 leftStickY = ((y - lsy) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
                 continue
             }
-            if (!rightHeld && hypot(x - rsx, y - rsy) <= stickRadius() * 1.25f) {
+            if (!rightHeld && hypot(x - rsx, y - rsy) <= stickRadius() * 1.3f) {
                 rightHeld = true
                 rightStickX = ((x - rsx) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
                 rightStickY = ((y - rsy) / (stickRadius() * 0.6f)).coerceIn(-1f, 1f)
                 continue
             }
-            buttonAt(x, y)?.let { pressed.add(it) }
+            buttonAt(x, y)?.let { held.add(it) }
         }
 
         if (event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL ||
-            event.actionMasked == MotionEvent.ACTION_POINTER_UP
+            event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
+            leftStickX = 0f
+            leftStickY = 0f
+            rightStickX = 0f
+            rightStickY = 0f
+        } else {
             if (!leftHeld) {
                 leftStickX = 0f
                 leftStickY = 0f
@@ -212,38 +205,29 @@ class TouchControlsView(
                 rightStickY = 0f
             }
         }
-        if (!leftHeld && event.pointerCount == 1 && event.actionMasked == MotionEvent.ACTION_UP) {
-            leftStickX = 0f
-            leftStickY = 0f
-        }
-        if (!rightHeld && event.pointerCount == 1 && event.actionMasked == MotionEvent.ACTION_UP) {
-            rightStickX = 0f
-            rightStickY = 0f
-        }
 
         onFrame(
             GamepadFrame(
-                nexus = pressed.contains("NEXUS"),
-                menu = pressed.contains("MENU"),
-                view = pressed.contains("VIEW"),
-                a = pressed.contains("A"),
-                b = pressed.contains("B"),
-                x = pressed.contains("X"),
-                y = pressed.contains("Y"),
-                dpadUp = pressed.contains("UP"),
-                dpadDown = pressed.contains("DOWN"),
-                dpadLeft = pressed.contains("LEFT"),
-                dpadRight = pressed.contains("RIGHT"),
-                leftShoulder = pressed.contains("L"),
-                rightShoulder = pressed.contains("R"),
-                leftThumb = pressed.contains("L3"),
-                rightThumb = pressed.contains("R3"),
+                menu = held.contains("MENU"),
+                view = held.contains("VIEW"),
+                a = held.contains("A"),
+                b = held.contains("B"),
+                x = held.contains("X"),
+                y = held.contains("Y"),
+                dpadUp = held.contains("UP"),
+                dpadDown = held.contains("DOWN"),
+                dpadLeft = held.contains("LEFT"),
+                dpadRight = held.contains("RIGHT"),
+                leftShoulder = held.contains("LB"),
+                rightShoulder = held.contains("RB"),
+                leftThumb = held.contains("L3"),
+                rightThumb = held.contains("R3"),
                 leftThumbX = leftStickX,
                 leftThumbY = leftStickY,
                 rightThumbX = rightStickX,
                 rightThumbY = rightStickY,
-                leftTrigger = if (pressed.contains("ZL")) 1f else 0f,
-                rightTrigger = if (pressed.contains("ZR")) 1f else 0f,
+                leftTrigger = if (held.contains("LT")) 1f else 0f,
+                rightTrigger = if (held.contains("RT")) 1f else 0f,
             ),
         )
         invalidate()
@@ -251,29 +235,27 @@ class TouchControlsView(
     }
 
     private fun buttonAt(x: Float, y: Float): String? {
-        if (pillRect(0.055f, 0.05f, 0.125f, 0.1f).contains(x, y)) return "ZL"
-        if (pillRect(0.055f, 0.115f, 0.125f, 0.165f).contains(x, y)) return "L"
-        if (pillRect(0.875f, 0.05f, 0.945f, 0.1f).contains(x, y)) return "ZR"
-        if (pillRect(0.875f, 0.115f, 0.945f, 0.165f).contains(x, y)) return "R"
-        if (pillRect(0.13f, 0.855f, 0.215f, 0.905f).contains(x, y)) return "L3"
-        if (pillRect(0.79f, 0.855f, 0.875f, 0.905f).contains(x, y)) return "R3"
-        if (pillRect(0.455f, 0.895f, 0.49f, 0.945f).contains(x, y)) return "VIEW"
-        if (pillRect(0.51f, 0.895f, 0.545f, 0.945f).contains(x, y)) return "MENU"
+        val hit = unit() * 0.05f
+        if (pill(0.030f, 0.030f, 0.115f, 0.080f).contains(x, y)) return "LT"
+        if (pill(0.030f, 0.095f, 0.120f, 0.145f).contains(x, y)) return "LB"
+        if (pill(0.880f, 0.030f, 0.965f, 0.080f).contains(x, y)) return "RT"
+        if (pill(0.875f, 0.095f, 0.965f, 0.145f).contains(x, y)) return "RB"
+        if (pill(0.130f, 0.900f, 0.200f, 0.950f).contains(x, y)) return "L3"
+        if (pill(0.800f, 0.900f, 0.870f, 0.950f).contains(x, y)) return "R3"
+        if (pill(0.430f, 0.910f, 0.470f, 0.955f).contains(x, y)) return "VIEW"
+        if (pill(0.530f, 0.910f, 0.570f, 0.955f).contains(x, y)) return "MENU"
 
-        val dpadX = padWidth * 0.13f
-        val dpadY = padHeight * 0.33f
-        val arm = scale() * 0.028f
-        if (hypot(x - dpadX, y - (dpadY - arm)) <= dp(20f)) return "UP"
-        if (hypot(x - dpadX, y - (dpadY + arm)) <= dp(20f)) return "DOWN"
-        if (hypot(x - (dpadX - arm), y - dpadY) <= dp(20f)) return "LEFT"
-        if (hypot(x - (dpadX + arm), y - dpadY) <= dp(20f)) return "RIGHT"
+        val (dcx, dcy) = dpadCenter()
+        val arm = unit() * 0.062f
+        if (hypot(x - dcx, y - (dcy - arm)) <= hit) return "UP"
+        if (hypot(x - dcx, y - (dcy + arm)) <= hit) return "DOWN"
+        if (hypot(x - (dcx - arm), y - dcy) <= hit) return "LEFT"
+        if (hypot(x - (dcx + arm), y - dcy) <= hit) return "RIGHT"
 
-        val abxy = abxyCenters()
-        val radius = padWidth * 0.040f
-        abxy.forEach { (label, centre) ->
-            if (hypot(x - centre.first, y - centre.second) <= radius) return label
+        val radius = unit() * 0.050f
+        abxyCentres().forEach { (name, centre) ->
+            if (hypot(x - centre.first, y - centre.second) <= radius) return name
         }
-        if (hypot(x - padWidth * 0.5f, y - padHeight * 0.06f) <= scale() * 0.045f) return "NEXUS"
         return null
     }
 

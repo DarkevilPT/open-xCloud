@@ -87,6 +87,8 @@ object Strings {
         "settings.hide" to "Hide",
         "stream.controls" to "On-screen controls",
         "settings.stretch" to "Stretch to fill",
+        "stream.padSize" to "Controls size",
+        "stream.padOpacity" to "Controls opacity",
     )
 
     private val ptBR = mapOf(
@@ -167,6 +169,8 @@ object Strings {
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles na tela",
         "settings.stretch" to "Esticar para preencher",
+        "stream.padSize" to "Tamanho dos controles",
+        "stream.padOpacity" to "Opacidade dos controles",
     )
 
     private val ptPT = mapOf(
@@ -247,6 +251,8 @@ object Strings {
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controlos no ecrã",
         "settings.stretch" to "Esticar para preencher",
+        "stream.padSize" to "Tamanho dos controlos",
+        "stream.padOpacity" to "Opacidade dos controlos",
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
@@ -326,6 +332,8 @@ object Strings {
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles en pantalla",
         "settings.stretch" to "Estirar para rellenar",
+        "stream.padSize" to "Tamaño de los controles",
+        "stream.padOpacity" to "Opacidad de los controles",
     )
 
     private val esMX = mapOf(
@@ -406,6 +414,8 @@ object Strings {
         "settings.hide" to "Ocultar",
         "stream.controls" to "Controles en pantalla",
         "settings.stretch" to "Estirar para rellenar",
+        "stream.padSize" to "Tamaño de los controles",
+        "stream.padOpacity" to "Opacidad de los controles",
     )
 
     private val fr = mapOf(
@@ -486,6 +496,8 @@ object Strings {
         "settings.hide" to "Masquer",
         "stream.controls" to "Commandes à l'écran",
         "settings.stretch" to "Étirer pour remplir",
+        "stream.padSize" to "Taille des commandes",
+        "stream.padOpacity" to "Opacité des commandes",
     )
 
     private val de = mapOf(
@@ -566,6 +578,8 @@ object Strings {
         "settings.hide" to "Ausblenden",
         "stream.controls" to "Steuerung auf dem Bildschirm",
         "settings.stretch" to "Zum Füllen strecken",
+        "stream.padSize" to "Größe der Steuerung",
+        "stream.padOpacity" to "Deckkraft der Steuerung",
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
@@ -645,6 +659,8 @@ object Strings {
         "settings.hide" to "Nascondi",
         "stream.controls" to "Controlli su schermo",
         "settings.stretch" to "Estira per riempire",
+        "stream.padSize" to "Dimensione dei controlli",
+        "stream.padOpacity" to "Opacità dei controlli",
     )
 
     private val nl = mapOf(
@@ -725,6 +741,8 @@ object Strings {
         "settings.hide" to "Verbergen",
         "stream.controls" to "Bediening op het scherm",
         "settings.stretch" to "Uitrekken om te vullen",
+        "stream.padSize" to "Grootte van de bediening",
+        "stream.padOpacity" to "Doorzichtigheid van de bediening",
     )
 
     private val da = mapOf(
@@ -805,6 +823,8 @@ object Strings {
         "settings.hide" to "Skjul",
         "stream.controls" to "Betjening på skærmen",
         "settings.stretch" to "Stræk til at fylde",
+        "stream.padSize" to "Størrelse på betjening",
+        "stream.padOpacity" to "Uigennemsigtighed",
     )
 
     private val nb = mapOf(
@@ -885,6 +905,8 @@ object Strings {
         "settings.hide" to "Skjul",
         "stream.controls" to "Styring på skjermen",
         "settings.stretch" to "Strekk til å fylle",
+        "stream.padSize" to "Størrelse på styring",
+        "stream.padOpacity" to "Gjennomsiktighet",
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
@@ -964,6 +986,8 @@ object Strings {
         "settings.hide" to "Dölj",
         "stream.controls" to "Kontroller på skärmen",
         "settings.stretch" to "Sträck för att fylla",
+        "stream.padSize" to "Kontrollernas storlek",
+        "stream.padOpacity" to "Kontrollernas opacitet",
     )
 
     private val fi = mapOf(
@@ -1044,6 +1068,8 @@ object Strings {
         "settings.hide" to "Piilota",
         "stream.controls" to "Ohjaus näytöllä",
         "settings.stretch" to "Venytä täyttämään",
+        "stream.padSize" to "Ohjauksen koko",
+        "stream.padOpacity" to "Ohjauksen peittävyys",
     )
 
     private val pl = mapOf(
@@ -1124,6 +1150,8 @@ object Strings {
         "settings.hide" to "Ukryj",
         "stream.controls" to "Sterowanie na ekranie",
         "settings.stretch" to "Rozciągnij, aby wypełnić",
+        "stream.padSize" to "Rozmiar sterowania",
+        "stream.padOpacity" to "Przezroczystość sterowania",
     )
 
     private val cs = mapOf(
@@ -1204,6 +1232,8 @@ object Strings {
         "settings.hide" to "Skrýt",
         "stream.controls" to "Ovládání na obrazovce",
         "settings.stretch" to "Roztáhnout pro vyplnění",
+        "stream.padSize" to "Velikost ovládání",
+        "stream.padOpacity" to "Krytí ovládání",
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
@@ -1283,6 +1313,8 @@ object Strings {
         "settings.hide" to "Skryť",
         "stream.controls" to "Ovládanie na obrazovke",
         "settings.stretch" to "Roztiahnuť na vyplnenie",
+        "stream.padSize" to "Veľkosť ovládania",
+        "stream.padOpacity" to "Krytie ovládania",
     )
 
     private val hu = mapOf(
@@ -1363,6 +1395,8 @@ object Strings {
         "settings.hide" to "Elrejtés",
         "stream.controls" to "Vezérlés a képernyőn",
         "settings.stretch" to "Nyújtás kitöltéshez",
+        "stream.padSize" to "Vezérlés mérete",
+        "stream.padOpacity" to "Vezérlés átlátszósága",
     )
 
     private val ro = mapOf(
@@ -1443,6 +1477,8 @@ object Strings {
         "settings.hide" to "Ascunde",
         "stream.controls" to "Comenzi pe ecran",
         "settings.stretch" to "Extinde pentru a umple",
+        "stream.padSize" to "Mărimea comenzilor",
+        "stream.padOpacity" to "Opacitatea comenzilor",
     )
 
     private val bg = mapOf(
@@ -1523,6 +1559,8 @@ object Strings {
         "settings.hide" to "Скрий",
         "stream.controls" to "Контроли на екрана",
         "settings.stretch" to "Разтегли за запълване",
+        "stream.padSize" to "Размер на контролите",
+        "stream.padOpacity" to "Прозрачност на контролите",
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
@@ -1602,6 +1640,8 @@ object Strings {
         "settings.hide" to "Sakrij",
         "stream.controls" to "Upravljanje na zaslonu",
         "settings.stretch" to "Proširi za ispunu",
+        "stream.padSize" to "Veličina upravljanja",
+        "stream.padOpacity" to "Prozirnost upravljanja",
     )
 
     private val el = mapOf(
@@ -1682,6 +1722,8 @@ object Strings {
         "settings.hide" to "Απόκρυψη",
         "stream.controls" to "Χειριστήρια στην οθόνη",
         "settings.stretch" to "Επέκταση για γέμισμα",
+        "stream.padSize" to "Μέγεθος χειριστηρίων",
+        "stream.padOpacity" to "Αδιαφάνεια χειριστηρίων",
     )
 
     private val ru = mapOf(
@@ -1762,6 +1804,8 @@ object Strings {
         "settings.hide" to "Скрыть",
         "stream.controls" to "Экранное управление",
         "settings.stretch" to "Растянуть до заполнения",
+        "stream.padSize" to "Размер управления",
+        "stream.padOpacity" to "Непрозрачность управления",
     )
 
     private val uk = mapOf(
@@ -1842,6 +1886,8 @@ object Strings {
         "settings.hide" to "Сховати",
         "stream.controls" to "Екранне управління",
         "settings.stretch" to "Розтягнути до заповнення",
+        "stream.padSize" to "Розмір управління",
+        "stream.padOpacity" to "Непрозрачність управління",
     )
 
     private val tr = mapOf(
@@ -1922,6 +1968,8 @@ object Strings {
         "settings.hide" to "Gizle",
         "stream.controls" to "Ekran kontrolleri",
         "settings.stretch" to "Doldurmak için genişlet",
+        "stream.padSize" to "Kontrol boyutu",
+        "stream.padOpacity" to "Kontrol opaklığı",
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
@@ -2001,6 +2049,8 @@ object Strings {
         "settings.hide" to "非表示",
         "stream.controls" to "画面コントローラー",
         "settings.stretch" to "伸ばして埋める",
+        "stream.padSize" to "コントローラーのサイズ",
+        "stream.padOpacity" to "コントローラーの透明度",
     )
 
     private val ko = mapOf(
@@ -2081,6 +2131,8 @@ object Strings {
         "settings.hide" to "숨기기",
         "stream.controls" to "화면 컨트롤",
         "settings.stretch" to "늘려서 채우기",
+        "stream.padSize" to "컨트롤 크기",
+        "stream.padOpacity" to "컨트롤 불통명도",
     )
 
     private val zhHans = mapOf(
@@ -2161,6 +2213,8 @@ object Strings {
         "settings.hide" to "隐藏",
         "stream.controls" to "屏幕控制",
         "settings.stretch" to "拉伸以填充",
+        "stream.padSize" to "控制大小",
+        "stream.padOpacity" to "控制透明度",
     )
 
     private val zhHant = mapOf(
@@ -2241,6 +2295,8 @@ object Strings {
         "settings.hide" to "隱藏",
         "stream.controls" to "螢幕控制",
         "settings.stretch" to "拉伸以填滿",
+        "stream.padSize" to "控制大小",
+        "stream.padOpacity" to "控制透明度",
     )
 
     private val ar = mapOf(
@@ -2321,6 +2377,8 @@ object Strings {
         "settings.hide" to "إخفاء",
         "stream.controls" to "أدوات التحكم على الشاشة",
         "settings.stretch" to "توسيع للتعبئة",
+        "stream.padSize" to "حجم أدوات التحكم",
+        "stream.padOpacity" to "عتامة أدوات التحكم",
     )
 
     private val tables: Map<String, Map<String, String>> = mapOf(
