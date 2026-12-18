@@ -11,6 +11,20 @@ val requestedAbis = (project.findProperty("abi") as String?)
     ?.filter { it.isNotEmpty() }
     ?: listOf("armeabi-v7a", "arm64-v8a")
 
+/**
+ * One key for every build, so an update installs over the previous one instead of demanding an
+ * uninstall. Set OPENXCLOUD_KEYSTORE (or drop keystore/open-xcloud.jks in the project) to sign with
+ * it; without a key the Android debug key is used and every build is signed differently.
+ */
+val sharedKeystore: File? = sequenceOf(
+    System.getenv("OPENXCLOUD_KEYSTORE"),
+    "${System.getProperty("user.home")}/.android/open-xcloud.jks",
+    rootProject.file("keystore/open-xcloud.jks").absolutePath,
+)
+    .filterNotNull()
+    .map { File(it) }
+    .firstOrNull { it.isFile }
+
 android {
     namespace = "com.openxcloud"
     compileSdk = 34
@@ -19,17 +33,32 @@ android {
         applicationId = "com.openxcloud"
         minSdk = 30
         targetSdk = 34
-        versionCode = 25
-        versionName = "0.9.0"
+        versionCode = 26
+        versionName = "0.9.1"
 
         ndk {
             abiFilters += requestedAbis
         }
     }
 
+    signingConfigs {
+        if (sharedKeystore != null) {
+            create("shared") {
+                storeFile = sharedKeystore
+                storePassword = System.getenv("OPENXCLOUD_STORE_PASSWORD") ?: "openxcloud"
+                keyAlias = System.getenv("OPENXCLOUD_KEY_ALIAS") ?: "openxcloud"
+                keyPassword = System.getenv("OPENXCLOUD_KEY_PASSWORD") ?: "openxcloud"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (sharedKeystore != null) signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
+            if (sharedKeystore != null) signingConfig = signingConfigs.getByName("shared")
         }
     }
 

@@ -115,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     private var updateReleases: List<AppRelease> = emptyList()
     private var updateLoading = false
     private var updateBusy = false
+    private var updateMismatch = false
     private var updateStatus = ""
 
     /** What the bottom-left dot reports: the app's link to Xbox, not the game's stream. */
@@ -805,6 +806,23 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         }
+        if (updateMismatch) {
+            column.addView(
+                makePill(t("update.remove")) {
+                    Diagnostics.event("update uninstall requested")
+                    runCatching {
+                        startActivity(
+                            Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName)),
+                        )
+                    }
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(12) }
+                },
+            )
+        }
         column.addView(
             makePill(t("retry")) {
                 updateReleases = emptyList()
@@ -841,6 +859,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadReleases() {
         if (updateLoading) return
         updateLoading = true
+        updateMismatch = false
         updateStatus = t("update.checking")
         renderUpdate()
         scope.launch {
@@ -861,6 +880,7 @@ class MainActivity : AppCompatActivity() {
     private fun installRelease(release: AppRelease) {
         if (updateBusy) return
         updateBusy = true
+        updateMismatch = false
         updateStatus = t("update.downloading") + " 0%"
         renderUpdate()
         scope.launch {
@@ -875,7 +895,13 @@ class MainActivity : AppCompatActivity() {
             updateBusy = false
             result.onSuccess { file ->
                 updateStatus = ""
-                if (!AppUpdater.install(this@MainActivity, file)) updateStatus = t("update.allow")
+                if (!AppUpdater.signatureMatches(this@MainActivity, file)) {
+                    updateMismatch = true
+                    updateStatus = t("update.mismatch")
+                    Diagnostics.event("update blocked: signing key differs for " + release.tag)
+                } else if (!AppUpdater.install(this@MainActivity, file)) {
+                    updateStatus = t("update.allow")
+                }
                 Diagnostics.event("update install " + release.tag + " ok=" + (updateStatus.isBlank()))
             }.onFailure { error ->
                 updateStatus = t("update.failed") + ": " + (error.message ?: error.javaClass.simpleName)

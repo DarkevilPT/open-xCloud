@@ -62,8 +62,15 @@ The app updates itself: **Settings › Update app** offers the **stable** channe
 builds) and the **beta** channel (the newest debug build on GitHub). It downloads the APK and hands
 it to Android's installer, so the system's own confirmation still applies.
 
-Builds are debug-signed, which is fine for sideloading but means Play Protect may ask once before it
-lets the package through. Installing a newer build over an older one keeps your sign-in and settings.
+Every published build is signed with the same project key, so a new release installs **on top of the
+previous one**: your sign-in, favourites, settings and saved on-screen layout carry over and there is
+no uninstall step. (Builds up to and including 0.9.0 were signed with throwaway debug keys, so that
+one upgrade from an older install still needs a manual uninstall. From 0.9.1 onward updates are in
+place.)
+
+If Android ever refuses an update, the app's Update screen now checks the key of the download before
+opening the installer and says so plainly instead of failing silently, with a button that removes the
+old package.
 
 ## Features
 
@@ -135,9 +142,8 @@ The clip below is from a real phone session, not a mockup.
 - **Hardware decoders vary.** Codec and resolution negotiation depends on the device's decoder
   (some advertise HEVC and then refuse 1080p). The app falls back to H.264, but a stubborn decoder
   may need a second Play.
-- **Debug-signed builds.** Every release here is debug-signed. If Play Protect or the installer
-  complains, allow installs for your browser or file manager once; a build from another signature
-  cannot be installed over this one.
+- **Signing.** Releases are signed with one project key so updates install in place. A build from a
+  different signature cannot be installed over this one, and the Update screen will say so.
 - **Updates need GitHub.** The in-app updater calls the GitHub API. On networks that block it, the
   update screen reports the failure instead of hanging, and the APK can always be sideloaded.
 - **Not every title behaves.** Some games send their own Xbox Guide prompt or require a specific
@@ -204,6 +210,15 @@ gh release create v0.9.1-beta ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/op
 gh release create v0.9.1 ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.1" --notes "..."
 ```
+
+### Signing releases
+
+Release builds are signed with a single project key so the updater can replace the installed app.
+The key is never committed: put it at `keystore/open-xcloud.jks` (ignored by git) or point
+`OPENXCLOUD_KEYSTORE` at it, with `OPENXCLOUD_STORE_PASSWORD`, `OPENXCLOUD_KEY_ALIAS` and
+`OPENXCLOUD_KEY_PASSWORD` if the defaults do not apply. Without a key Gradle falls back to the
+Android debug key and every build gets a different signature, which is fine for poking at the code
+but breaks updates.
 
 ## Layout
 

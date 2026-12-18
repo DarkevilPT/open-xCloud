@@ -2,6 +2,7 @@ package com.openxcloud.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -12,6 +13,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -72,6 +74,30 @@ object AppUpdater {
         }
         target
     }
+
+    /**
+     * Android only replaces an installed app when the new APK carries the same signing key, so the
+     * download is checked before the installer is opened and a mismatch is explained instead of
+     * failing with the package manager's silent "app not installed".
+     */
+    fun signatureMatches(context: Context, file: File): Boolean {
+        val manager = context.packageManager
+        val installed = runCatching {
+            @Suppress("DEPRECATION")
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo
+        }.getOrNull() ?: return true
+        val archive = runCatching {
+            manager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+                ?.signingInfo
+        }.getOrNull() ?: return true
+        val installedDigests = installed.apkContentsSigners.map { digest(it.toByteArray()) }.toSet()
+        val archiveDigests = archive.apkContentsSigners.map { digest(it.toByteArray()) }.toSet()
+        return installedDigests.isNotEmpty() && installedDigests == archiveDigests
+    }
+
+    private fun digest(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** False means the person has to allow this app to install packages first. */
     fun install(context: Context, file: File): Boolean {

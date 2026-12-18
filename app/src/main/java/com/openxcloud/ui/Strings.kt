@@ -2503,6 +2503,8 @@ object Strings {
     /** The updater's copy, together here because it is the one screen that talks to GitHub. */
     private val updateWords: Map<String, Map<String, String>> = mapOf(
         "en" to mapOf(
+            "update.mismatch" to "This build is signed with a different key, so Android will not replace the installed app. Remove open-xCloud once, then install again.",
+            "update.remove" to "Remove open-xCloud",
             "settings.update" to "Update app",
             "update.stable" to "Stable version",
             "update.beta" to "Beta version",
@@ -2515,6 +2517,8 @@ object Strings {
             "update.empty" to "No release published yet",
         ),
         "pt-BR" to mapOf(
+            "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
+            "update.remove" to "Remover open-xCloud",
             "settings.update" to "Atualizar app",
             "update.stable" to "Versão estável",
             "update.beta" to "Versão beta",
@@ -2527,6 +2531,8 @@ object Strings {
             "update.empty" to "Nenhuma versão publicada ainda",
         ),
         "pt-PT" to mapOf(
+            "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
+            "update.remove" to "Remover open-xCloud",
             "settings.update" to "Atualizar app",
             "update.stable" to "Versão estável",
             "update.beta" to "Versão beta",
@@ -2539,6 +2545,8 @@ object Strings {
             "update.empty" to "Ainda não há versões publicadas",
         ),
         "es-ES" to mapOf(
+            "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
+            "update.remove" to "Desinstalar open-xCloud",
             "settings.update" to "Actualizar app",
             "update.stable" to "Versión estable",
             "update.beta" to "Versión beta",
@@ -2551,6 +2559,8 @@ object Strings {
             "update.empty" to "Aún no hay versiones publicadas",
         ),
         "es-MX" to mapOf(
+            "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
+            "update.remove" to "Desinstalar open-xCloud",
             "settings.update" to "Actualizar app",
             "update.stable" to "Versión estable",
             "update.beta" to "Versión beta",
@@ -2563,6 +2573,8 @@ object Strings {
             "update.empty" to "Aún no hay versiones publicadas",
         ),
         "fr" to mapOf(
+            "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
+            "update.remove" to "Désinstaller open-xCloud",
             "settings.update" to "Mettre à jour",
             "update.stable" to "Version stable",
             "update.beta" to "Version bêta",
@@ -2575,6 +2587,8 @@ object Strings {
             "update.empty" to "Aucune version publiée pour le moment",
         ),
         "de" to mapOf(
+            "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
+            "update.remove" to "open-xCloud entfernen",
             "settings.update" to "App aktualisieren",
             "update.stable" to "Stabile Version",
             "update.beta" to "Beta-Version",
@@ -2587,6 +2601,8 @@ object Strings {
             "update.empty" to "Noch keine Version veröffentlicht",
         ),
         "it" to mapOf(
+            "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
+            "update.remove" to "Rimuovi open-xCloud",
             "settings.update" to "Aggiorna app",
             "update.stable" to "Versione stabile",
             "update.beta" to "Versione beta",
@@ -2599,6 +2615,8 @@ object Strings {
             "update.empty" to "Nessuna versione pubblicata",
         ),
         "nl" to mapOf(
+            "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
+            "update.remove" to "open-xCloud verwijderen",
             "settings.update" to "App bijwerken",
             "update.stable" to "Stabiele versie",
             "update.beta" to "Bètaversie",
@@ -2611,6 +2629,8 @@ object Strings {
             "update.empty" to "Nog geen versie gepubliceerd",
         ),
         "da" to mapOf(
+            "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
+            "update.remove" to "Fjern open-xCloud",
             "settings.update" to "Opdater app",
             "update.stable" to "Stabil version",
             "update.beta" to "Beta-version",
@@ -2623,6 +2643,8 @@ object Strings {
             "update.empty" to "Ingen version udgivet endnu",
         ),
         "nb" to mapOf(
+            "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
+            "update.remove" to "Fjern open-xCloud",
             "settings.update" to "Oppdater appen",
             "update.stable" to "Stabil versjon",
             "update.beta" to "Betaversjon",
@@ -2635,6 +2657,8 @@ object Strings {
             "update.empty" to "Ingen versjon publisert ennå",
         ),
         "sv" to mapOf(
+            "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
+            "update.remove" to "Ta bort open-xCloud",
             "settings.update" to "Uppdatera appen",
             "update.stable" to "Stabil version",
             "update.beta" to "Betaversion",
@@ -2647,6 +2671,8 @@ object Strings {
             "update.empty" to "Ingen version publicerad än",
         ),
         "fi" to mapOf(
+            "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
+            "update.remove" to "Poista open-xCloud",
             "settings.update" to "Päivitä sovellus",
             "update.stable" to "Vakaa versio",
             "update.beta" to "Beta-versio",
@@ -2659,6 +2685,8 @@ object Strings {
             "update.empty" to "Ei vielä julkaistuja versioita",
         ),
         "pl" to mapOf(
+            "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
+            "update.remove" to "Odinstaluj open-xCloud",
             "settings.update" to "Zaktualizuj aplikację",
             "update.stable" to "Wersja stabilna",
             "update.beta" to "Wersja beta",
@@ -2671,6 +2699,8 @@ object Strings {
             "update.empty" to "Brak opublikowanych wersji",
         ),
         "cs" to mapOf(
+            "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
+            "update.remove" to "Odinstalovat open-xCloud",
             "settings.update" to "Aktualizovat aplikaci",
             "update.stable" to "Stabilní verze",
             "update.beta" to "Beta verze",
@@ -2683,6 +2713,8 @@ object Strings {
             "update.empty" to "Zatím žádná publikovaná verze",
         ),
         "sk" to mapOf(
+            "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
+            "update.remove" to "Odinštalovať open-xCloud",
             "settings.update" to "Aktualizovať aplikáciu",
             "update.stable" to "Stabilná verzia",
             "update.beta" to "Beta verzia",
@@ -2695,6 +2727,8 @@ object Strings {
             "update.empty" to "Zatiaľ žiadna publikovaná verzia",
         ),
         "hu" to mapOf(
+            "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
+            "update.remove" to "open-xCloud eltávolítása",
             "settings.update" to "App frissítése",
             "update.stable" to "Stabil verzió",
             "update.beta" to "Béta verzió",
@@ -2707,6 +2741,8 @@ object Strings {
             "update.empty" to "Még nincs közzétett verzió",
         ),
         "ro" to mapOf(
+            "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
+            "update.remove" to "Elimină open-xCloud",
             "settings.update" to "Actualizează aplicația",
             "update.stable" to "Versiune stabilă",
             "update.beta" to "Versiune beta",
@@ -2719,6 +2755,8 @@ object Strings {
             "update.empty" to "Nicio versiune publicată încă",
         ),
         "bg" to mapOf(
+            "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
+            "update.remove" to "Премахване на open-xCloud",
             "settings.update" to "Обновяване на приложението",
             "update.stable" to "Стабилна версия",
             "update.beta" to "Бета версия",
@@ -2731,6 +2769,8 @@ object Strings {
             "update.empty" to "Още няма публикувана версия",
         ),
         "hr" to mapOf(
+            "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
+            "update.remove" to "Ukloni open-xCloud",
             "settings.update" to "Ažuriraj aplikaciju",
             "update.stable" to "Stabilna verzija",
             "update.beta" to "Beta verzija",
@@ -2743,6 +2783,8 @@ object Strings {
             "update.empty" to "Još nema objavljene verzije",
         ),
         "el" to mapOf(
+            "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
+            "update.remove" to "Αφαίρεση open-xCloud",
             "settings.update" to "Ενημέρωση εφαρμογής",
             "update.stable" to "Σταθερή έκδοση",
             "update.beta" to "Έκδοση beta",
@@ -2755,6 +2797,8 @@ object Strings {
             "update.empty" to "Καμία δημοσιευμένη έκδοση ακόμη",
         ),
         "ru" to mapOf(
+            "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
+            "update.remove" to "Удалить open-xCloud",
             "settings.update" to "Обновить приложение",
             "update.stable" to "Стабильная версия",
             "update.beta" to "Бета-версия",
@@ -2767,6 +2811,8 @@ object Strings {
             "update.empty" to "Пока нет опубликованных версий",
         ),
         "uk" to mapOf(
+            "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
+            "update.remove" to "Видалити open-xCloud",
             "settings.update" to "Оновити застосунок",
             "update.stable" to "Стабільна версія",
             "update.beta" to "Бета-версія",
@@ -2779,6 +2825,8 @@ object Strings {
             "update.empty" to "Ще немає опублікованих версій",
         ),
         "tr" to mapOf(
+            "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
+            "update.remove" to "open-xCloud'u kaldır",
             "settings.update" to "Uygulamayı güncelle",
             "update.stable" to "Kararlı sürüm",
             "update.beta" to "Beta sürüm",
@@ -2791,6 +2839,8 @@ object Strings {
             "update.empty" to "Henüz yayımlanmış sürüm yok",
         ),
         "ja" to mapOf(
+            "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
+            "update.remove" to "open-xCloud を削除",
             "settings.update" to "アプリを更新",
             "update.stable" to "安定版",
             "update.beta" to "ベータ版",
@@ -2803,6 +2853,8 @@ object Strings {
             "update.empty" to "公開されたリリースはまだありません",
         ),
         "ko" to mapOf(
+            "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
+            "update.remove" to "open-xCloud 제거",
             "settings.update" to "앱 업데이트",
             "update.stable" to "안정 버전",
             "update.beta" to "베타 버전",
@@ -2815,6 +2867,8 @@ object Strings {
             "update.empty" to "아직 공개된 릴리스가 없습니다",
         ),
         "zh-Hans" to mapOf(
+            "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
+            "update.remove" to "卸载 open-xCloud",
             "settings.update" to "更新应用",
             "update.stable" to "稳定版",
             "update.beta" to "测试版",
@@ -2827,6 +2881,8 @@ object Strings {
             "update.empty" to "尚未发布任何版本",
         ),
         "zh-Hant" to mapOf(
+            "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
+            "update.remove" to "解除安裝 open-xCloud",
             "settings.update" to "更新應用程式",
             "update.stable" to "穩定版",
             "update.beta" to "測試版",
@@ -2839,6 +2895,8 @@ object Strings {
             "update.empty" to "尚未發布任何版本",
         ),
         "ar" to mapOf(
+            "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
+            "update.remove" to "إزالة open-xCloud",
             "settings.update" to "تحديث التطبيق",
             "update.stable" to "إصدار مستقر",
             "update.beta" to "إصدار بيتا",
