@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Process
 import android.provider.Settings
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -203,6 +204,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         (grid.layoutManager as? GridLayoutManager)?.spanCount = gridSpanCount()
+        applyTabFaces()
     }
 
     // ---------------------------------------------------------------- UI
@@ -261,6 +263,7 @@ class MainActivity : AppCompatActivity() {
         tabAll = makeTab(t("library.all"), LibraryFilterMode.ALL)
         tabRecent = makeTab(t("library.recent"), LibraryFilterMode.RECENT)
         tabFavorites = makeTab("♥", LibraryFilterMode.FAVORITES)
+        applyTabFaces()
         tabsBar.addView(tabAll)
         tabsBar.addView(tabRecent)
         tabsBar.addView(tabFavorites)
@@ -471,10 +474,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Portrait has no room for two long labels, so the first two tabs become the Xbox glyphs. */
+    private fun applyTabFaces() {
+        if (!::tabAll.isInitialized || !::tabRecent.isInitialized) return
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        tabAll.text = if (portrait) "" else t("library.all")
+        tabAll.contentDescription = t("library.all")
+        tabRecent.text = if (portrait) "" else t("library.recent")
+        tabRecent.contentDescription = t("library.recent")
+        setTabIcon(tabAll, if (portrait) R.drawable.ic_home else 0)
+        setTabIcon(tabRecent, if (portrait) R.drawable.ic_library else 0)
+        updateTabs()
+    }
+
+    private fun setTabIcon(tab: TextView, iconRes: Int) {
+        if (iconRes == 0) {
+            tab.setCompoundDrawables(null, null, null, null)
+            return
+        }
+        val icon = getDrawable(iconRes)?.mutate() ?: return
+        val size = dp(22)
+        icon.setBounds(0, 0, size, size)
+        tab.setCompoundDrawables(null, icon, null, null)
+    }
+
     private fun updateTabs() {
         for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
-            view.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#8C97AC"))
+            val tint = Color.parseColor(if (active) "#FFFFFF" else "#8C97AC")
+            view.setTextColor(tint)
+            view.compoundDrawableTintList = ColorStateList.valueOf(tint)
             view.background = if (active) {
                 GradientDrawable().apply {
                     cornerRadius = dp(20).toFloat()
