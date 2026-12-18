@@ -1116,6 +1116,54 @@ class MainActivity : AppCompatActivity() {
                 )
             },
         )
+        column.addView(sectionHeader(t("settings.account")))
+        column.addView(
+            settingsRow(
+                t("settings.account"),
+                if (sessionAuth != null) t("signout") else t("settings.notsigned"),
+            ) {
+                if (sessionAuth != null) {
+                    authRepo.clearAuth()
+                    libraryCache.clearAccount()
+                    sessionAuth = null
+                    recentTitles = emptyList()
+                    launchIds.clear()
+                    accountTitleCount = 0
+                    updateAccountButton()
+                    toggleSettings(false)
+                    applyFilter()
+                } else {
+                    toggleSettings(false)
+                    startSignIn()
+                }
+            },
+        )
+        column.addView(sectionHeader(t("settings.app")))
+        column.addView(
+            settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
+                toggleSettings(false)
+                toggleUpdate(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("settings.language"), settings.language.label) {
+                toggleSettings(false)
+                toggleLanguagePicker(true)
+            },
+        )
+        column.addView(
+            settingsDropdown(
+                key = "market",
+                label = t("settings.market"),
+                value = marketLabel(),
+                options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE", "MX", "IT", "JP", "KR")
+                    .map { code -> code to (if (code == "auto") t("settings.region.auto") else code) },
+                selected = settings.market,
+            ) { code ->
+                settings.market = code
+                loadCatalogue()
+            },
+        )
         column.addView(sectionHeader(t("settings.stream")))
         column.addView(
             settingsDropdown(
@@ -1165,54 +1213,6 @@ class MainActivity : AppCompatActivity() {
                     StreamFit.FILL -> StreamFit.FIT
                 }
                 toggleSettings(true)
-            },
-        )
-        column.addView(sectionHeader(t("settings.app")))
-        column.addView(
-            settingsRow(t("settings.language"), settings.language.label) {
-                toggleSettings(false)
-                toggleLanguagePicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
-                toggleSettings(false)
-                toggleUpdate(true)
-            },
-        )
-        column.addView(
-            settingsDropdown(
-                key = "market",
-                label = t("settings.market"),
-                value = marketLabel(),
-                options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE", "MX", "IT", "JP", "KR")
-                    .map { code -> code to (if (code == "auto") t("settings.region.auto") else code) },
-                selected = settings.market,
-            ) { code ->
-                settings.market = code
-                loadCatalogue()
-            },
-        )
-        column.addView(sectionHeader(t("settings.account")))
-        column.addView(
-            settingsRow(
-                t("settings.account"),
-                if (sessionAuth != null) t("signout") else t("settings.notsigned"),
-            ) {
-                if (sessionAuth != null) {
-                    authRepo.clearAuth()
-                    libraryCache.clearAccount()
-                    sessionAuth = null
-                    recentTitles = emptyList()
-                    launchIds.clear()
-                    accountTitleCount = 0
-                    updateAccountButton()
-                    toggleSettings(false)
-                    applyFilter()
-                } else {
-                    toggleSettings(false)
-                    startSignIn()
-                }
             },
         )
         column.addView(sectionHeader(t("settings.diagnostics")))
