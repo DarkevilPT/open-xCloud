@@ -107,18 +107,8 @@ class TouchControlsView(
     private fun padRadius(id: String): Float = unit() * 0.040f * element(id).size
     private fun dpadArm(id: String): Float = unit() * 0.062f * element(id).size
 
-    private fun abxyButtons(id: String): Map<String, Pair<Float, Float>> {
-        val (cx, cy) = centre(id)
-        val offset = unit() * 0.070f * element(id).size
-        // Xbox layout, as the console and LunaONE's default preset read it: Y at the top, X on
-        // the left, B on the right, A at the bottom.
-        return mapOf(
-            "Y" to (cx to cy - offset),
-            "X" to (cx - offset to cy),
-            "B" to (cx + offset to cy),
-            "A" to (cx to cy + offset),
-        )
-    }
+    private fun abxyButtons(id: String): Map<String, Pair<Float, Float>> =
+        TouchPad.abxyPositions(element(id), padWidth, padHeight, unit())
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         padWidth = width
@@ -130,8 +120,8 @@ class TouchControlsView(
         drawPill(canvas, pillRect("LB"), "LB", held.contains("LB"), "LB")
         drawPill(canvas, pillRect("RT"), "RT", held.contains("RT"), "RT")
         drawPill(canvas, pillRect("RB"), "RB", held.contains("RB"), "RB")
-        drawPill(canvas, pillRect("L3"), "L3", held.contains("L3"), "L3")
-        drawPill(canvas, pillRect("R3"), "R3", held.contains("R3"), "R3")
+        drawPill(canvas, pillRect("L3"), "LS", held.contains("L3"), "L3")
+        drawPill(canvas, pillRect("R3"), "RS", held.contains("R3"), "R3")
         drawPill(canvas, pillRect("VIEW"), "", held.contains("VIEW"), "VIEW")
         drawViewGlyph(canvas, pillRect("VIEW"))
         drawPill(canvas, pillRect("MENU"), "", held.contains("MENU"), "MENU")

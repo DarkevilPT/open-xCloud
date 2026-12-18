@@ -50,6 +50,28 @@ object TouchPad {
         return out
     }
 
+    /**
+     * Where the four face buttons sit, in pixels: the Xbox diamond, Y at the top, X on the left,
+     * B on the right, A at the bottom. Shared by the drawing and the hit test so a label can never
+     * disagree with the button that a finger lands on.
+     */
+    fun abxyPositions(
+        element: PadElement,
+        width: Int,
+        height: Int,
+        unit: Float,
+    ): Map<String, Pair<Float, Float>> {
+        val cx = width * element.x
+        val cy = height * element.y
+        val offset = unit * 0.070f * element.size
+        return mapOf(
+            "Y" to (cx to cy - offset),
+            "X" to (cx - offset to cy),
+            "B" to (cx + offset to cy),
+            "A" to (cx to cy + offset),
+        )
+    }
+
     fun encode(layout: Map<String, PadElement>): String {
         val json = JSONObject()
         layout.forEach { (id, element) ->
