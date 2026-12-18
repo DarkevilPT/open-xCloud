@@ -19,18 +19,20 @@ object TouchPad {
     val ids = listOf("LT", "LB", "RT", "RB", "DPAD", "LSTICK", "RSTICK", "ABXY", "L3", "R3", "VIEW", "MENU")
 
     private val defaults: Map<String, PadElement> = mapOf(
-        "LT" to PadElement("LT", 0.0725f, 0.055f),
-        "LB" to PadElement("LB", 0.075f, 0.120f),
-        "RT" to PadElement("RT", 0.9225f, 0.055f),
-        "RB" to PadElement("RB", 0.9205f, 0.120f),
-        "DPAD" to PadElement("DPAD", 0.150f, 0.380f),
-        "LSTICK" to PadElement("LSTICK", 0.190f, 0.700f),
-        "RSTICK" to PadElement("RSTICK", 0.810f, 0.700f),
-        "ABXY" to PadElement("ABXY", 0.830f, 0.370f),
-        "L3" to PadElement("L3", 0.165f, 0.925f),
-        "R3" to PadElement("R3", 0.835f, 0.925f),
-        "VIEW" to PadElement("VIEW", 0.450f, 0.9325f),
-        "MENU" to PadElement("MENU", 0.550f, 0.9325f),
+        // Fractions of the panel, following LunaONE's default preset so the thumbs land where a
+        // familiar pad expects them: triggers inside the shoulders, D-pad above the left stick.
+        "LT" to PadElement("LT", 0.140f, 0.055f),
+        "LB" to PadElement("LB", 0.255f, 0.105f),
+        "RT" to PadElement("RT", 0.860f, 0.055f),
+        "RB" to PadElement("RB", 0.745f, 0.105f),
+        "DPAD" to PadElement("DPAD", 0.205f, 0.390f),
+        "LSTICK" to PadElement("LSTICK", 0.255f, 0.800f),
+        "RSTICK" to PadElement("RSTICK", 0.820f, 0.800f),
+        "ABXY" to PadElement("ABXY", 0.825f, 0.390f),
+        "L3" to PadElement("L3", 0.125f, 0.885f),
+        "R3" to PadElement("R3", 0.950f, 0.885f),
+        "VIEW" to PadElement("VIEW", 0.425f, 0.900f),
+        "MENU" to PadElement("MENU", 0.575f, 0.900f),
     )
 
     fun initial(): Map<String, PadElement> = defaults
@@ -39,6 +41,9 @@ object TouchPad {
     fun decode(raw: String?): Map<String, PadElement> {
         if (raw.isNullOrBlank()) return defaults
         val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return defaults
+        // Layouts saved before the Xbox face layout existed are not carried over: their positions
+        // came from the Nintendo diamond and would keep the buttons in the wrong places.
+        if (parsed.optInt("version", 1) != 2) return defaults
         val out = LinkedHashMap(defaults)
         for (id in ids) {
             val item = parsed.optJSONObject(id) ?: continue
@@ -74,6 +79,7 @@ object TouchPad {
 
     fun encode(layout: Map<String, PadElement>): String {
         val json = JSONObject()
+        json.put("version", 2)
         layout.forEach { (id, element) ->
             json.put(
                 id,

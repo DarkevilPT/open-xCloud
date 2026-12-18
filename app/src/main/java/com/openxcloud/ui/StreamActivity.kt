@@ -73,6 +73,7 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
     private lateinit var sessionMenuOverlay: LinearLayout
+    private lateinit var sessionPill: TextView
     private lateinit var touchControls: TouchControlsView
     private lateinit var inputHandler: GamepadInputHandler
 
@@ -350,26 +351,25 @@ class StreamActivity : AppCompatActivity() {
         }
         root.addView(sessionMenuOverlay)
 
-        root.addView(
-            TextView(this).apply {
-                text = "\u25be"
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#E2E8F0"))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
-                    setColor(Color.parseColor("#AA0B121B"))
-                    setStroke(dp(1), Color.parseColor("#334155"))
+        sessionPill = TextView(this).apply {
+            text = "\u25be"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#E2E8F0"))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#AA0B121B"))
+                setStroke(dp(1), Color.parseColor("#334155"))
+            }
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.START)
+                .apply {
+                    topMargin = dp(8)
+                    leftMargin = dp(10)
                 }
-                isClickable = true
-                layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.START)
-                    .apply {
-                        topMargin = dp(8)
-                        leftMargin = dp(10)
-                    }
-                setOnClickListener { toggleSessionMenu() }
-            },
-        )
+            setOnClickListener { toggleSessionMenu() }
+        }
+        root.addView(sessionPill)
 
         // Minimal rounded top-right telemetry pill
         hudView = TextView(this).apply {
@@ -532,6 +532,9 @@ class StreamActivity : AppCompatActivity() {
                 inputHandler.setVirtualState(frame)
                 logVirtualButtons(lastVirtualFrame, frame)
                 lastVirtualFrame = frame
+                // The pill doubles as the receipt: it shows what the pad just sent.
+                val pressed = heldNames(frame)
+                if (::sessionPill.isInitialized) sessionPill.text = pressed.ifEmpty { "\u25be" }
             },
             onHide = {
                 touchControls.visibility = View.GONE
@@ -555,6 +558,27 @@ class StreamActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         rootView.addView(touchControls)
+    }
+
+    private fun heldNames(frame: GamepadFrame): String {
+        val names = mutableListOf<String>()
+        if (frame.a) names.add("A")
+        if (frame.b) names.add("B")
+        if (frame.x) names.add("X")
+        if (frame.y) names.add("Y")
+        if (frame.leftTrigger > 0f) names.add("LT")
+        if (frame.rightTrigger > 0f) names.add("RT")
+        if (frame.leftShoulder) names.add("LB")
+        if (frame.rightShoulder) names.add("RB")
+        if (frame.leftThumb) names.add("LS")
+        if (frame.rightThumb) names.add("RS")
+        if (frame.dpadUp) names.add("▲")
+        if (frame.dpadDown) names.add("▼")
+        if (frame.dpadLeft) names.add("◀")
+        if (frame.dpadRight) names.add("▶")
+        if (frame.view) names.add("View")
+        if (frame.menu) names.add("Menu")
+        return names.joinToString(" ")
     }
 
     /** Records which on-screen buttons went down or up, so a report shows what the pad sent. */
