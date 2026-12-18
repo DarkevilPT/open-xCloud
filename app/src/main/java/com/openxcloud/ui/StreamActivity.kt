@@ -23,6 +23,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
+import com.openxcloud.input.GamepadFrame
 import com.openxcloud.input.GamepadInputHandler
 import com.openxcloud.webrtc.StreamStats
 import com.openxcloud.webrtc.XCloudWebRtcClient
@@ -82,6 +83,7 @@ class StreamActivity : AppCompatActivity() {
     private var hudVisible = true
     private lateinit var settings: SettingsStore
     private var editingPad = false
+    private var lastVirtualFrame = GamepadFrame()
     private lateinit var rootView: FrameLayout
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
@@ -526,7 +528,11 @@ class StreamActivity : AppCompatActivity() {
             editing = editingPad,
             doneLabel = t("stream.padDone"),
             resetLabel = t("stream.padReset"),
-            onFrame = { frame -> inputHandler.setVirtualState(frame) },
+            onFrame = { frame ->
+                inputHandler.setVirtualState(frame)
+                logVirtualButtons(lastVirtualFrame, frame)
+                lastVirtualFrame = frame
+            },
             onHide = {
                 touchControls.visibility = View.GONE
                 inputHandler.clearVirtualState()
@@ -549,6 +555,29 @@ class StreamActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         rootView.addView(touchControls)
+    }
+
+    /** Records which on-screen buttons went down or up, so a report shows what the pad sent. */
+    private fun logVirtualButtons(previous: GamepadFrame, current: GamepadFrame) {
+        fun log(name: String, was: Boolean, now: Boolean) {
+            if (was != now) Diagnostics.event("pad " + name + if (now) " down" else " up")
+        }
+        log("A", previous.a, current.a)
+        log("B", previous.b, current.b)
+        log("X", previous.x, current.x)
+        log("Y", previous.y, current.y)
+        log("LT", previous.leftTrigger > 0f, current.leftTrigger > 0f)
+        log("RT", previous.rightTrigger > 0f, current.rightTrigger > 0f)
+        log("LB", previous.leftShoulder, current.leftShoulder)
+        log("RB", previous.rightShoulder, current.rightShoulder)
+        log("L3", previous.leftThumb, current.leftThumb)
+        log("R3", previous.rightThumb, current.rightThumb)
+        log("D-up", previous.dpadUp, current.dpadUp)
+        log("D-down", previous.dpadDown, current.dpadDown)
+        log("D-left", previous.dpadLeft, current.dpadLeft)
+        log("D-right", previous.dpadRight, current.dpadRight)
+        log("View", previous.view, current.view)
+        log("Menu", previous.menu, current.menu)
     }
 
     private fun toggleSessionMenu() {
@@ -609,7 +638,7 @@ class StreamActivity : AppCompatActivity() {
         )
         sessionMenuOverlay.addView(
             sessionOption("${t("stream.padSize")}  ${settings.touchPadScale}%", false) {
-                val sizes = listOf(60, 80, 100, 120, 140)
+                val sizes = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140)
                 val index = sizes.indexOf(settings.touchPadScale).coerceAtLeast(0)
                 settings.touchPadScale = sizes[(index + 1) % sizes.size]
                 val visible = touchControls.visibility == View.VISIBLE
@@ -620,7 +649,7 @@ class StreamActivity : AppCompatActivity() {
         )
         sessionMenuOverlay.addView(
             sessionOption("${t("stream.padOpacity")}  ${settings.touchPadOpacity}%", false) {
-                val opacities = listOf(20, 40, 60, 80, 100)
+                val opacities = listOf(5, 10, 20, 40, 60, 80, 100)
                 val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
                 settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
                 val visible = touchControls.visibility == View.VISIBLE

@@ -38,8 +38,8 @@ class TouchControlsView(
     private val onDone: () -> Unit,
 ) : View(context) {
 
-    private val scale = scalePercent.coerceIn(60, 140) / 100f
-    private val alpha = (opacityPercent.coerceIn(20, 100) * 255 / 100)
+    private val scale = scalePercent.coerceIn(20, 140) / 100f
+    private val alpha = (opacityPercent.coerceIn(5, 100) * 255 / 100)
     private val elements = LinkedHashMap(layout)
 
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -110,11 +110,13 @@ class TouchControlsView(
     private fun abxyButtons(id: String): Map<String, Pair<Float, Float>> {
         val (cx, cy) = centre(id)
         val offset = unit() * 0.070f * element(id).size
+        // Xbox layout, as the console and LunaONE's default preset read it: Y at the top, X on
+        // the left, B on the right, A at the bottom.
         return mapOf(
-            "X" to (cx to cy - offset),
-            "Y" to (cx - offset to cy),
-            "B" to (cx to cy + offset),
-            "A" to (cx + offset to cy),
+            "Y" to (cx to cy - offset),
+            "X" to (cx - offset to cy),
+            "B" to (cx + offset to cy),
+            "A" to (cx to cy + offset),
         )
     }
 
@@ -130,14 +132,18 @@ class TouchControlsView(
         drawPill(canvas, pillRect("RB"), "RB", held.contains("RB"), "RB")
         drawPill(canvas, pillRect("L3"), "L3", held.contains("L3"), "L3")
         drawPill(canvas, pillRect("R3"), "R3", held.contains("R3"), "R3")
-        drawPill(canvas, pillRect("VIEW"), "◄", held.contains("VIEW"), "VIEW")
-        drawPill(canvas, pillRect("MENU"), "►", held.contains("MENU"), "MENU")
+        drawPill(canvas, pillRect("VIEW"), "", held.contains("VIEW"), "VIEW")
+        drawViewGlyph(canvas, pillRect("VIEW"))
+        drawPill(canvas, pillRect("MENU"), "", held.contains("MENU"), "MENU")
+        drawMenuGlyph(canvas, pillRect("MENU"))
 
         drawDpad(canvas)
         drawStick(canvas, "LSTICK", leftStickX, leftStickY)
         drawStick(canvas, "RSTICK", rightStickX, rightStickY)
 
-        abxyButtons("ABXY").forEach { (name, centre) ->
+        val abxy = abxyButtons("ABXY")
+        listOf("Y", "X", "B", "A").forEach { name ->
+            val centre = abxy[name]!!
             drawPad(canvas, centre.first, centre.second, padRadius("ABXY"), name, held.contains(name), "ABXY")
         }
 
@@ -209,6 +215,31 @@ class TouchControlsView(
         canvas.drawCircle(cx, cy, radius, plate)
         canvas.drawCircle(cx, cy, radius, if (editing && selected == id) selectedRing else ring)
         canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
+    }
+
+    private fun drawViewGlyph(canvas: Canvas, box: RectF) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(alpha, 233, 239, 247)
+        }
+        val w = box.width() * 0.28f
+        val h = box.height() * 0.42f
+        canvas.drawRect(box.centerX() - w, box.centerY() - h * 0.7f, box.centerX(), box.centerY() + h * 0.3f, paint)
+        canvas.drawRect(box.centerX(), box.centerY() - h * 0.3f, box.centerX() + w, box.centerY() + h * 0.7f, paint)
+    }
+
+    private fun drawMenuGlyph(canvas: Canvas, box: RectF) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(alpha, 233, 239, 247)
+        }
+        val w = box.width() * 0.46f
+        val gap = box.height() * 0.16f
+        var y = box.centerY() - gap
+        repeat(3) {
+            canvas.drawRect(box.centerX() - w / 2f, y, box.centerX() + w / 2f, y + gap * 0.45f, paint)
+            y += gap
+        }
     }
 
     private fun drawDpad(canvas: Canvas) {
