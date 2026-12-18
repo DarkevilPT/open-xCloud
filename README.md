@@ -12,6 +12,8 @@ element — just Xbox's own services, WebRTC, the device's hardware decoder and 
   <img src="https://img.shields.io/badge/status-work%20in%20progress-E8A33D?style=for-the-badge" alt="Work in progress">
 </p>
 
+<p align="center"><a href="README.pt.md">🇵🇹 Ler em português</a></p>
+
 ---
 
 open-xCloud talks to Xbox's own services, opens the stream over WebRTC, decodes it on the device's
