@@ -39,7 +39,7 @@ controller, a keyboard and mouse, or the touch screen.
   Nederlands, Dansk, Norsk, Svenska, Suomi, Polski, Čeština, Slovenčina, Magyar, Română, Български,
   Hrvatski, Ελληνικά, Русский, Українська, Türkçe, 日本語, 한국어, 中文 (简体 and 繁體) and العربية.
   The first launch follows the device language, and no screen ever falls back to English mid-page.
-- **Dashboard.** Section tabs (all games, my games, favourites) in a pill at the top with
+- **Dashboard.** Section tabs (all games, recently played, favourites) in a pill at the top with
   search, account and settings beside them, a wall of square covers on a night sky with each name
   inside its frame, the wordmark and a connection dot bottom-left, and controller glyphs that double
   as touch shortcuts bottom-right.

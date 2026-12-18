@@ -259,7 +259,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tabAll = makeTab(t("library.all"), LibraryFilterMode.ALL)
-        tabRecent = makeTab(t("library.mine"), LibraryFilterMode.MINE)
+        tabRecent = makeTab(t("library.recent"), LibraryFilterMode.RECENT)
         tabFavorites = makeTab("♥", LibraryFilterMode.FAVORITES)
         tabsBar.addView(tabAll)
         tabsBar.addView(tabRecent)
@@ -472,7 +472,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabs() {
-        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.MINE, tabFavorites to LibraryFilterMode.FAVORITES)) {
+        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
             view.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#8C97AC"))
             view.background = if (active) {
@@ -1455,7 +1455,6 @@ class MainActivity : AppCompatActivity() {
         val filtered = TitleLibraryFilter.filterAndSort(
             titles = merged,
             favoriteProductIds = favoriteIds,
-            ownedProductIds = launchIds.keys.toSet(),
             mode = filterMode,
             query = searchQuery,
         )
@@ -1493,7 +1492,7 @@ class MainActivity : AppCompatActivity() {
     private fun filterLabel(): String = when (filterMode) {
         LibraryFilterMode.ALL -> "☰"
         LibraryFilterMode.FAVORITES -> "♥"
-        LibraryFilterMode.MINE -> "★"
+        LibraryFilterMode.RECENT -> "★"
     }
 
     private fun onTitleSelected(title: CloudTitle) {

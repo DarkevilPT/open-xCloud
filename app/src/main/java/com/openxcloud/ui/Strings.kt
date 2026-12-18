@@ -11,7 +11,7 @@ object Strings {
 
     private val en = mapOf(
         "library.all" to "All cloud games",
-        "library.mine" to "My games",
+        "library.recent" to "Recently played",
         "library.count" to "%d games",
         "search.hint" to "Search cloud games",
         "signin" to "Sign in",
@@ -96,7 +96,7 @@ object Strings {
 
     private val ptBR = mapOf(
         "library.all" to "Todos os jogos na nuvem",
-        "library.mine" to "Meus jogos",
+        "library.recent" to "Jogados recentemente",
         "library.count" to "%d jogos",
         "search.hint" to "Buscar jogos na nuvem",
         "signin" to "Entrar",
@@ -181,7 +181,7 @@ object Strings {
 
     private val ptPT = mapOf(
         "library.all" to "Todos os jogos na nuvem",
-        "library.mine" to "Os meus jogos",
+        "library.recent" to "Jogados recentemente",
         "library.count" to "%d jogos",
         "search.hint" to "Procurar jogos na nuvem",
         "signin" to "Entrar",
@@ -265,7 +265,7 @@ object Strings {
     )
     private val esES = mapOf(
         "library.all" to "Todos los juegos en la nube",
-        "library.mine" to "Mis juegos",
+        "library.recent" to "Jugados recientemente",
         "library.count" to "%d juegos",
         "search.hint" to "Buscar juegos en la nube",
         "signin" to "Iniciar sesión",
@@ -350,7 +350,7 @@ object Strings {
 
     private val esMX = mapOf(
         "library.all" to "Todos los juegos en la nube",
-        "library.mine" to "Mis juegos",
+        "library.recent" to "Jugados recientemente",
         "library.count" to "%d juegos",
         "search.hint" to "Buscar juegos en la nube",
         "signin" to "Iniciar sesión",
@@ -435,7 +435,7 @@ object Strings {
 
     private val fr = mapOf(
         "library.all" to "Tous les jeux cloud",
-        "library.mine" to "Mes jeux",
+        "library.recent" to "Joués récemment",
         "library.count" to "%d jeux",
         "search.hint" to "Rechercher des jeux cloud",
         "signin" to "Se connecter",
@@ -520,7 +520,7 @@ object Strings {
 
     private val de = mapOf(
         "library.all" to "Alle Cloud-Spiele",
-        "library.mine" to "Meine Spiele",
+        "library.recent" to "Zuletzt gespielt",
         "library.count" to "%d Spiele",
         "search.hint" to "Cloud-Spiele suchen",
         "signin" to "Anmelden",
@@ -604,7 +604,7 @@ object Strings {
     )
     private val it = mapOf(
         "library.all" to "Tutti i giochi cloud",
-        "library.mine" to "I miei giochi",
+        "library.recent" to "Giocati di recente",
         "library.count" to "%d giochi",
         "search.hint" to "Cerca giochi cloud",
         "signin" to "Accedi",
@@ -689,7 +689,7 @@ object Strings {
 
     private val nl = mapOf(
         "library.all" to "Alle cloudgames",
-        "library.mine" to "Mijn games",
+        "library.recent" to "Recent gespeeld",
         "library.count" to "%d games",
         "search.hint" to "Cloudgames zoeken",
         "signin" to "Inloggen",
@@ -774,7 +774,7 @@ object Strings {
 
     private val da = mapOf(
         "library.all" to "Alle cloudspil",
-        "library.mine" to "Mine spil",
+        "library.recent" to "Spillet for nylig",
         "library.count" to "%d spil",
         "search.hint" to "Søg cloudspil",
         "signin" to "Log ind",
@@ -859,7 +859,7 @@ object Strings {
 
     private val nb = mapOf(
         "library.all" to "Alle cloudspill",
-        "library.mine" to "Mine spill",
+        "library.recent" to "Spilt nylig",
         "library.count" to "%d spill",
         "search.hint" to "Søk etter cloudspill",
         "signin" to "Logg inn",
@@ -943,7 +943,7 @@ object Strings {
     )
     private val sv = mapOf(
         "library.all" to "Alla cloudspel",
-        "library.mine" to "Mina spel",
+        "library.recent" to "Spelade nyligen",
         "library.count" to "%d spel",
         "search.hint" to "Sök cloudspel",
         "signin" to "Logga in",
@@ -1028,7 +1028,7 @@ object Strings {
 
     private val fi = mapOf(
         "library.all" to "Kaikki cloud-pelit",
-        "library.mine" to "Omat pelit",
+        "library.recent" to "Viimeksi pelatut",
         "library.count" to "%d peliä",
         "search.hint" to "Hae cloud-pelejä",
         "signin" to "Kirjaudu sisään",
@@ -1113,7 +1113,7 @@ object Strings {
 
     private val pl = mapOf(
         "library.all" to "Wszystkie gry w chmurze",
-        "library.mine" to "Moje gry",
+        "library.recent" to "Ostatnio grano",
         "library.count" to "%d gier",
         "search.hint" to "Szukaj gier w chmurze",
         "signin" to "Zaloguj się",
@@ -1198,7 +1198,7 @@ object Strings {
 
     private val cs = mapOf(
         "library.all" to "Všechny cloud hry",
-        "library.mine" to "Moje hry",
+        "library.recent" to "Nedávno hrané",
         "library.count" to "%d her",
         "search.hint" to "Hledat cloud hry",
         "signin" to "Přihlásit se",
@@ -1282,7 +1282,7 @@ object Strings {
     )
     private val sk = mapOf(
         "library.all" to "Všetky cloud hry",
-        "library.mine" to "Moje hry",
+        "library.recent" to "Nedávno hrané",
         "library.count" to "%d hier",
         "search.hint" to "Hľadať cloud hry",
         "signin" to "Prihlásiť sa",
@@ -1367,7 +1367,7 @@ object Strings {
 
     private val hu = mapOf(
         "library.all" to "Minden felhős játék",
-        "library.mine" to "Játékaim",
+        "library.recent" to "Legutóbb játszott",
         "library.count" to "%d játék",
         "search.hint" to "Felhős játékok keresése",
         "signin" to "Bejelentkezés",
@@ -1452,7 +1452,7 @@ object Strings {
 
     private val ro = mapOf(
         "library.all" to "Toate jocurile cloud",
-        "library.mine" to "Jocurile mele",
+        "library.recent" to "Jucate recent",
         "library.count" to "%d jocuri",
         "search.hint" to "Caută jocuri cloud",
         "signin" to "Conectare",
@@ -1537,7 +1537,7 @@ object Strings {
 
     private val bg = mapOf(
         "library.all" to "Всички облачни игри",
-        "library.mine" to "Моите игри",
+        "library.recent" to "Играни напоследък",
         "library.count" to "%d игри",
         "search.hint" to "Търси облачни игри",
         "signin" to "Влизане",
@@ -1621,7 +1621,7 @@ object Strings {
     )
     private val hr = mapOf(
         "library.all" to "Sve cloud igre",
-        "library.mine" to "Moje igre",
+        "library.recent" to "Igrano nedavno",
         "library.count" to "%d igara",
         "search.hint" to "Pretraži cloud igre",
         "signin" to "Prijava",
@@ -1706,7 +1706,7 @@ object Strings {
 
     private val el = mapOf(
         "library.all" to "Όλα τα cloud παιχνίδια",
-        "library.mine" to "Τα παιχνίδια μου",
+        "library.recent" to "Που παίχτηκαν πρόσφατα",
         "library.count" to "%d παιχνίδια",
         "search.hint" to "Αναζήτηση cloud παιχνιδιών",
         "signin" to "Σύνδεση",
@@ -1791,7 +1791,7 @@ object Strings {
 
     private val ru = mapOf(
         "library.all" to "Все облачные игры",
-        "library.mine" to "Мои игры",
+        "library.recent" to "Играли недавно",
         "library.count" to "%d игр",
         "search.hint" to "Поиск облачных игр",
         "signin" to "Войти",
@@ -1876,7 +1876,7 @@ object Strings {
 
     private val uk = mapOf(
         "library.all" to "Усі хмарні ігри",
-        "library.mine" to "Мої ігри",
+        "library.recent" to "Нещодавно грали",
         "library.count" to "%d ігор",
         "search.hint" to "Пошук хмарних ігор",
         "signin" to "Увійти",
@@ -1961,7 +1961,7 @@ object Strings {
 
     private val tr = mapOf(
         "library.all" to "Tüm bulut oyunları",
-        "library.mine" to "Oyunlarım",
+        "library.recent" to "Son oynananlar",
         "library.count" to "%d oyun",
         "search.hint" to "Bulut oyunlarında ara",
         "signin" to "Oturum aç",
@@ -2045,7 +2045,7 @@ object Strings {
     )
     private val ja = mapOf(
         "library.all" to "すべてのクラウドゲーム",
-        "library.mine" to "マイゲーム",
+        "library.recent" to "最近プレイした",
         "library.count" to "%d ゲーム",
         "search.hint" to "クラウドゲームを検索",
         "signin" to "サインイン",
@@ -2130,7 +2130,7 @@ object Strings {
 
     private val ko = mapOf(
         "library.all" to "모든 클라우드 게임",
-        "library.mine" to "내 게임",
+        "library.recent" to "최근 플레이",
         "library.count" to "%d 게임",
         "search.hint" to "클라우드 게임 검색",
         "signin" to "로그인",
@@ -2215,7 +2215,7 @@ object Strings {
 
     private val zhHans = mapOf(
         "library.all" to "所有云游戏",
-        "library.mine" to "我的游戏",
+        "library.recent" to "最近游玩",
         "library.count" to "%d 款游戏",
         "search.hint" to "搜索云游戏",
         "signin" to "登录",
@@ -2300,7 +2300,7 @@ object Strings {
 
     private val zhHant = mapOf(
         "library.all" to "所有雲端遊戲",
-        "library.mine" to "我的遊戲",
+        "library.recent" to "最近遊玩",
         "library.count" to "%d 款遊戲",
         "search.hint" to "搜尋雲端遊戲",
         "signin" to "登入",
@@ -2385,7 +2385,7 @@ object Strings {
 
     private val ar = mapOf(
         "library.all" to "كل ألعاب السحابة",
-        "library.mine" to "ألعابي",
+        "library.recent" to "تم لعبها مؤخرًا",
         "library.count" to "%d لعبة",
         "search.hint" to "ابحث عن ألعاب السحابة",
         "signin" to "تسجيل الدخول",

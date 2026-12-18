@@ -5,8 +5,8 @@ import com.openxcloud.api.CloudTitle
 
 enum class LibraryFilterMode(val label: String) {
     ALL("Filter: All"),
-    MINE("Filter: My games"),
     FAVORITES("Filter: ♥ Favorites"),
+    RECENT("Filter: ★ Recent"),
     ;
 
     fun next(): LibraryFilterMode = entries[(ordinal + 1) % entries.size]
@@ -20,7 +20,6 @@ object TitleLibraryFilter {
     fun filterAndSort(
         titles: List<CloudTitle>,
         favoriteProductIds: Set<String>,
-        ownedProductIds: Set<String>,
         mode: LibraryFilterMode,
         query: String,
     ): List<CloudTitle> {
@@ -31,8 +30,7 @@ object TitleLibraryFilter {
                 when (mode) {
                     LibraryFilterMode.ALL -> true
                     LibraryFilterMode.FAVORITES -> title.productId in favoriteProductIds
-                    // The titles this account can actually start on cloud.
-                    LibraryFilterMode.MINE -> title.productId in ownedProductIds
+                    LibraryFilterMode.RECENT -> title.isRecent
                 }
             }
             .filter { title ->
