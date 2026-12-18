@@ -21,8 +21,26 @@ keyboard and mouse, or the touch screen.
 
 <p align="center"><img src="docs/media/session-menu.png" alt="In-session menu over a running game" width="820"></p>
 
+## The short story
+
+> The Xbox app on Android does not do cloud gaming at all. It only streams from your own console.
+>
+> Open `xbox.com` in a browser, though, and cloud gaming works fine.
+
+That gap is what this project closes. open-xCloud gives the browser experience a native Android
+home: the same cloud library, the same titles, the same account — without a browser tab, a
+Chromebook or a PC in the middle.
+
+**What it costs, in plain terms.** Xbox's free tier lets you play a handful of free-to-play cloud
+titles in short sessions with ads, roughly 30 minutes at a time. For longer sessions and the full
+cloud catalogue you need Xbox Game Pass Ultimate, around $11 a month at the time of writing — prices
+change, so check Microsoft's current price before subscribing. **open-xCloud itself is free and
+always will be:** it contains no ads, no tracking and no purchases, and it never asks you to pay for
+anything. The subscription, if you choose to have one, is between you and Microsoft.
+
 ## Contents
 
+- [The short story](#the-short-story)
 - [Install](#install)
 - [Features](#features)
 - [Screens](#screens)
