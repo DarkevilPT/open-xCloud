@@ -1,13 +1,51 @@
-# open-xCloud
+<p align="center"><img src="assets/logo.png" alt="open-xCloud" width="360"></p>
 
-<p align="center"><img src="assets/logo.png" alt="open-xCloud" width="340"></p>
+<h1 align="center">open-xCloud</h1>
 
-A native Android client for Xbox Cloud Gaming. No WebView, no browser: open-xCloud talks to Xbox's
-own services, opens the stream over WebRTC, decodes it on the device's hardware decoder, and sends
-controller input straight down xCloud's binary input channel.
+<p align="center"><b>Xbox Cloud Gaming, native on Android.</b> No WebView, no browser, no Chromium video
+element — just Xbox's own services, WebRTC, the device's hardware decoder and a controller.</p>
 
-Sign in once with a Microsoft code, browse your cloud library, press Play, and play with a real
-controller, a keyboard and mouse, or the touch screen.
+<p align="center">
+  <a href="https://github.com/DarkevilPT/open-xCloud/releases/latest"><img src="https://img.shields.io/github/v/release/DarkevilPT/open-xCloud?label=download&style=for-the-badge&color=107C10" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge" alt="Android 11+">
+  <img src="https://img.shields.io/badge/license-MIT-0F62FE?style=for-the-badge" alt="MIT license">
+  <img src="https://img.shields.io/badge/status-work%20in%20progress-E8A33D?style=for-the-badge" alt="Work in progress">
+</p>
+
+---
+
+open-xCloud talks to Xbox's own services, opens the stream over WebRTC, decodes it on the device's
+hardware decoder, and sends controller input straight down xCloud's binary input channel. Sign in
+once with a Microsoft code, browse your cloud library, press Play, and play with a real controller, a
+keyboard and mouse, or the touch screen.
+
+<p align="center"><img src="docs/media/session-menu.png" alt="In-session menu over a running game" width="820"></p>
+
+## Contents
+
+- [Install](#install)
+- [Features](#features)
+- [Screens](#screens)
+- [Known issues](#known-issues)
+- [Disclaimer](#disclaimer)
+- [Requirements](#requirements)
+- [Build](#build)
+- [Signing in](#signing-in)
+- [Releases and update channels](#releases-and-update-channels)
+- [Layout](#layout)
+
+## Install
+
+1. Download the APK from the [latest release](https://github.com/DarkevilPT/open-xCloud/releases/latest).
+2. Allow your browser or file manager to install unknown apps, then open the APK.
+3. Launch open-xCloud and sign in with your Microsoft account (see [Signing in](#signing-in)).
+
+The app updates itself: **Settings › Update app** offers the **stable** channel (released, tested
+builds) and the **beta** channel (the newest debug build on GitHub). It downloads the APK and hands
+it to Android's installer, so the system's own confirmation still applies.
+
+Builds are debug-signed, which is fine for sideloading but means Play Protect may ask once before it
+lets the package through. Installing a newer build over an older one keeps your sign-in and settings.
 
 ## Features
 
@@ -33,14 +71,16 @@ controller, a keyboard and mouse, or the touch screen.
   `Select + Start` toggles the in-stream overlay.
 - **Live telemetry.** Negotiated codec (read back from the SDP answer), decoder name, low-latency
   indicator, resolution, decode time, FPS, ping, bitrate and frame loss.
-- **Settings that work.** Stream quality, region, storefront, stats overlay, rumble, stick deadzone
-  and screen fit are dropdowns, and the app speaks 28 languages the catalogue also offers — English,
-  Português (Brasil and Portugal), Español (España and México), Français, Deutsch, Italiano,
-  Nederlands, Dansk, Norsk, Svenska, Suomi, Polski, Čeština, Slovenčina, Magyar, Română, Български,
-  Hrvatski, Ελληνικά, Русский, Українська, Türkçe, 日本語, 한국어, 中文 (简体 and 繁體) and العربية.
-  The first launch follows the device language, and no screen ever falls back to English mid-page.
+- **A session that owns the screen.** The status and navigation bars hide while you play, and the
+  session pill offers stats, Fit / Stretch / Fill, on-screen controls and exit without ever leaving
+  the stream.
+- **Settings that work.** Account and updates first, then language, storefront, stream quality,
+  region, stats overlay, rumble, stick deadzone and screen fit — as dropdowns, in 28 languages the
+  catalogue also offers, chosen from the device locale on first launch. No screen ever falls back to
+  English mid-page.
 - **Dashboard.** Section tabs (all games, recently played, favourites) in a pill at the top with
-  search, account and settings beside them, a wall of square covers on a night sky with each name
+  search, account and settings beside them — text in landscape, Xbox-style home and library glyphs in
+  portrait, where labels would truncate — a wall of square covers on a night sky with each name
   inside its frame, the wordmark and a connection dot bottom-left, and controller glyphs that double
   as touch shortcuts bottom-right.
 - **Menu behind the mark.** Tap the wordmark for your gamertag and tier, Make this my default
@@ -49,15 +89,58 @@ controller, a keyboard and mouse, or the touch screen.
   left stick, ABXY and the right stick, L3/R3, View/Menu and a top-centre controller that puts the
   pad away. Size and opacity are settings, and Edit controls opens a layout editor where every
   control is dragged to its place and sized with − / +; Reset restores the preset. Off by default.
-- **Updates from GitHub.** Settings offers an update screen with two channels: **stable** (the
-  newest release published without the prerelease flag) and **beta** (the newest published build of
-  any kind). The app downloads the APK into its cache and hands it to Android's installer, so the
-  system's own confirmation and "install unknown apps" permission still apply. A channel never
-  offers a build older than the one installed.
 - **Diagnostics.** Device, language, settings, hosts, timings and a timestamped event log, shareable
   as a text file straight from Settings.
 - **Phones, tablets and TV.** Responsive poster grid, no orientation lock outside the stream,
   system-bar insets honoured, leanback entry and banner.
+
+## Screens
+
+| In a session | The session menu |
+| --- | --- |
+| ![Gameplay with the on-screen pad](docs/media/session-gameplay.png) | ![Session menu with fit and controls options](docs/media/session-menu.png) |
+
+The clip below is from a real phone session, not a mockup.
+
+<p align="center"><img src="docs/media/screen-fit.gif" alt="A recorded session showing the on-screen pad and the fit menu" width="820"></p>
+
+## Known issues
+
+> **This is a work in progress.** open-xCloud is a hobby client that grows from what actually breaks
+> on real devices. Expect rough edges between releases.
+
+- **Screen fit and panel sizes.** How a stream maps onto different phone, tablet and TV aspect ratios
+  is still being tuned. A device may letterbox, crop slightly, or need **Fit**, **Stretch** or
+  **Fill** picked by hand from the session menu before it looks right; rotating mid-session or
+  starting on an unusual panel can leave the picture at the wrong shape until the session restarts.
+  The clip in [Screens](#screens) shows this being worked through on a phone.
+- **Hardware decoders vary.** Codec and resolution negotiation depends on the device's decoder
+  (some advertise HEVC and then refuse 1080p). The app falls back to H.264, but a stubborn decoder
+  may need a second Play.
+- **Debug-signed builds.** Every release here is debug-signed. If Play Protect or the installer
+  complains, allow installs for your browser or file manager once; a build from another signature
+  cannot be installed over this one.
+- **Updates need GitHub.** The in-app updater calls the GitHub API. On networks that block it, the
+  update screen reports the failure instead of hanging, and the APK can always be sideloaded.
+- **Not every title behaves.** Some games send their own Xbox Guide prompt or require a specific
+  input layout; report the title with its diagnostics.
+
+Found something else? Open an [issue](https://github.com/DarkevilPT/open-xCloud/issues) with the
+device model, Android version and the diagnostics text from **Settings › Diagnostics › Share
+diagnostics**.
+
+## Disclaimer
+
+open-xCloud is **free and open source under the [MIT license](LICENSE)**. Anyone may use it, fork
+it, change it, strip it apart, ship their own build or abuse it however they like — that is what the
+license is for. If you fork it, keep `LICENSE` and `NOTICE` so the work that came before you is
+credited.
+
+It is an **unofficial client**: not affiliated with, endorsed by, or sponsored by Microsoft or Xbox.
+You sign in with your own Microsoft account and play what your own subscription includes; nothing
+here grants access to games you do not own or a subscription you do not pay for. Running it against
+Xbox's services is your own decision and your own responsibility — the authors provide no warranty of
+any kind, and Microsoft's terms of service still apply to your account.
 
 ## Requirements
 
@@ -79,6 +162,12 @@ The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Requirements: JDK 
 ./gradlew assembleDebug -Pabi=armeabi-v7a   # single-ABI build for 32-bit devices
 ```
 
+## Signing in
+
+1. Open the app — your library shell appears. Tap **Sign in** in the top bar.
+2. Tap **Open login page**, sign in, and enter the code shown in the app (or tap **Copy code**).
+3. Return to open-xCloud — it notices the approval, signs in, and loads your library.
+
 ## Releases and update channels
 
 The in-app updater reads this repository's GitHub releases, so the release flags are the contract:
@@ -90,32 +179,22 @@ The in-app updater reads this repository's GitHub releases, so the release flags
 
 ```bash
 # beta: a build to try on a phone
-gh release create v0.8.0-beta ./open-xCloud-0.8.0-debug.apk --repo DarkevilPT/open-xCloud \
-  --title "open-xCloud 0.8.0 beta (debug)" --prerelease --notes "..."
+gh release create v0.9.1-beta ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+  --title "open-xCloud 0.9.1 beta (debug)" --prerelease --notes "..."
 
 # stable: promote the build that has held up
-gh release create v0.8.0 ./open-xCloud-0.8.0-debug.apk --repo DarkevilPT/open-xCloud \
-  --title "open-xCloud 0.8.0" --notes "..."
+gh release create v0.9.1 ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+  --title "open-xCloud 0.9.1" --notes "..."
 ```
-
-## Signing in
-
-1. Open the app — your library shell appears. Tap **Sign in** in the top bar.
-2. Tap **Open login page**, sign in, and enter the code shown in the app (or tap **Copy code**).
-3. Return to open-xCloud — it notices the approval, signs in, and loads your library.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `app/src/main/java/com/openxcloud/auth` | Microsoft device-code flow, token refresh, xCloud login |
-| `app/src/main/java/com/openxcloud/api` | Cloud catalogue, library and session API client |
+| `app/src/main/java/com/openxcloud/api` | Cloud catalogue, library, session API and the GitHub update client |
 | `app/src/main/java/com/openxcloud/webrtc` | WebRTC session, SDP handling, low-latency decoder |
 | `app/src/main/java/com/openxcloud/input` | Controller/keyboard input encoding and rumble |
 | `app/src/main/java/com/openxcloud/diagnostics` | Event log and the shareable diagnostics report |
-| `app/src/main/java/com/openxcloud/ui` | Library, sign-in, stream screen, covers, favourites, settings |
-
-## Legal
-
-Unofficial client. Not affiliated with, endorsed by, or sponsored by Microsoft or Xbox. You sign in
-with your own account and play what your subscription includes. See `LICENSE` and `NOTICE`.
+| `app/src/main/java/com/openxcloud/ui` | Library, sign-in, stream screen, covers, favourites, settings, updater |
+| `docs/media` | Screenshots and the screen-fit clip used above |
