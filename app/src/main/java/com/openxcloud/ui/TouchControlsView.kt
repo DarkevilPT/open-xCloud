@@ -258,11 +258,32 @@ class TouchControlsView(
             return true
         }
 
+        // A lifted finger is a release, not a press at the place it left: recomputing the
+        // buttons from an ACTION_UP position kept every tapped button held down for good.
+        if (event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            held.clear()
+            leftStickX = 0f
+            leftStickY = 0f
+            rightStickX = 0f
+            rightStickY = 0f
+            onFrame(GamepadFrame())
+            invalidate()
+            return true
+        }
+
+        val liftedPointer = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+            event.actionIndex
+        } else {
+            -1
+        }
         held.clear()
         var leftHeld = false
         var rightHeld = false
 
         for (i in 0 until event.pointerCount) {
+            if (i == liftedPointer) continue
             val x = event.getX(i)
             val y = event.getY(i)
             val (lsx, lsy) = centre("LSTICK")
@@ -282,22 +303,13 @@ class TouchControlsView(
             buttonAt(x, y)?.let { held.add(it) }
         }
 
-        if (event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL
-        ) {
+        if (!leftHeld) {
             leftStickX = 0f
             leftStickY = 0f
+        }
+        if (!rightHeld) {
             rightStickX = 0f
             rightStickY = 0f
-        } else {
-            if (!leftHeld) {
-                leftStickX = 0f
-                leftStickY = 0f
-            }
-            if (!rightHeld) {
-                rightStickX = 0f
-                rightStickY = 0f
-            }
         }
 
         onFrame(

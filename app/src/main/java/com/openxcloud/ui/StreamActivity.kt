@@ -383,14 +383,12 @@ class StreamActivity : AppCompatActivity() {
                 setStroke(dp(1), Color.parseColor("#334155"))
             }
             setPadding(dp(10), dp(4), dp(10), dp(4))
+            // Clear of the pad: RT and RB live in the top-right corner now.
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.END,
-            ).apply {
-                topMargin = dp(10)
-                rightMargin = dp(12)
-            }
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+            ).apply { topMargin = dp(34) }
         }
         hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
         root.addView(hudView)
