@@ -1,0 +1,48 @@
+package com.openxcloud.api
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdateTest {
+
+    private fun release(tag: String, prerelease: Boolean) = AppRelease(
+        tag = tag,
+        version = tag.removePrefix("v"),
+        notes = "",
+        apkUrl = "https://example.test/$tag.apk",
+        apkSize = 1,
+        prerelease = prerelease,
+    )
+
+    private val published = listOf(
+        release("v0.8.0-beta", true),
+        release("v0.7.0", false),
+        release("v0.6.9", true),
+    )
+
+    @Test
+    fun stableChannelIgnoresPrereleases() {
+        assertEquals("v0.7.0", UpdateClient().stable(published)?.tag)
+    }
+
+    @Test
+    fun betaChannelTakesTheNewestBuildOfAnyKind() {
+        assertEquals("v0.8.0-beta", UpdateClient().beta(published)?.tag)
+    }
+
+    @Test
+    fun aBetaIsNotNewerThanTheReleaseOfTheSameNumber() {
+        assertFalse(isNewer("0.8.0-beta", "0.8.0"))
+        assertTrue(isNewer("0.8.0", "0.8.0-beta"))
+    }
+
+    @Test
+    fun dottedNumbersCompareAsNumbers() {
+        assertTrue(isNewer("v0.10.0", "0.9.9"))
+        assertFalse(isNewer("v0.7.0", "0.8.0-beta"))
+        assertTrue(isNewer("v0.7.1", "0.7.0"))
+        assertFalse(isNewer("v0.7.0", "0.7.0"))
+    }
+}

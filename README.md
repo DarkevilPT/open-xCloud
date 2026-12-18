@@ -39,7 +39,7 @@ controller, a keyboard and mouse, or the touch screen.
   Nederlands, Dansk, Norsk, Svenska, Suomi, Polski, Čeština, Slovenčina, Magyar, Română, Български,
   Hrvatski, Ελληνικά, Русский, Українська, Türkçe, 日本語, 한국어, 中文 (简体 and 繁體) and العربية.
   The first launch follows the device language, and no screen ever falls back to English mid-page.
-- **Dashboard.** Section tabs (all games, recently played, favourites) in a pill at the top with
+- **Dashboard.** Section tabs (all games, my games, favourites) in a pill at the top with
   search, account and settings beside them, a wall of square covers on a night sky with each name
   inside its frame, the wordmark and a connection dot bottom-left, and controller glyphs that double
   as touch shortcuts bottom-right.
@@ -49,6 +49,11 @@ controller, a keyboard and mouse, or the touch screen.
   left stick, ABXY and the right stick, L3/R3, View/Menu and a top-centre controller that puts the
   pad away. Size and opacity are settings, and Edit controls opens a layout editor where every
   control is dragged to its place and sized with − / +; Reset restores the preset. Off by default.
+- **Updates from GitHub.** Settings offers an update screen with two channels: **stable** (the
+  newest release published without the prerelease flag) and **beta** (the newest published build of
+  any kind). The app downloads the APK into its cache and hands it to Android's installer, so the
+  system's own confirmation and "install unknown apps" permission still apply. A channel never
+  offers a build older than the one installed.
 - **Diagnostics.** Device, language, settings, hosts, timings and a timestamped event log, shareable
   as a text file straight from Settings.
 - **Phones, tablets and TV.** Responsive poster grid, no orientation lock outside the stream,
@@ -72,6 +77,25 @@ The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Requirements: JDK 
 ```bash
 ./gradlew testDebugUnitTest     # input serialisation, SDP munging, library filtering
 ./gradlew assembleDebug -Pabi=armeabi-v7a   # single-ABI build for 32-bit devices
+```
+
+## Releases and update channels
+
+The in-app updater reads this repository's GitHub releases, so the release flags are the contract:
+
+| Channel | GitHub | Tag |
+| --- | --- | --- |
+| Stable | a published release **without** the prerelease flag, carrying the tested APK | `vX.Y.Z` |
+| Beta | the newest published release, prereleases included | `vX.Y.Z-beta` |
+
+```bash
+# beta: a build to try on a phone
+gh release create v0.8.0-beta ./open-xCloud-0.8.0-debug.apk --repo DarkevilPT/open-xCloud \
+  --title "open-xCloud 0.8.0 beta (debug)" --prerelease --notes "..."
+
+# stable: promote the build that has held up
+gh release create v0.8.0 ./open-xCloud-0.8.0-debug.apk --repo DarkevilPT/open-xCloud \
+  --title "open-xCloud 0.8.0" --notes "..."
 ```
 
 ## Signing in

@@ -35,8 +35,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.openxcloud.R
+import com.openxcloud.api.AppRelease
 import com.openxcloud.api.CloudTitle
+import com.openxcloud.api.UpdateClient
 import com.openxcloud.api.XCloudApiClient
+import com.openxcloud.api.isNewer
 import com.openxcloud.auth.AuthRepository
 import com.openxcloud.auth.DeviceCodeResponse
 import com.openxcloud.auth.XCloudSessionAuth
@@ -105,6 +108,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var languageOverlay: FrameLayout
     private lateinit var appMenuOverlay: FrameLayout
     private lateinit var gameMenuOverlay: FrameLayout
+    private lateinit var updateOverlay: FrameLayout
+
+    private val updateClient = UpdateClient()
+    private var updateReleases: List<AppRelease> = emptyList()
+    private var updateLoading = false
+    private var updateBusy = false
+    private var updateStatus = ""
 
     /** What the bottom-left dot reports: the app's link to Xbox, not the game's stream. */
     private enum class LinkState { LOADING, SYNCED, OFFLINE }
@@ -159,6 +169,9 @@ class MainActivity : AppCompatActivity() {
             ::languageOverlay.isInitialized && languageOverlay.visibility == View.VISIBLE -> {
                 toggleLanguagePicker(false)
                 toggleSettings(true)
+            }
+            ::updateOverlay.isInitialized && updateOverlay.visibility == View.VISIBLE -> {
+                toggleUpdate(false)
             }
             ::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE -> {
                 toggleSettings(false)
@@ -406,6 +419,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
+        root.addView(buildUpdateOverlay())
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
         setContentView(root)
@@ -685,6 +699,161 @@ class MainActivity : AppCompatActivity() {
         )
         scroll.addView(column)
         return scroll
+    }
+
+    // ---------------------------------------------------------------- updater
+
+    private fun buildUpdateOverlay(): FrameLayout {
+        updateOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#F504070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        return updateOverlay
+    }
+
+    private fun toggleUpdate(open: Boolean) {
+        Diagnostics.event("update ${if (open) "opened" else "closed"}")
+        if (open) {
+            updateOverlay.removeAllViews()
+            updateOverlay.addView(buildUpdateContent())
+        }
+        updateOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        if (open && updateReleases.isEmpty() && !updateLoading) loadReleases()
+    }
+
+    private fun renderUpdate() {
+        if (!::updateOverlay.isInitialized || updateOverlay.visibility != View.VISIBLE) return
+        updateOverlay.removeAllViews()
+        updateOverlay.addView(buildUpdateContent())
+    }
+
+    private fun buildUpdateContent(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
+        }
+        column.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(overlayBackButton { toggleUpdate(false); toggleSettings(true) })
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = t("settings.update")
+                        textSize = 22f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setPadding(dp(12), 0, 0, 0)
+                    },
+                )
+            },
+        )
+        column.addView(
+            TextView(this).apply {
+                text = t("update.current") + " v" + AppUpdater.installedVersion(this@MainActivity)
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#8B99AD"))
+                setPadding(dp(4), dp(8), dp(4), dp(4))
+            },
+        )
+        column.addView(sectionHeader(t("update.stable")))
+        column.addView(channelRow(updateClient.stable(updateReleases), t("update.stable")))
+        column.addView(sectionHeader(t("update.beta")))
+        column.addView(channelRow(updateClient.beta(updateReleases), t("update.beta")))
+        if (updateStatus.isNotBlank()) {
+            column.addView(
+                TextView(this).apply {
+                    text = updateStatus
+                    textSize = 12.5f
+                    setTextColor(Color.parseColor("#8B99AD"))
+                    setPadding(dp(4), dp(12), dp(4), dp(4))
+                },
+            )
+        }
+        column.addView(
+            makePill(t("retry")) {
+                updateReleases = emptyList()
+                loadReleases()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(14) }
+            },
+        )
+        column.addView(
+            makePill(t("back")) { toggleUpdate(false); toggleSettings(true) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+            },
+        )
+        scroll.addView(column)
+        return scroll
+    }
+
+    private fun channelRow(release: AppRelease?, channel: String): LinearLayout {
+        if (release == null) return settingsRow(channel, "—") {}
+        val detail = release.tag + if (release.prerelease) " · " + t("update.beta") else ""
+        val installed = AppUpdater.installedVersion(this)
+        if (!isNewer(release.version, installed)) return settingsRow(detail, "✓") {}
+        return settingsRow(detail, t("update.install")) {
+            installRelease(release)
+        }
+    }
+
+    private fun loadReleases() {
+        if (updateLoading) return
+        updateLoading = true
+        updateStatus = t("update.checking")
+        renderUpdate()
+        scope.launch {
+            val result = runCatching { updateClient.releases() }
+            updateLoading = false
+            result.onSuccess { releases ->
+                updateReleases = releases
+                updateStatus = if (releases.isEmpty()) t("update.empty") else ""
+                Diagnostics.event("update check ok releases=" + releases.size)
+            }.onFailure { error ->
+                updateStatus = t("update.failed") + ": " + (error.message ?: error.javaClass.simpleName)
+                Diagnostics.event("update check failed " + (error.message ?: "-"))
+            }
+            renderUpdate()
+        }
+    }
+
+    private fun installRelease(release: AppRelease) {
+        if (updateBusy) return
+        updateBusy = true
+        updateStatus = t("update.downloading") + " 0%"
+        renderUpdate()
+        scope.launch {
+            val result = runCatching {
+                AppUpdater.download(this@MainActivity, release) { percent ->
+                    runOnUiThread {
+                        updateStatus = t("update.downloading") + " " + percent + "%"
+                        renderUpdate()
+                    }
+                }
+            }
+            updateBusy = false
+            result.onSuccess { file ->
+                updateStatus = ""
+                if (!AppUpdater.install(this@MainActivity, file)) updateStatus = t("update.allow")
+                Diagnostics.event("update install " + release.tag + " ok=" + (updateStatus.isBlank()))
+            }.onFailure { error ->
+                updateStatus = t("update.failed") + ": " + (error.message ?: error.javaClass.simpleName)
+                Diagnostics.event("update download failed " + (error.message ?: "-"))
+            }
+            renderUpdate()
+        }
     }
 
     private fun toggleSettings(open: Boolean) {
@@ -1003,6 +1172,12 @@ class MainActivity : AppCompatActivity() {
             settingsRow(t("settings.language"), settings.language.label) {
                 toggleSettings(false)
                 toggleLanguagePicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
+                toggleSettings(false)
+                toggleUpdate(true)
             },
         )
         column.addView(
