@@ -20,6 +20,9 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
@@ -93,6 +96,12 @@ class StreamActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Maximised: the game gets the whole panel, no navigation or status bar.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).let { bars ->
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         runCatching { window.setSustainedPerformanceMode(true) }
 
         settings = SettingsStore(this)

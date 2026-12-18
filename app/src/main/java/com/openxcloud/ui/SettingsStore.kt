@@ -106,7 +106,7 @@ class SettingsStore(context: Context) {
         set(value) = prefs.edit().putBoolean("rumble", value).apply()
 
     var fit: StreamFit
-        get() = StreamFit.entries.firstOrNull { it.name == prefs.getString("fit", null) } ?: StreamFit.FIT
+        get() = StreamFit.entries.firstOrNull { it.name == prefs.getString("fit", null) } ?: StreamFit.STRETCH
         set(value) = prefs.edit().putString("fit", value.name).apply()
 
     /** On-screen pad size, in percent of the unit the layout is drawn from. */

@@ -17,6 +17,7 @@ class TitleLibraryFilterTest {
         val result = TitleLibraryFilter.filterAndSort(
             titles = sample,
             favoriteProductIds = setOf("P3"),
+            ownedProductIds = emptySet(),
             mode = LibraryFilterMode.ALL,
             query = "",
         )
@@ -28,17 +29,19 @@ class TitleLibraryFilterTest {
         val favOnly = TitleLibraryFilter.filterAndSort(
             titles = sample,
             favoriteProductIds = setOf("P3", "P1"),
+            ownedProductIds = emptySet(),
             mode = LibraryFilterMode.FAVORITES,
             query = "forza",
         )
         assertEquals(listOf("P3"), favOnly.map { it.productId })
 
-        val recentOnly = TitleLibraryFilter.filterAndSort(
+        val mineOnly = TitleLibraryFilter.filterAndSort(
             titles = sample,
             favoriteProductIds = emptySet(),
-            mode = LibraryFilterMode.RECENT,
+            ownedProductIds = setOf("P2", "P4"),
+            mode = LibraryFilterMode.MINE,
             query = "",
         )
-        assertEquals(listOf("P2"), recentOnly.map { it.productId })
+        assertEquals(listOf("P2", "P4"), mineOnly.map { it.productId })
     }
 }

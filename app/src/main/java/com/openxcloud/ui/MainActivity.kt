@@ -122,6 +122,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = onAppBack()
+            },
+        )
         authRepo = AuthRepository(this)
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
@@ -144,6 +150,32 @@ class MainActivity : AppCompatActivity() {
         if (sessionAuth != null && authRepo.gamertag() == null) {
             // Accounts that signed in before the gamertag was collected get it on this launch.
             scope.launch { runCatching { authRepo.resolveGamertag() } }
+        }
+    }
+
+    /** Back inside the app: close the surface that is open before Android leaves it. */
+    private fun onAppBack() {
+        when {
+            ::languageOverlay.isInitialized && languageOverlay.visibility == View.VISIBLE -> {
+                toggleLanguagePicker(false)
+                toggleSettings(true)
+            }
+            ::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE -> {
+                toggleSettings(false)
+            }
+            ::appMenuOverlay.isInitialized && appMenuOverlay.visibility == View.VISIBLE -> {
+                toggleAppMenu(false)
+            }
+            ::gameMenuOverlay.isInitialized && gameMenuOverlay.visibility == View.VISIBLE -> {
+                hideGameMenu()
+            }
+            ::signInOverlay.isInitialized && signInOverlay.visibility == View.VISIBLE -> {
+                signInOverlay.visibility = View.GONE
+            }
+            ::searchRow.isInitialized && searchRow.visibility == View.VISIBLE -> {
+                toggleSearch()
+            }
+            else -> moveTaskToBack(true)
         }
     }
 
@@ -214,7 +246,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tabAll = makeTab(t("library.all"), LibraryFilterMode.ALL)
-        tabRecent = makeTab(t("library.recent"), LibraryFilterMode.RECENT)
+        tabRecent = makeTab(t("library.mine"), LibraryFilterMode.MINE)
         tabFavorites = makeTab("♥", LibraryFilterMode.FAVORITES)
         tabsBar.addView(tabAll)
         tabsBar.addView(tabRecent)
@@ -426,7 +458,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabs() {
-        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
+        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.MINE, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
             view.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#8C97AC"))
             view.background = if (active) {
@@ -1248,6 +1280,7 @@ class MainActivity : AppCompatActivity() {
         val filtered = TitleLibraryFilter.filterAndSort(
             titles = merged,
             favoriteProductIds = favoriteIds,
+            ownedProductIds = launchIds.keys.toSet(),
             mode = filterMode,
             query = searchQuery,
         )
@@ -1285,7 +1318,7 @@ class MainActivity : AppCompatActivity() {
     private fun filterLabel(): String = when (filterMode) {
         LibraryFilterMode.ALL -> "☰"
         LibraryFilterMode.FAVORITES -> "♥"
-        LibraryFilterMode.RECENT -> "★"
+        LibraryFilterMode.MINE -> "★"
     }
 
     private fun onTitleSelected(title: CloudTitle) {
