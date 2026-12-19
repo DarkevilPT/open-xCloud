@@ -1,5 +1,8 @@
 package com.openxcloud.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +23,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -347,6 +351,51 @@ class StreamActivity : AppCompatActivity() {
         })
         card.addView(makeMenuButton(t("stream.exitNo")) { dismissQuitPrompt() })
         return card
+    }
+
+    /** Copies the display facts a fit bug needs, so they can be pasted into an issue. */
+    private fun copyScreenInfo() {
+        val metrics = resources.displayMetrics
+        val report = buildString {
+            append("open-xCloud screen\n")
+            append("px=").append(metrics.widthPixels).append("x").append(metrics.heightPixels)
+            append(" dp=").append((metrics.widthPixels / metrics.density).toInt())
+            append("x").append((metrics.heightPixels / metrics.density).toInt())
+            append(" density=").append("%.2f".format(metrics.density))
+            append(" dpi=").append(metrics.densityDpi)
+            runCatching {
+                val manager = getSystemService(WINDOW_SERVICE) as WindowManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val maximum = manager.maximumWindowMetrics.bounds
+                    val current = manager.currentWindowMetrics.bounds
+                    append("\nmax=").append(maximum.width()).append("x").append(maximum.height())
+                    append(" window=").append(current.width()).append("x").append(current.height())
+                }
+            }
+            runCatching {
+                val insets = window.decorView.rootWindowInsets
+                if (insets != null) {
+                    val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                    val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                    append("\nbars=").append(bars.left).append(',').append(bars.top).append(',')
+                        .append(bars.right).append(',').append(bars.bottom)
+                    append(" cutout=").append(cutout.left).append(',').append(cutout.top).append(',')
+                        .append(cutout.right).append(',').append(cutout.bottom)
+                }
+            }
+            append("\nfit=").append(fit.name)
+            append(" surface=").append(surfaceView.width).append("x").append(surfaceView.height)
+            append(" scale=").append("%.2f".format(surfaceView.scaleX)).append('x')
+                .append("%.2f".format(surfaceView.scaleY))
+            append(" rotation=").append(windowManager.defaultDisplay.rotation)
+        }
+        runCatching {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("open-xCloud screen", report))
+            Toast.makeText(this, t("settings.copied"), Toast.LENGTH_SHORT).show()
+        }
+        Diagnostics.event("screen info copied: " + report.replace("\n", " | "))
+        sessionMenuOverlay.visibility = View.GONE
     }
 
     private fun quitStreamGracefully() {
@@ -774,6 +823,9 @@ class StreamActivity : AppCompatActivity() {
             },
         )
         sessionMenuOverlay.addView(
+            sessionOption(t("stream.screenInfo"), false) { copyScreenInfo() },
+        )
+        sessionMenuOverlay.addView(
             sessionOption(t("stream.quit"), false) {
                 Diagnostics.event("quit from the session pill")
                 askToQuit()
@@ -867,6 +919,12 @@ class StreamActivity : AppCompatActivity() {
         runCatching { surfaceView.requestLayout() }
         runCatching { webrtcClient?.setScalingType(fill = fullBleed) }
             .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
+        // "No margins" also claims the cutout strip and every system inset.
+        if (fit == StreamFit.MAX) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        }
         // "No margins" also claims the cutout strip, which the window reserves by default.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {

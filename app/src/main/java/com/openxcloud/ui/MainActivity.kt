@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var languageOverlay: FrameLayout
+    private lateinit var fitOverlay: FrameLayout
     private lateinit var appMenuOverlay: FrameLayout
     private lateinit var gameMenuOverlay: FrameLayout
     private lateinit var updateOverlay: FrameLayout
@@ -174,6 +175,10 @@ class MainActivity : AppCompatActivity() {
         when {
             ::languageOverlay.isInitialized && languageOverlay.visibility == View.VISIBLE -> {
                 toggleLanguagePicker(false)
+                toggleSettings(true)
+            }
+            ::fitOverlay.isInitialized && fitOverlay.visibility == View.VISIBLE -> {
+                toggleFitPicker(false)
                 toggleSettings(true)
             }
             ::updateOverlay.isInitialized && updateOverlay.visibility == View.VISIBLE -> {
@@ -428,6 +433,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
+        root.addView(buildFitOverlay())
         root.addView(buildUpdateOverlay())
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
@@ -687,6 +693,71 @@ class MainActivity : AppCompatActivity() {
             )
         }
         return languageOverlay
+    }
+
+    private fun buildFitOverlay(): FrameLayout {
+        fitOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Skin.color("#F504070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        return fitOverlay
+    }
+
+    private fun toggleFitPicker(open: Boolean) {
+        if (open) {
+            fitOverlay.removeAllViews()
+            fitOverlay.addView(buildFitPicker())
+        }
+        fitOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
+    }
+
+    private fun buildFitPicker(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
+        }
+        column.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(overlayBackButton { toggleFitPicker(false); toggleSettings(true) })
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = t("settings.display")
+                        textSize = 22f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Skin.color("#F1F5F9"))
+                        setPadding(dp(12), 0, 0, dp(4))
+                    },
+                )
+            },
+        )
+        StreamFit.entries.forEach { option ->
+            column.addView(
+                settingsRow(t(option.labelKey), if (option == settings.fit) "✓" else "") {
+                    settings.fit = option
+                    toggleFitPicker(false)
+                    toggleSettings(true)
+                },
+            )
+        }
+        column.addView(
+            makePill(t("back")) { toggleFitPicker(false); toggleSettings(true) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+            },
+        )
+        scroll.addView(column)
+        return scroll
     }
 
     private fun toggleLanguagePicker(open: Boolean) {
@@ -1290,10 +1361,8 @@ class MainActivity : AppCompatActivity() {
         )
         column.addView(
             settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
-                settings.fit = StreamFit.entries[
-                    (settings.fit.ordinal + 1) % StreamFit.entries.size
-                ]
-                toggleSettings(true)
+                toggleSettings(false)
+                toggleFitPicker(true)
             },
         )
         column.addView(sectionHeader(t("settings.diagnostics")))
@@ -1367,6 +1436,7 @@ class MainActivity : AppCompatActivity() {
         }.getOrElse { "-" })
         appendLine("device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
             " / Android " + android.os.Build.VERSION.RELEASE + " (sdk " + android.os.Build.VERSION.SDK_INT + ")")
+        appendLine("screen=" + screenReport())
         appendLine("locale=" + java.util.Locale.getDefault().toLanguageTag() +
             " appLanguage=" + settings.language.tag + " market=" + settings.resolvedMarket())
         appendLine("settings=quality:" + settings.quality.name + " hud:" + settings.hudEnabled +
@@ -1385,6 +1455,52 @@ class MainActivity : AppCompatActivity() {
         appendLine("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
         appendLine("events:")
         Diagnostics.lines().forEach { appendLine("  " + it) }
+    }
+
+    /** Everything a screen-fit bug needs: pixels, dp, insets, the cutout and what fit computed. */
+    private fun screenReport(): String = buildString {
+        val metrics = resources.displayMetrics
+        append("px=").append(metrics.widthPixels).append("x").append(metrics.heightPixels)
+        append(" dp=").append((metrics.widthPixels / metrics.density).toInt())
+        append("x").append((metrics.heightPixels / metrics.density).toInt())
+        append(" density=").append("%.2f".format(metrics.density))
+        append(" dpi=").append(metrics.densityDpi)
+        runCatching {
+            val manager = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val maximum = manager.maximumWindowMetrics.bounds
+                val current = manager.currentWindowMetrics.bounds
+                append(" max=").append(maximum.width()).append("x").append(maximum.height())
+                append(" window=").append(current.width()).append("x").append(current.height())
+            } else {
+                @Suppress("DEPRECATION")
+                val size = android.graphics.Point().also { manager.defaultDisplay.getRealSize(it) }
+                append(" real=").append(size.x).append("x").append(size.y)
+            }
+        }
+        runCatching {
+            val insets = window.decorView.rootWindowInsets
+            if (insets != null) {
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                append(" bars=").append(bars.left).append(',').append(bars.top).append(',')
+                    .append(bars.right).append(',').append(bars.bottom)
+                append(" cutout=").append(cutout.left).append(',').append(cutout.top).append(',')
+                    .append(cutout.right).append(',').append(cutout.bottom)
+            }
+        }
+        append(" fit=").append(settings.fit.name)
+        val (boxWidth, boxHeight) = ScreenFit.fitted(metrics.widthPixels, metrics.heightPixels)
+        append(" box=").append(boxWidth).append("x").append(boxHeight)
+        append(" ui=").append(
+            if ((resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+                Configuration.UI_MODE_TYPE_TELEVISION
+            ) {
+                "tv"
+            } else {
+                "touch"
+            },
+        )
     }
 
     private fun shareDiagnostics() {
@@ -1414,6 +1530,7 @@ class MainActivity : AppCompatActivity() {
             if (::settingsOverlay.isInitialized) settingsOverlay else null,
             if (::updateOverlay.isInitialized) updateOverlay else null,
             if (::languageOverlay.isInitialized) languageOverlay else null,
+            if (::fitOverlay.isInitialized) fitOverlay else null,
             if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
             if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
             if (::signInOverlay.isInitialized) signInOverlay else null,
