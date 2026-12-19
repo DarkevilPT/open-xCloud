@@ -105,6 +105,7 @@ class StreamActivity : AppCompatActivity() {
         runCatching { window.setSustainedPerformanceMode(true) }
 
         settings = SettingsStore(this)
+        Skin.theme = settings.theme
         hudVisible = intent?.getBooleanExtra(EXTRA_HUD, true) ?: true
         language = AppLanguage.entries
             .firstOrNull { it.tag == intent?.getStringExtra(EXTRA_LANGUAGE) } ?: AppLanguage.ENGLISH
@@ -345,8 +346,8 @@ class StreamActivity : AppCompatActivity() {
             visibility = View.GONE
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor("#E60B121B"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Skin.color("#E60B121B"))
+                setStroke(dp(1), Skin.color("#334155"))
             }
             setPadding(dp(14), dp(10), dp(14), dp(10))
             layoutParams = FrameLayout.LayoutParams(
@@ -364,11 +365,11 @@ class StreamActivity : AppCompatActivity() {
             text = "\u25be"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Skin.color("#E2E8F0"))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
-                setColor(Color.parseColor("#AA0B121B"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Skin.color("#AA0B121B"))
+                setStroke(dp(1), Skin.color("#334155"))
             }
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(dp(46), dp(26), Gravity.TOP or Gravity.START)
@@ -385,11 +386,11 @@ class StreamActivity : AppCompatActivity() {
             text = "NATIVE • " + t("stream.connecting")
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Skin.color("#E2E8F0"))
             background = GradientDrawable().apply {
                 cornerRadius = dp(8).toFloat()
-                setColor(Color.parseColor("#AA0B0F19"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Skin.color("#AA0B0F19"))
+                setStroke(dp(1), Skin.color("#334155"))
             }
             setPadding(dp(10), dp(4), dp(10), dp(4))
             // Clear of the pad: RT and RB live in the top-right corner now.
@@ -408,8 +409,8 @@ class StreamActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#E6101624"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Skin.color("#E6101624"))
+                setStroke(dp(1), Skin.color("#334155"))
             }
             setPadding(dp(32), dp(22), dp(32), dp(22))
             layoutParams = FrameLayout.LayoutParams(
@@ -428,13 +429,13 @@ class StreamActivity : AppCompatActivity() {
             text = t("stream.launching").format(titleName)
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Skin.color("#F8FAFC"))
             gravity = Gravity.CENTER
         }
         statusSubtext = TextView(this).apply {
             text = t("stream.cancel")
             textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Skin.color("#94A3B8"))
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, 0)
         }
@@ -449,8 +450,8 @@ class StreamActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
-                setColor(Color.parseColor("#EE0F1522"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Skin.color("#EE0F1522"))
+                setStroke(dp(1), Skin.color("#334155"))
             }
             elevation = dp(14).toFloat()
             setPadding(dp(28), dp(22), dp(28), dp(20))
@@ -467,7 +468,7 @@ class StreamActivity : AppCompatActivity() {
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#34D399"))
+            setTextColor(Skin.color("#34D399"))
         }
         menuOverlay.addView(menuTitle)
 
@@ -476,7 +477,7 @@ class StreamActivity : AppCompatActivity() {
             textSize = 12f
             typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Skin.color("#94A3B8"))
             setPadding(0, dp(4), 0, dp(16))
         }
         menuOverlay.addView(menuStatsView)
@@ -701,7 +702,7 @@ class StreamActivity : AppCompatActivity() {
         TextView(this).apply {
             text = if (active) "\u2713  $label" else "     $label"
             textSize = 13f
-            setTextColor(Color.parseColor(if (active) "#7BE33A" else "#C6D0DC"))
+            setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
             setPadding(0, dp(6), 0, dp(6))
             isClickable = true
             setOnClickListener { onClick() }
@@ -783,15 +784,15 @@ class StreamActivity : AppCompatActivity() {
 
         fun bg(focused: Boolean) = GradientDrawable().apply {
             cornerRadius = dp(10).toFloat()
-            setColor(Color.parseColor(if (focused) focusBg else normalBg))
-            setStroke(dp(if (focused) 2 else 1), Color.parseColor(if (focused) focusStroke else normalStroke))
+            setColor(Skin.color(if (focused) focusBg else normalBg))
+            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) focusStroke else normalStroke))
         }
 
         return Button(this).apply {
             text = label
             isAllCaps = false
             textSize = 14.5f
-            setTextColor(Color.parseColor(if (destructive) "#FCA5A5" else "#F8FAFC"))
+            setTextColor(Skin.color(if (destructive) "#FCA5A5" else "#F8FAFC"))
             background = bg(false)
             setPadding(dp(16), dp(11), dp(16), dp(11))
             layoutParams = LinearLayout.LayoutParams(

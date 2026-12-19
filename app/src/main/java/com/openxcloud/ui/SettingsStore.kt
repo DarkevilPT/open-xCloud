@@ -10,6 +10,14 @@ enum class StreamQuality(val label: String, val width: Int, val height: Int, val
     FULL_HD_BOOST("1080p · 20 Mbps", 1920, 1080, 20000),
 }
 
+/** The two looks the shell can wear. */
+enum class AppTheme(val key: String, val labelKey: String) {
+    /** The original deep navy with flat cards. */
+    CLASSIC("classic", "theme.classic"),
+    /** Translucent films, soft borders and a blurred backdrop behind every overlay. */
+    GLASS("glass", "theme.glass"),
+}
+
 /** How the 16:9 stream is placed on a phone that is taller or narrower than that. */
 enum class StreamFit(val labelKey: String) {
     /** Whole frame, bars outside it. */
@@ -81,6 +89,10 @@ enum class AppLanguage(val tag: String, val catalogTag: String, val label: Strin
 class SettingsStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("openxcloud_settings", Context.MODE_PRIVATE)
+
+    var theme: AppTheme
+        get() = AppTheme.entries.firstOrNull { it.key == prefs.getString("theme", null) } ?: AppTheme.CLASSIC
+        set(value) = prefs.edit().putString("theme", value.key).apply()
 
     var quality: StreamQuality
         get() = StreamQuality.entries.firstOrNull { it.name == prefs.getString("quality", null) }

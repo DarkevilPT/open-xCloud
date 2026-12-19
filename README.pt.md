@@ -94,6 +94,9 @@ pacote antigo.
   stream, região, estatísticas, vibração, deadzone dos analógicos e ajuste de ecrã — em menus
   dropdown, em 28 idiomas que o catálogo também oferece, escolhidos a partir do idioma do dispositivo
   no primeiro arranque. Nenhum ecrã volta a inglês a meio da página.
+- **Dois temas.** Definições › Tema mantém o shell azul-escuro original como **Clássico**, ou passa a
+  app inteira a **Vidro líquido**: películas translúcidas em vez de cartões planos, contornos suaves,
+  um céu noturno com cor e o fundo desfocado por trás de cada sobreposição a partir do Android 12.
 - **Painel.** Separadores de secção (todos os jogos, jogados recentemente, favoritos) numa pílula no
   topo com pesquisa, conta e definições ao lado — texto em horizontal, ícones de casa e de biblioteca
   ao estilo Xbox em vertical, onde os nomes seriam cortados — uma parede de capas quadradas num céu

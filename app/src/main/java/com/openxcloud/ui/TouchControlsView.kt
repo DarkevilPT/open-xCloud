@@ -54,7 +54,7 @@ class TouchControlsView(
     private val selectedRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(2.4f)
-        color = Color.parseColor("#4CC2FF")
+        color = Skin.color("#4CC2FF")
     }
     private val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -72,7 +72,7 @@ class TouchControlsView(
     }
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#E60B121B")
+        color = Skin.color("#E60B121B")
     }
 
     private var padWidth = 0

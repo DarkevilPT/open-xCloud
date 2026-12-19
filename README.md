@@ -105,6 +105,9 @@ old package.
   region, stats overlay, rumble, stick deadzone and screen fit — as dropdowns, in 28 languages the
   catalogue also offers, chosen from the device locale on first launch. No screen ever falls back to
   English mid-page.
+- **Two themes.** Settings › Theme keeps the original deep-navy shell as **Classic**, or switches the
+  whole app to **Liquid glass**: translucent films instead of flat cards, soft light borders, a
+  colour-lit night sky, and a blurred backdrop behind every overlay on Android 12 and newer.
 - **Dashboard.** Section tabs (all games, recently played, favourites) in a pill at the top with
   search, account and settings beside them — text in landscape, Xbox-style home and library glyphs in
   portrait, where labels would truncate — a wall of square covers on a night sky with each name

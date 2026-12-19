@@ -2910,8 +2910,157 @@ object Strings {
         ),
     )
 
+    /** The look picker, kept beside the updater's copy for the same reason. */
+    private val themeWords: Map<String, Map<String, String>> = mapOf(
+        "en" to mapOf(
+            "settings.theme" to "Theme",
+            "theme.classic" to "Classic",
+            "theme.glass" to "Liquid glass",
+        ),
+        "pt-BR" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Clássico",
+            "theme.glass" to "Vidro líquido",
+        ),
+        "pt-PT" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Clássico",
+            "theme.glass" to "Vidro líquido",
+        ),
+        "es-ES" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Clásico",
+            "theme.glass" to "Vidrio líquido",
+        ),
+        "es-MX" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Clásico",
+            "theme.glass" to "Vidrio líquido",
+        ),
+        "fr" to mapOf(
+            "settings.theme" to "Thème",
+            "theme.classic" to "Classique",
+            "theme.glass" to "Verre liquide",
+        ),
+        "de" to mapOf(
+            "settings.theme" to "Design",
+            "theme.classic" to "Klassisch",
+            "theme.glass" to "Flüssigglas",
+        ),
+        "it" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Classico",
+            "theme.glass" to "Vetro liquido",
+        ),
+        "nl" to mapOf(
+            "settings.theme" to "Thema",
+            "theme.classic" to "Klassiek",
+            "theme.glass" to "Vloeibaar glas",
+        ),
+        "da" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Klassisk",
+            "theme.glass" to "Flydende glas",
+        ),
+        "nb" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Klassisk",
+            "theme.glass" to "Flytende glass",
+        ),
+        "sv" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Klassisk",
+            "theme.glass" to "Flytande glas",
+        ),
+        "fi" to mapOf(
+            "settings.theme" to "Teema",
+            "theme.classic" to "Klassinen",
+            "theme.glass" to "Nestemäinen lasi",
+        ),
+        "pl" to mapOf(
+            "settings.theme" to "Motyw",
+            "theme.classic" to "Klasyczny",
+            "theme.glass" to "Płynne szkło",
+        ),
+        "cs" to mapOf(
+            "settings.theme" to "Motiv",
+            "theme.classic" to "Klasický",
+            "theme.glass" to "Tekuté sklo",
+        ),
+        "sk" to mapOf(
+            "settings.theme" to "Motív",
+            "theme.classic" to "Klasický",
+            "theme.glass" to "Tekuté sklo",
+        ),
+        "hu" to mapOf(
+            "settings.theme" to "Téma",
+            "theme.classic" to "Klasszikus",
+            "theme.glass" to "Folyékony üveg",
+        ),
+        "ro" to mapOf(
+            "settings.theme" to "Temă",
+            "theme.classic" to "Clasic",
+            "theme.glass" to "Sticlă lichidă",
+        ),
+        "bg" to mapOf(
+            "settings.theme" to "Тема",
+            "theme.classic" to "Класическа",
+            "theme.glass" to "Течно стъкло",
+        ),
+        "hr" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Klasična",
+            "theme.glass" to "Tekuće staklo",
+        ),
+        "el" to mapOf(
+            "settings.theme" to "Θέμα",
+            "theme.classic" to "Κλασικό",
+            "theme.glass" to "Υγρό γυαλί",
+        ),
+        "ru" to mapOf(
+            "settings.theme" to "Тема",
+            "theme.classic" to "Классическая",
+            "theme.glass" to "Жидкое стекло",
+        ),
+        "uk" to mapOf(
+            "settings.theme" to "Тема",
+            "theme.classic" to "Класична",
+            "theme.glass" to "Рідке скло",
+        ),
+        "tr" to mapOf(
+            "settings.theme" to "Tema",
+            "theme.classic" to "Klasik",
+            "theme.glass" to "Sıvı cam",
+        ),
+        "ja" to mapOf(
+            "settings.theme" to "テーマ",
+            "theme.classic" to "クラシック",
+            "theme.glass" to "リキッドグラス",
+        ),
+        "ko" to mapOf(
+            "settings.theme" to "테마",
+            "theme.classic" to "클래식",
+            "theme.glass" to "리퀴드 글래스",
+        ),
+        "zh-Hans" to mapOf(
+            "settings.theme" to "主题",
+            "theme.classic" to "经典",
+            "theme.glass" to "液态玻璃",
+        ),
+        "zh-Hant" to mapOf(
+            "settings.theme" to "主題",
+            "theme.classic" to "經典",
+            "theme.glass" to "液態玻璃",
+        ),
+        "ar" to mapOf(
+            "settings.theme" to "المظهر",
+            "theme.classic" to "كلاسيكي",
+            "theme.glass" to "زجاج سائل",
+        ),
+    )
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
-        table + (updateWords[tag] ?: updateWords.getValue("en"))
+        table + (updateWords[tag] ?: updateWords.getValue("en")) +
+            (themeWords[tag] ?: themeWords.getValue("en"))
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()

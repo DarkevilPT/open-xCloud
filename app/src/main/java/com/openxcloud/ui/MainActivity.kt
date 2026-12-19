@@ -9,9 +9,12 @@ import android.provider.Settings
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextUtils
@@ -143,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         authRepo = AuthRepository(this)
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
+        Skin.theme = settings.theme
         libraryCache = LibraryCache(this)
         favoriteIds = favoritesStore.getAll()
         allTitles = libraryCache.catalog(catalogueKey()).orEmpty()
@@ -186,6 +190,7 @@ class MainActivity : AppCompatActivity() {
             }
             ::signInOverlay.isInitialized && signInOverlay.visibility == View.VISIBLE -> {
                 signInOverlay.visibility = View.GONE
+                refreshBackdropBlur()
             }
             ::searchRow.isInitialized && searchRow.visibility == View.VISIBLE -> {
                 toggleSearch()
@@ -211,7 +216,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- UI
 
     private fun buildUi() {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#070B14")) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Skin.color("#070B14")) }
         root.addView(
             StarfieldView(this).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -289,8 +294,8 @@ class MainActivity : AppCompatActivity() {
         }
         searchInput = EditText(this).apply {
             hint = t("search.hint")
-            setHintTextColor(Color.parseColor("#6C7A92"))
-            setTextColor(Color.parseColor("#F1F5F9"))
+            setHintTextColor(Skin.color("#6C7A92"))
+            setTextColor(Skin.color("#F1F5F9"))
             textSize = 14f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -346,7 +351,7 @@ class MainActivity : AppCompatActivity() {
                     text = t("guest.title")
                     textSize = 20f
                     setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor("#F1F5F9"))
+                    setTextColor(Skin.color("#F1F5F9"))
                     gravity = Gravity.CENTER
                 },
             )
@@ -354,7 +359,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = t("guest.body")
                     textSize = 14f
-                    setTextColor(Color.parseColor("#93A1B6"))
+                    setTextColor(Skin.color("#93A1B6"))
                     gravity = Gravity.CENTER
                     setPadding(dp(24), dp(10), dp(24), dp(8))
                 },
@@ -386,7 +391,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 13f
                 letterSpacing = 0.18f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#E9EFF7"))
+                setTextColor(Skin.color("#E9EFF7"))
             },
         )
         val statusRow = LinearLayout(this).apply {
@@ -396,14 +401,14 @@ class MainActivity : AppCompatActivity() {
         statusDot = TextView(this).apply {
             text = "●"
             textSize = 12f
-            setTextColor(Color.parseColor("#E7B03B"))
+            setTextColor(Skin.color("#E7B03B"))
             setPadding(0, 0, dp(5), 0)
         }
         statusRow.addView(statusDot)
         headerStatus = TextView(this).apply {
             text = t("status.loading")
             textSize = 11.5f
-            setTextColor(Color.parseColor("#7C8BA1"))
+            setTextColor(Skin.color("#7C8BA1"))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -502,13 +507,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateTabs() {
         for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
-            val tint = Color.parseColor(if (active) "#FFFFFF" else "#8C97AC")
+            val tint = Skin.color(if (active) "#FFFFFF" else "#8C97AC")
             view.setTextColor(tint)
             view.compoundDrawableTintList = ColorStateList.valueOf(tint)
             view.background = if (active) {
                 GradientDrawable().apply {
                     cornerRadius = dp(20).toFloat()
-                    setColor(Color.parseColor("#1F3357"))
+                    setColor(Skin.color("#1F3357"))
                 }
             } else {
                 null
@@ -529,10 +534,10 @@ class MainActivity : AppCompatActivity() {
                     textSize = 11f
                     setTypeface(null, Typeface.BOLD)
                     gravity = Gravity.CENTER
-                    setTextColor(Color.parseColor("#08120A"))
+                    setTextColor(Skin.color("#08120A"))
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#7BE33A"))
+                        setColor(Skin.color("#7BE33A"))
                     }
                     layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
                 },
@@ -541,7 +546,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = label
                     textSize = 11.5f
-                    setTextColor(Color.parseColor("#A8B4C7"))
+                    setTextColor(Skin.color("#A8B4C7"))
                     setPadding(dp(6), 0, dp(4), 0)
                 },
             )
@@ -570,7 +575,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildSignInOverlay(): FrameLayout {
         signInOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#EE04070C"))
+            setBackgroundColor(Skin.color("#EE04070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -597,14 +602,14 @@ class MainActivity : AppCompatActivity() {
                 text = t("signin.code")
                 textSize = 17f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F1F5F9"))
+                setTextColor(Skin.color("#F1F5F9"))
                 gravity = Gravity.CENTER
             },
         )
         authHintText = TextView(this).apply {
             text = "${t("signin.step1")}  ·  ${t("signin.step2")}  ·  ${t("signin.step3")}"
             textSize = 13f
-            setTextColor(Color.parseColor("#8B99AD"))
+            setTextColor(Skin.color("#8B99AD"))
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
@@ -613,7 +618,7 @@ class MainActivity : AppCompatActivity() {
             text = "········"
             textSize = 40f
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(Color.parseColor("#7BE33A"))
+            setTextColor(Skin.color("#7BE33A"))
             gravity = Gravity.CENTER
             setPadding(0, dp(14), 0, dp(6))
             setTextIsSelectable(true)
@@ -622,7 +627,7 @@ class MainActivity : AppCompatActivity() {
         authStatusText = TextView(this).apply {
             text = ""
             textSize = 12f
-            setTextColor(Color.parseColor("#8B99AD"))
+            setTextColor(Skin.color("#8B99AD"))
             gravity = Gravity.CENTER
         }
         card.addView(authStatusText)
@@ -641,7 +646,10 @@ class MainActivity : AppCompatActivity() {
         buttons.addView(authRetryBtn)
         card.addView(buttons)
         card.addView(
-            makePill(t("back")) { signInOverlay.visibility = View.GONE }.apply {
+            makePill(t("back")) {
+                signInOverlay.visibility = View.GONE
+                refreshBackdropBlur()
+            }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -657,7 +665,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildSettingsOverlay(): FrameLayout {
         settingsOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#EE04070C"))
+            setBackgroundColor(Skin.color("#EE04070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -670,7 +678,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildLanguageOverlay(): FrameLayout {
         languageOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F504070C"))
+            setBackgroundColor(Skin.color("#F504070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -687,6 +695,7 @@ class MainActivity : AppCompatActivity() {
             languageOverlay.addView(buildLanguagePicker())
         }
         languageOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
     }
 
     private fun buildLanguagePicker(): View {
@@ -705,7 +714,7 @@ class MainActivity : AppCompatActivity() {
                         text = t("settings.language")
                         textSize = 22f
                         setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setTextColor(Skin.color("#F1F5F9"))
                         setPadding(dp(12), 0, 0, dp(4))
                     },
                 )
@@ -735,7 +744,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildUpdateOverlay(): FrameLayout {
         updateOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F504070C"))
+            setBackgroundColor(Skin.color("#F504070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -753,6 +762,7 @@ class MainActivity : AppCompatActivity() {
             updateOverlay.addView(buildUpdateContent())
         }
         updateOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
         if (open && updateReleases.isEmpty() && !updateLoading) loadReleases()
     }
 
@@ -778,7 +788,7 @@ class MainActivity : AppCompatActivity() {
                         text = t("settings.update")
                         textSize = 22f
                         setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setTextColor(Skin.color("#F1F5F9"))
                         setPadding(dp(12), 0, 0, 0)
                     },
                 )
@@ -788,7 +798,7 @@ class MainActivity : AppCompatActivity() {
             TextView(this).apply {
                 text = t("update.current") + " v" + AppUpdater.installedVersion(this@MainActivity)
                 textSize = 12.5f
-                setTextColor(Color.parseColor("#8B99AD"))
+                setTextColor(Skin.color("#8B99AD"))
                 setPadding(dp(4), dp(8), dp(4), dp(4))
             },
         )
@@ -801,7 +811,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this).apply {
                     text = updateStatus
                     textSize = 12.5f
-                    setTextColor(Color.parseColor("#8B99AD"))
+                    setTextColor(Skin.color("#8B99AD"))
                     setPadding(dp(4), dp(12), dp(4), dp(4))
                 },
             )
@@ -918,13 +928,14 @@ class MainActivity : AppCompatActivity() {
             settingsOverlay.addView(buildSettingsOverlayContent())
         }
         settingsOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
     }
 
     // ---------------------------------------------------------------- app menu
 
     private fun buildAppMenuOverlay(): FrameLayout {
         appMenuOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#6604070C"))
+            setBackgroundColor(Skin.color("#6604070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -942,6 +953,7 @@ class MainActivity : AppCompatActivity() {
             appMenuOverlay.addView(buildAppMenuCard())
         }
         appMenuOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
     }
 
     private fun buildAppMenuCard(): View {
@@ -992,7 +1004,7 @@ class MainActivity : AppCompatActivity() {
                     text = title
                     textSize = 15f
                     setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor("#E9EFF7"))
+                    setTextColor(Skin.color("#E9EFF7"))
                 },
             )
             if (!subtitle.isNullOrBlank()) {
@@ -1000,7 +1012,7 @@ class MainActivity : AppCompatActivity() {
                     TextView(this@MainActivity).apply {
                         text = subtitle
                         textSize = 11.5f
-                        setTextColor(Color.parseColor("#7C8BA1"))
+                        setTextColor(Skin.color("#7C8BA1"))
                         setPadding(0, dp(2), 0, 0)
                     },
                 )
@@ -1030,7 +1042,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildGameMenuOverlay(): FrameLayout {
         gameMenuOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#8804070C"))
+            setBackgroundColor(Skin.color("#8804070C"))
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -1044,6 +1056,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideGameMenu() {
         gameMenuOverlay.visibility = View.GONE
+        refreshBackdropBlur()
         gameMenuOverlay.removeAllViews()
     }
 
@@ -1063,7 +1076,7 @@ class MainActivity : AppCompatActivity() {
                 text = title.name
                 textSize = 17f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F1F5F9"))
+                setTextColor(Skin.color("#F1F5F9"))
                 setPadding(0, 0, 0, dp(10))
             },
         )
@@ -1079,6 +1092,7 @@ class MainActivity : AppCompatActivity() {
         gameMenuOverlay.removeAllViews()
         gameMenuOverlay.addView(card)
         gameMenuOverlay.visibility = View.VISIBLE
+        refreshBackdropBlur()
     }
 
     // ---------------------------------------------------------------- settings dropdown
@@ -1107,7 +1121,7 @@ class MainActivity : AppCompatActivity() {
                     TextView(this@MainActivity).apply {
                         text = label
                         textSize = 15f
-                        setTextColor(Color.parseColor("#E6ECF5"))
+                        setTextColor(Skin.color("#E6ECF5"))
                         layoutParams = LinearLayout.LayoutParams(
                             0,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1119,7 +1133,7 @@ class MainActivity : AppCompatActivity() {
                     TextView(this@MainActivity).apply {
                         text = value + if (expandedSetting == key) "  ▴" else "  ▾"
                         textSize = 13f
-                        setTextColor(Color.parseColor("#7BE33A"))
+                        setTextColor(Skin.color("#7BE33A"))
                     },
                 )
                 setOnClickListener {
@@ -1136,7 +1150,7 @@ class MainActivity : AppCompatActivity() {
                         text = optionLabel
                         textSize = 14f
                         setPadding(dp(2), dp(10), dp(2), dp(10))
-                        setTextColor(Color.parseColor(if (active) "#7BE33A" else "#C6D0DC"))
+                        setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
                         isClickable = true
                         setOnClickListener {
                             expandedSetting = null
@@ -1165,7 +1179,7 @@ class MainActivity : AppCompatActivity() {
                         text = t("settings")
                         textSize = 22f
                         setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setTextColor(Skin.color("#F1F5F9"))
                         setPadding(dp(12), 0, 0, 0)
                     },
                 )
@@ -1198,6 +1212,18 @@ class MainActivity : AppCompatActivity() {
             settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
                 toggleSettings(false)
                 toggleUpdate(true)
+            },
+        )
+        column.addView(
+            settingsDropdown(
+                key = "theme",
+                label = t("settings.theme"),
+                value = t(settings.theme.labelKey),
+                options = AppTheme.entries.map { it.key to t(it.labelKey) },
+                selected = settings.theme.key,
+            ) { key ->
+                settings.theme = AppTheme.entries.first { it.key == key }
+                recreate()
             },
         )
         column.addView(
@@ -1285,7 +1311,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this).apply {
                     text = diagnosticsText()
                     textSize = 11.5f
-                    setTextColor(Color.parseColor("#8B99AD"))
+                    setTextColor(Skin.color("#8B99AD"))
                     typeface = android.graphics.Typeface.MONOSPACE
                     setPadding(dp(4), dp(4), dp(4), dp(8))
                 },
@@ -1315,7 +1341,7 @@ class MainActivity : AppCompatActivity() {
             TextView(this).apply {
                 text = t("settings.about")
                 textSize = 11f
-                setTextColor(Color.parseColor("#57647A"))
+                setTextColor(Skin.color("#57647A"))
                 setPadding(dp(4), dp(18), dp(4), dp(8))
             },
         )
@@ -1378,11 +1404,35 @@ class MainActivity : AppCompatActivity() {
             .onFailure { Toast.makeText(this, file.absolutePath, Toast.LENGTH_LONG).show() }
     }
 
+    /**
+     * In the glass skin the library sits behind a frosted pane whenever a surface is open: the
+     * overlay itself is a thin film, and everything under it is blurred by the render pipeline.
+     */
+    private fun refreshBackdropBlur() {
+        if (!::content.isInitialized || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val overlays = listOfNotNull(
+            if (::settingsOverlay.isInitialized) settingsOverlay else null,
+            if (::updateOverlay.isInitialized) updateOverlay else null,
+            if (::languageOverlay.isInitialized) languageOverlay else null,
+            if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
+            if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
+            if (::signInOverlay.isInitialized) signInOverlay else null,
+        )
+        val anyOpen = overlays.any { it.visibility == View.VISIBLE }
+        content.setRenderEffect(
+            if (Skin.glass && anyOpen) {
+                RenderEffect.createBlurEffect(dp(20).toFloat(), dp(20).toFloat(), Shader.TileMode.CLAMP)
+            } else {
+                null
+            },
+        )
+    }
+
     private fun overlayBackButton(onClick: () -> Unit): TextView = TextView(this).apply {
         text = "\u2190"
         textSize = 20f
         gravity = Gravity.CENTER
-        setTextColor(Color.parseColor("#E9EFF7"))
+        setTextColor(Skin.color("#E9EFF7"))
         background = cardBackground(focused = false, fill = "#14203A")
         setPadding(dp(8), dp(4), dp(8), dp(4))
         layoutParams = LinearLayout.LayoutParams(dp(46), dp(40))
@@ -1394,7 +1444,7 @@ class MainActivity : AppCompatActivity() {
         text = label.uppercase()
         textSize = 11f
         letterSpacing = 0.12f
-        setTextColor(Color.parseColor("#5F7188"))
+        setTextColor(Skin.color("#5F7188"))
         setPadding(dp(4), dp(16), 0, dp(6))
     }
 
@@ -1412,7 +1462,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = label
                     textSize = 15f
-                    setTextColor(Color.parseColor("#E6ECF5"))
+                    setTextColor(Skin.color("#E6ECF5"))
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 },
             )
@@ -1420,7 +1470,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = value
                     textSize = 13f
-                    setTextColor(Color.parseColor("#7BE33A"))
+                    setTextColor(Skin.color("#7BE33A"))
                 },
             )
             setOnClickListener { onClick() }
@@ -1440,7 +1490,7 @@ class MainActivity : AppCompatActivity() {
                 TextView(this@MainActivity).apply {
                     text = label
                     textSize = 15f
-                    setTextColor(Color.parseColor("#E6ECF5"))
+                    setTextColor(Skin.color("#E6ECF5"))
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 },
             )
@@ -1449,7 +1499,7 @@ class MainActivity : AppCompatActivity() {
                     text = if (checked) t("on") else t("off")
                     textSize = 13f
                     setTypeface(null, Typeface.BOLD)
-                    setTextColor(if (checked) Color.parseColor("#7BE33A") else Color.parseColor("#5F7188"))
+                    setTextColor(if (checked) Skin.color("#7BE33A") else Skin.color("#5F7188"))
                 },
             )
             setOnClickListener { onChange(!checked) }
@@ -1534,7 +1584,7 @@ class MainActivity : AppCompatActivity() {
         link = state
         if (!::statusDot.isInitialized) return
         statusDot.setTextColor(
-            Color.parseColor(
+            Skin.color(
                 when (state) {
                     LinkState.SYNCED -> "#7BE33A"
                     LinkState.LOADING -> "#E7B03B"
@@ -1639,7 +1689,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAccountButton() {
         if (!::accountBtn.isInitialized) return
         accountBtn.setColorFilter(
-            Color.parseColor(if (sessionAuth != null) "#7BE33A" else "#EEF3F5"),
+            Skin.color(if (sessionAuth != null) "#7BE33A" else "#EEF3F5"),
         )
     }
 
@@ -1664,6 +1714,7 @@ class MainActivity : AppCompatActivity() {
     private fun startSignIn() {
         authJob?.cancel()
         signInOverlay.visibility = View.VISIBLE
+        refreshBackdropBlur()
         authCodeText.text = "········"
         authStatusText.text = t("signin.contacting")
         authRetryBtn.visibility = View.GONE
@@ -1781,7 +1832,7 @@ class MainActivity : AppCompatActivity() {
         isAllCaps = false
         minWidth = 0
         minHeight = 0
-        setTextColor(Color.parseColor("#E9EFF7"))
+        setTextColor(Skin.color("#E9EFF7"))
         background = cardBackground(focused = false, fill = "#111A26")
         setPadding(dp(14), dp(9), dp(14), dp(9))
         layoutParams = LinearLayout.LayoutParams(
@@ -1799,9 +1850,19 @@ class MainActivity : AppCompatActivity() {
         fill: String = "#0F151F",
         strokeColor: String = "#1B2431",
     ): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(14).toFloat()
-        setColor(Color.parseColor(if (focused) "#14261A" else fill))
-        setStroke(dp(if (focused) 2 else 1), Color.parseColor(if (focused) "#7BE33A" else strokeColor))
+        if (Skin.glass) {
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            cornerRadius = dp(Skin.corner(14)).toFloat()
+            colors = intArrayOf(
+                Skin.color(if (focused) "#14261A" else fill),
+                Skin.color(if (focused) "#24161B" else "#0F151F"),
+            )
+            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
+        } else {
+            cornerRadius = dp(14).toFloat()
+            setColor(Skin.color(if (focused) "#14261A" else fill))
+            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1856,7 +1917,7 @@ class MainActivity : AppCompatActivity() {
             }
             val img = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.parseColor("#0B111C"))
+                setBackgroundColor(Skin.color("#0B111C"))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1870,8 +1931,8 @@ class MainActivity : AppCompatActivity() {
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
                 letterSpacing = 0.03f
-                setTextColor(Color.parseColor("#F5F8FC"))
-                background = GradientDrawable().apply { setColor(Color.parseColor("#CC0B1220")) }
+                setTextColor(Skin.color("#F5F8FC"))
+                background = GradientDrawable().apply { setColor(Skin.color("#CC0B1220")) }
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,

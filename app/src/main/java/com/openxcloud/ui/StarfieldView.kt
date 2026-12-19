@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
@@ -21,6 +22,7 @@ class StarfieldView @JvmOverloads constructor(
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glows = mutableListOf<Paint>()
     private val stars = mutableListOf<Star>()
     private var built = false
 
@@ -31,21 +33,43 @@ class StarfieldView @JvmOverloads constructor(
         backgroundPaint.shader = LinearGradient(
             0f, 0f, w * 0.35f, h.toFloat(),
             intArrayOf(
-                Color.parseColor("#070B14"),
-                Color.parseColor("#0B1024"),
-                Color.parseColor("#080A16"),
+                Skin.color("#070B14"),
+                Skin.color("#0B1024"),
+                Skin.color("#080A16"),
             ),
             floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP,
         )
+        buildGlows(w, h)
         buildStars(w, h)
+    }
+
+    /** Glass mode puts two slow colour fields under the sky, the way light bends through a slab. */
+    private fun buildGlows(w: Int, h: Int) {
+        glows.clear()
+        if (!Skin.glass || w <= 0 || h <= 0) return
+        fun add(cx: Float, cy: Float, radius: Float, colour: Int) {
+            glows.add(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        cx, cy, radius,
+                        intArrayOf(colour, Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
+        }
+        add(w * 0.18f, h * 0.12f, w * 0.75f, Color.argb(70, 46, 140, 176))
+        add(w * 0.88f, h * 0.78f, w * 0.8f, Color.argb(64, 86, 66, 170))
+        add(w * 0.42f, h * 1.02f, w * 0.7f, Color.argb(46, 46, 150, 96))
     }
 
     private fun buildStars(w: Int, h: Int) {
         stars.clear()
         if (w <= 0 || h <= 0) return
         val random = Random(7)
-        val count = (w * h / 4200).coerceIn(90, 900)
+        val count = ((w * h / 4200) * if (Skin.glass) 0.45f else 1f).toInt().coerceIn(60, 900)
         repeat(count) {
             val bright = random.nextFloat() > 0.86f
             stars.add(
@@ -62,6 +86,7 @@ class StarfieldView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
+        for (glow in glows) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glow)
         if (!built) buildStars(width, height)
         for (star in stars) {
             starPaint.color = Color.argb(star.alpha, 255, 255, 255)
