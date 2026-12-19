@@ -72,6 +72,7 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var statusSpinner: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var statusSubtext: TextView
+    private lateinit var statusDetail: TextView
     private lateinit var menuOverlay: LinearLayout
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
@@ -208,9 +209,11 @@ class StreamActivity : AppCompatActivity() {
                 client.connect(host, gsToken, session.sessionPath)
                 val codec = client.videoCodec.ifBlank { "codec ?" }
                 Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms, codec $codec")
-                // The technical line (decoder, resolution) belongs in Diagnostics, not on top of
-                // the game: once connected the status card steps aside for the picture.
-                if (!exiting) updateStatus("")
+                if (!exiting) {
+                    updateStatus(titleName, t("stream.adsNotice"), showSpinner = false)
+                    statusDetail.text = "$codec  \u2022  ${width}x${height}"
+                    statusDetail.visibility = View.VISIBLE
+                }
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
@@ -486,9 +489,9 @@ class StreamActivity : AppCompatActivity() {
                 setColor(Skin.color("#E6101624"))
                 setStroke(dp(1), Skin.color("#334155"))
             }
-            setPadding(dp(32), dp(22), dp(32), dp(22))
+            setPadding(dp(28), dp(22), dp(28), dp(22))
             layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                minOf(dp(340), resources.displayMetrics.widthPixels - dp(48)),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER,
             )
@@ -505,6 +508,10 @@ class StreamActivity : AppCompatActivity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(Skin.color("#F8FAFC"))
             gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
         }
         statusSubtext = TextView(this).apply {
             text = t("stream.cancel")
@@ -512,10 +519,28 @@ class StreamActivity : AppCompatActivity() {
             setTextColor(Skin.color("#94A3B8"))
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        // The decoded format stays visible while a session starts, then the card steps aside.
+        statusDetail = TextView(this).apply {
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Skin.color("#8B99AD"))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, dp(8), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
         }
         statusCard.addView(statusSpinner)
         statusCard.addView(statusText)
         statusCard.addView(statusSubtext)
+        statusCard.addView(statusDetail)
         root.addView(statusCard)
 
         // Polished dark-glass overlay menu (View + Menu chord or TV Back)
@@ -592,6 +617,7 @@ class StreamActivity : AppCompatActivity() {
     private fun updateStatus(msg: String, sub: String = "", showSpinner: Boolean = true) {
         if (msg.isBlank()) {
             statusCard.visibility = View.GONE
+            if (::statusDetail.isInitialized) statusDetail.visibility = View.GONE
         } else {
             statusText.text = msg
             statusSubtext.text = sub
