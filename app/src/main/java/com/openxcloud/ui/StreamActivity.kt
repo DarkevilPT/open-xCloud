@@ -906,39 +906,40 @@ class StreamActivity : AppCompatActivity() {
         val screenWidth = metrics.widthPixels
         val screenHeight = metrics.heightPixels
         val (fittedWidth, fittedHeight) = ScreenFit.fitted(screenWidth, screenHeight)
-        val fullBleed = fit == StreamFit.FILL || fit == StreamFit.MAX
-        surfaceView.layoutParams = if (fullBleed) {
-            FrameLayout.LayoutParams(
+        surfaceView.layoutParams = when (fit) {
+            // Pinned to the visible panel rather than MATCH_PARENT: with a cutout the window can be
+            // wider than the pixels the user can actually see, and the picture would run off-screen.
+            StreamFit.MAX -> FrameLayout.LayoutParams(screenWidth, screenHeight, Gravity.CENTER)
+            StreamFit.FILL -> FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER,
             )
-        } else {
-            FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
+            else -> FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
         }
         runCatching { surfaceView.requestLayout() }
-        runCatching { webrtcClient?.setScalingType(fill = fullBleed) }
+        runCatching { webrtcClient?.setScalingType(fill = fit == StreamFit.FILL) }
             .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
-        // "No margins" also claims the cutout strip and every system inset.
-        if (fit == StreamFit.MAX) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-        }
-        // "No margins" also claims the cutout strip, which the window reserves by default.
+        // The window stays inside the visible panel: claiming the cutout is what pushed the picture
+        // past the edge of the physical screen on a 2688 px panel reported as 2558 px to the app.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = if (fit == StreamFit.MAX) {
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                } else {
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-                }
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             }
         }
         // Stretch keeps the frame whole and pulls it to the panel's edges. From Android 10 a
         // SurfaceView is composed in the view hierarchy, so a view transform scales its surface.
-        val stretchX = if (fit == StreamFit.STRETCH) screenWidth.toFloat() / fittedWidth else 1f
-        val stretchY = if (fit == StreamFit.STRETCH) screenHeight.toFloat() / fittedHeight else 1f
+        // Stretch and No margins both pull the whole frame to the panel's edges; the latter renders
+        // into a full-panel surface first, so its box is the panel itself.
+        val stretchX = when (fit) {
+            StreamFit.STRETCH, StreamFit.MAX -> screenWidth.toFloat() / fittedWidth
+            else -> 1f
+        }
+        val stretchY = when (fit) {
+            StreamFit.STRETCH, StreamFit.MAX -> screenHeight.toFloat() / fittedHeight
+            else -> 1f
+        }
         runCatching {
             surfaceView.scaleX = stretchX
             surfaceView.scaleY = stretchY
