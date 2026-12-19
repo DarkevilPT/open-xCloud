@@ -60,9 +60,9 @@ class StarfieldView @JvmOverloads constructor(
                 },
             )
         }
-        add(w * 0.18f, h * 0.12f, w * 0.75f, Color.argb(70, 46, 140, 176))
-        add(w * 0.88f, h * 0.78f, w * 0.8f, Color.argb(64, 86, 66, 170))
-        add(w * 0.42f, h * 1.02f, w * 0.7f, Color.argb(46, 46, 150, 96))
+        add(w * 0.18f, h * 0.12f, w * 0.75f, Color.argb(38, 46, 140, 176))
+        add(w * 0.88f, h * 0.78f, w * 0.8f, Color.argb(34, 86, 66, 170))
+        add(w * 0.42f, h * 1.02f, w * 0.7f, Color.argb(24, 46, 150, 96))
     }
 
     private fun buildStars(w: Int, h: Int) {

@@ -212,6 +212,12 @@ class MainActivity : AppCompatActivity() {
         scope.cancel()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Coming back from the stream or the installer: never leave the library blurred.
+        refreshBackdropBlur()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         (grid.layoutManager as? GridLayoutManager)?.spanCount = gridSpanCount()
@@ -1536,9 +1542,11 @@ class MainActivity : AppCompatActivity() {
             if (::signInOverlay.isInitialized) signInOverlay else null,
         )
         val anyOpen = overlays.any { it.visibility == View.VISIBLE }
+        // MIRROR, not CLAMP: clamping repeats the layer's transparent edge and smears a grey
+        // halo across the whole backdrop, which is what made the glass look like a flare.
         content.setRenderEffect(
             if (Skin.glass && anyOpen) {
-                RenderEffect.createBlurEffect(dp(20).toFloat(), dp(20).toFloat(), Shader.TileMode.CLAMP)
+                RenderEffect.createBlurEffect(dp(14).toFloat(), dp(14).toFloat(), Shader.TileMode.MIRROR)
             } else {
                 null
             },
@@ -1680,12 +1688,20 @@ class MainActivity : AppCompatActivity() {
             mode = filterMode,
             query = searchQuery,
         )
+        // Ownership is matched on both ids the catalogue can carry for a game, lowercased: the
+        // public shelf and the session service do not always spell a product id the same way, and
+        // comparing only one of them badged titles the account can actually start.
+        val signedIn = sessionAuth != null
+        val owned = if (signedIn && accountTitleCount > 0) ownedKeys() else emptySet()
         titleAdapter.submit(
             filtered,
             favoriteIds,
-            signedIn = sessionAuth != null,
-            launchable = launchIds.keys.toSet(),
+            signedIn = signedIn,
+            owned = owned,
         )
+        if (signedIn) {
+            Diagnostics.event("library ${filtered.size} titles, ${filtered.count { !isOwned(it, owned) }} not owned")
+        }
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
         } else if (launchIds.isEmpty() && lastAccountError.isNotEmpty()) {
@@ -1696,6 +1712,17 @@ class MainActivity : AppCompatActivity() {
                 if (accountTitleCount > 0) "  ·  " + t("status.synced") else ""
         }
     }
+
+    /** Every id the account can start, lowercased, for tile badges and launch checks. */
+    private fun ownedKeys(): Set<String> = buildSet {
+        launchIds.forEach { (productId, titleId) ->
+            add(productId.lowercase())
+            if (titleId.isNotBlank()) add(titleId.lowercase())
+        }
+    }
+
+    private fun isOwned(title: CloudTitle, owned: Set<String>): Boolean =
+        title.productId.lowercase() in owned || title.titleId.lowercase() in owned
 
     private fun paintLink(state: LinkState) {
         link = state
@@ -1754,6 +1781,9 @@ class MainActivity : AppCompatActivity() {
     private fun startStream(title: CloudTitle) {
         val auth = sessionAuth ?: return
         val launchTitleId = launchIds[title.productId]
+            ?: launchIds.entries.firstOrNull {
+                it.key.equals(title.productId, true) || it.value.equals(title.titleId, true)
+            }?.value
         if (launchTitleId.isNullOrBlank()) {
             Toast.makeText(
                 this,
@@ -2007,16 +2037,16 @@ class MainActivity : AppCompatActivity() {
         private var items: List<CloudTitle> = emptyList()
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
-        private var launchable: Set<String> = emptySet()
+        private var owned: Set<String> = emptySet()
 
         fun titleAt(position: Int): CloudTitle? =
             if (position in 0 until items.size) items[position] else null
 
-        fun submit(list: List<CloudTitle>, favorites: Set<String>, signedIn: Boolean, launchable: Set<String>) {
+        fun submit(list: List<CloudTitle>, favorites: Set<String>, signedIn: Boolean, owned: Set<String>) {
             items = list
             favs = favorites
             this.signedIn = signedIn
-            this.launchable = launchable
+            this.owned = owned
             notifyDataSetChanged()
         }
 
@@ -2066,15 +2096,15 @@ class MainActivity : AppCompatActivity() {
             // A watermark, not another row: the cover itself says the account cannot start it.
             val badge = TextView(parent.context).apply {
                 text = t("library.notOwned")
-                textSize = 9.5f
+                textSize = 10f
                 setTypeface(null, Typeface.BOLD)
-                letterSpacing = 0.08f
+                letterSpacing = 0.06f
                 isAllCaps = true
-                setTextColor(Skin.color("#F2F6FC"))
+                setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
                     cornerRadius = dp(6).toFloat()
-                    setColor(Skin.color("#B3000000"))
-                    setStroke(dp(1), Skin.color("#59FFFFFF"))
+                    setColor(0xCC000000.toInt())
+                    setStroke(dp(1), 0x66FFFFFF)
                 }
                 setPadding(dp(6), dp(3), dp(6), dp(3))
                 layoutParams = FrameLayout.LayoutParams(
@@ -2095,7 +2125,7 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
-            val startable = !signedIn || item.productId in launchable
+            val startable = !signedIn || owned.isEmpty() || isOwned(item, owned)
             holder.card.alpha = if (startable) 1f else 0.6f
             holder.badge.visibility = if (startable) View.GONE else View.VISIBLE
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
