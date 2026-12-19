@@ -1,29 +1,198 @@
 package com.openxcloud.ui
 
+import android.content.Context
 import android.graphics.Color
+import android.os.Build
+
+/** The tonal slots Material You draws with, dark scheme. */
+private enum class Tone {
+    BACKGROUND, SURFACE, CONTAINER_LOW, CONTAINER, CONTAINER_HIGH, CONTAINER_HIGHEST,
+    ON_SURFACE, ON_SURFACE_VARIANT, OUTLINE, OUTLINE_VARIANT, PRIMARY, PRIMARY_CONTAINER,
+    ON_PRIMARY_CONTAINER, TERTIARY, ERROR, ERROR_CONTAINER,
+}
+
+/** A dark Material You scheme: from the wallpaper's palette where the platform offers one. */
+private class MaterialPalette(private val tones: Map<Tone, Int>) {
+    fun color(tone: Tone): Int = tones[tone] ?: Color.WHITE
+
+    companion object {
+        fun from(context: Context?): MaterialPalette {
+            if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val resources = context.resources
+                fun system(id: Int): Int? = runCatching { resources.getColor(id, null) }.getOrNull()
+                val accent1 = system(android.R.color.system_accent1_200)
+                val accent2 = system(android.R.color.system_accent2_200)
+                val accent3 = system(android.R.color.system_accent3_200)
+                val neutral1 = listOf(1000, 900, 800, 700, 100, 200, 300, 500).mapNotNull { shade ->
+                    val id = resources.getIdentifier("system_neutral1_$shade", "color", "android")
+                    if (id == 0) null else system(id)
+                }
+                val neutral2 = listOf(700, 200, 500).mapNotNull { shade ->
+                    val id = resources.getIdentifier("system_neutral2_$shade", "color", "android")
+                    if (id == 0) null else system(id)
+                }
+                if (accent1 != null && neutral1.size >= 6) {
+                    return MaterialPalette(
+                        mapOf(
+                            Tone.BACKGROUND to neutral1[1],
+                            Tone.SURFACE to neutral1[1],
+                            Tone.CONTAINER_LOW to neutral1[2],
+                            Tone.CONTAINER to neutral1[2],
+                            Tone.CONTAINER_HIGH to neutral1[3],
+                            Tone.CONTAINER_HIGHEST to (neutral2.firstOrNull() ?: neutral1[3]),
+                            Tone.ON_SURFACE to neutral1[4],
+                            Tone.ON_SURFACE_VARIANT to (neutral2.getOrNull(1) ?: neutral1[5]),
+                            Tone.OUTLINE to (neutral2.getOrNull(2) ?: neutral1[6]),
+                            Tone.OUTLINE_VARIANT to neutral1[3],
+                            Tone.PRIMARY to accent1,
+                            Tone.PRIMARY_CONTAINER to (accent2 ?: accent1),
+                            Tone.ON_PRIMARY_CONTAINER to neutral1[4],
+                            Tone.TERTIARY to (accent3 ?: accent2 ?: accent1),
+                            Tone.ERROR to (
+                                system(resources.getIdentifier("system_error_200", "color", "android"))
+                                    ?: Color.parseColor("#F2B8B5")
+                            ),
+                            Tone.ERROR_CONTAINER to Color.parseColor("#8C1D18"),
+                        ),
+                    )
+                }
+            }
+            return fallback()
+        }
+
+        /** The Material 3 dark baseline, for Android 11 and devices without a wallpaper palette. */
+        fun fallback(): MaterialPalette = MaterialPalette(
+            mapOf(
+                Tone.BACKGROUND to Color.parseColor("#141218"),
+                Tone.SURFACE to Color.parseColor("#141218"),
+                Tone.CONTAINER_LOW to Color.parseColor("#1D1B20"),
+                Tone.CONTAINER to Color.parseColor("#211F26"),
+                Tone.CONTAINER_HIGH to Color.parseColor("#2B2930"),
+                Tone.CONTAINER_HIGHEST to Color.parseColor("#36343B"),
+                Tone.ON_SURFACE to Color.parseColor("#E6E0E9"),
+                Tone.ON_SURFACE_VARIANT to Color.parseColor("#CAC4D0"),
+                Tone.OUTLINE to Color.parseColor("#938F99"),
+                Tone.OUTLINE_VARIANT to Color.parseColor("#49454F"),
+                Tone.PRIMARY to Color.parseColor("#D0BCFF"),
+                Tone.PRIMARY_CONTAINER to Color.parseColor("#4F378B"),
+                Tone.ON_PRIMARY_CONTAINER to Color.parseColor("#EADDFF"),
+                Tone.TERTIARY to Color.parseColor("#EFB8C8"),
+                Tone.ERROR to Color.parseColor("#F2B8B5"),
+                Tone.ERROR_CONTAINER to Color.parseColor("#8C1D18"),
+            ),
+        )
+    }
+}
 
 /**
- * Two looks for the shell: the original deep navy, and a liquid-glass skin whose surfaces are
- * translucent films over a blurred backdrop. Call sites keep naming their classic colour, and in
- * glass mode [color] swaps it for the matching film, border or text tone — that keeps the two
- * palettes in one table instead of scattering conditionals across every screen.
+ * Three looks for the shell: the original deep navy, a liquid-glass skin whose surfaces are
+ * translucent films over a blurred backdrop, and a Material You scheme that pulls its tones from
+ * the wallpaper. Call sites keep naming their classic colour and [color] swaps it for the current
+ * theme's tone, so the palettes stay in one table instead of in every screen.
  */
 object Skin {
 
     var theme: AppTheme = AppTheme.CLASSIC
+        private set
+
+    private var material: MaterialPalette? = null
 
     val glass: Boolean get() = theme == AppTheme.GLASS
+    val materialYou: Boolean get() = theme == AppTheme.MATERIAL_YOU
 
-    fun color(hex: String): Int {
-        if (!glass) return Color.parseColor(hex)
-        return Color.parseColor(films[hex.uppercase()] ?: hex)
+    fun apply(theme: AppTheme, context: Context? = null) {
+        this.theme = theme
+        material = if (theme == AppTheme.MATERIAL_YOU) MaterialPalette.from(context) else null
+    }
+
+    fun color(hex: String): Int = when (theme) {
+        AppTheme.CLASSIC -> Color.parseColor(hex)
+        AppTheme.GLASS -> Color.parseColor(films[hex.uppercase()] ?: hex)
+        AppTheme.MATERIAL_YOU -> materialColor(hex)
     }
 
     /** Extra corner radius for glass surfaces, in dp. */
-    fun corner(radiusDp: Int): Int = if (glass) radiusDp + 6 else radiusDp
+    fun corner(radiusDp: Int): Int = when (theme) {
+        AppTheme.GLASS -> radiusDp + 6
+        AppTheme.MATERIAL_YOU -> radiusDp + 8
+        AppTheme.CLASSIC -> radiusDp
+    }
+
+    private fun materialColor(hex: String): Int {
+        val key = hex.uppercase()
+        val palette = material ?: MaterialPalette.fallback()
+        val tone = roles[key] ?: return Color.parseColor(key)
+        val base = palette.color(tone)
+        val alpha = if (key.length == 9) key.substring(1, 3).toIntOrNull(16) ?: 255 else 255
+        return (base and 0x00FFFFFF) or (alpha shl 24)
+    }
+
+    private val roles: Map<String, Tone> = buildMap {
+        fun assign(hex: String, tone: Tone) {
+            put(hex.uppercase(), tone)
+        }
+        assign("#070B14", Tone.BACKGROUND)
+        put("#080A16", Tone.BACKGROUND)
+        put("#0B1024", Tone.CONTAINER_LOW)
+        put("#0B111C", Tone.CONTAINER_LOW)
+        put("#0B121B", Tone.CONTAINER_LOW)
+        put("#0C121B", Tone.CONTAINER_LOW)
+        put("#0D141D", Tone.CONTAINER_LOW)
+        put("#0D1420", Tone.CONTAINER)
+        put("#0F151F", Tone.CONTAINER)
+        put("#111A26", Tone.CONTAINER)
+        put("#121A2B", Tone.CONTAINER_HIGH)
+        put("#1A2233", Tone.CONTAINER_HIGH)
+        put("#233046", Tone.CONTAINER_HIGHEST)
+        put("#14203A", Tone.CONTAINER_HIGH)
+        put("#14261A", Tone.PRIMARY_CONTAINER)
+        put("#1F3357", Tone.PRIMARY_CONTAINER)
+        put("#1B2431", Tone.OUTLINE_VARIANT)
+        put("#334155", Tone.OUTLINE_VARIANT)
+        put("#57647A", Tone.OUTLINE)
+        put("#5F7188", Tone.ON_SURFACE_VARIANT)
+        put("#6C7A92", Tone.ON_SURFACE_VARIANT)
+        put("#7C8BA1", Tone.ON_SURFACE_VARIANT)
+        put("#8B99AD", Tone.ON_SURFACE_VARIANT)
+        put("#8C97AC", Tone.ON_SURFACE_VARIANT)
+        put("#93A1B6", Tone.ON_SURFACE_VARIANT)
+        put("#94A3B8", Tone.ON_SURFACE_VARIANT)
+        put("#A8B4C7", Tone.ON_SURFACE_VARIANT)
+        put("#C6D0DC", Tone.ON_SURFACE)
+        put("#E2E8F0", Tone.ON_SURFACE)
+        put("#E6ECF5", Tone.ON_SURFACE)
+        put("#E9EFF7", Tone.ON_SURFACE)
+        put("#EEF3F5", Tone.ON_SURFACE)
+        put("#F1F5F9", Tone.ON_SURFACE)
+        put("#F5F8FC", Tone.ON_SURFACE)
+        put("#F8FAFC", Tone.ON_SURFACE)
+        put("#FFFFFF", Tone.ON_SURFACE)
+        put("#7BE33A", Tone.PRIMARY)
+        put("#34D399", Tone.TERTIARY)
+        put("#E7B03B", Tone.TERTIARY)
+        put("#4CC2FF", Tone.PRIMARY)
+        put("#F87171", Tone.ERROR)
+        put("#FCA5A5", Tone.ERROR)
+        put("#E0534D", Tone.ERROR)
+        put("#1F7A3A", Tone.PRIMARY_CONTAINER)
+        put("#14532D", Tone.PRIMARY_CONTAINER)
+        put("#08120A", Tone.CONTAINER_LOW)
+        put("#24161B", Tone.ERROR_CONTAINER)
+        put("#4C1D24", Tone.ERROR_CONTAINER)
+        put("#7F1D1D", Tone.ERROR_CONTAINER)
+        put("#E60B121B", Tone.CONTAINER_HIGH)
+        put("#AA0B121B", Tone.CONTAINER_HIGH)
+        put("#AA0B0F19", Tone.CONTAINER_HIGH)
+        put("#E6101624", Tone.CONTAINER_HIGH)
+        put("#EE0F1522", Tone.CONTAINER_HIGH)
+        put("#CC0B1220", Tone.CONTAINER_HIGH)
+        put("#EE04070C", Tone.BACKGROUND)
+        put("#F504070C", Tone.BACKGROUND)
+        put("#6604070C", Tone.BACKGROUND)
+        put("#8804070C", Tone.BACKGROUND)
+    }
 
     private val films: Map<String, String> = mapOf(
-        // Backdrop and panels
         "#070B14" to "#04060C",
         "#080A16" to "#070B16",
         "#0B1024" to "#070B16",
@@ -40,10 +209,8 @@ object Skin {
         "#14203A" to "#2BFFFFFF",
         "#14261A" to "#338CF06A",
         "#1F3357" to "#47A8D8FF",
-        // Borders
         "#1B2431" to "#33FFFFFF",
         "#334155" to "#38FFFFFF",
-        // Text and icons
         "#57647A" to "#7C8CA4",
         "#5F7188" to "#8FA1B8",
         "#6C7A92" to "#9AACC2",
@@ -58,7 +225,6 @@ object Skin {
         "#E6ECF5" to "#EFF4FB",
         "#E9EFF7" to "#F2F6FC",
         "#EEF3F5" to "#F4F8FD",
-        // Accents and states
         "#7BE33A" to "#8CF06A",
         "#34D399" to "#6BE3B4",
         "#E7B03B" to "#F0BE5A",
@@ -72,7 +238,6 @@ object Skin {
         "#24161B" to "#2A1A22",
         "#4C1D24" to "#57232B",
         "#7F1D1D" to "#8E2B2B",
-        // Stream chrome and scrims: thinner films so the picture shows through
         "#E60B121B" to "#BF1E2634",
         "#AA0B121B" to "#8C1E2634",
         "#AA0B0F19" to "#8C141B29",

@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity() {
         authRepo = AuthRepository(this)
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
-        Skin.theme = settings.theme
+        Skin.apply(settings.theme, this)
         libraryCache = LibraryCache(this)
         favoriteIds = favoritesStore.getAll()
         allTitles = libraryCache.catalog(catalogueKey()).orEmpty()
@@ -1857,6 +1857,10 @@ class MainActivity : AppCompatActivity() {
                 Skin.color(if (focused) "#14261A" else fill),
                 Skin.color(if (focused) "#24161B" else "#0F151F"),
             )
+            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
+        } else if (Skin.materialYou) {
+            cornerRadius = dp(Skin.corner(14)).toFloat()
+            setColor(Skin.color(if (focused) "#14261A" else fill))
             setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
         } else {
             cornerRadius = dp(14).toFloat()

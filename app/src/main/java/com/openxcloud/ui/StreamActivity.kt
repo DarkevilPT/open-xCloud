@@ -105,7 +105,7 @@ class StreamActivity : AppCompatActivity() {
         runCatching { window.setSustainedPerformanceMode(true) }
 
         settings = SettingsStore(this)
-        Skin.theme = settings.theme
+        Skin.apply(settings.theme, this)
         hudVisible = intent?.getBooleanExtra(EXTRA_HUD, true) ?: true
         language = AppLanguage.entries
             .firstOrNull { it.tag == intent?.getStringExtra(EXTRA_LANGUAGE) } ?: AppLanguage.ENGLISH

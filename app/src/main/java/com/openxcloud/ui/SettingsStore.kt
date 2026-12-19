@@ -16,6 +16,8 @@ enum class AppTheme(val key: String, val labelKey: String) {
     CLASSIC("classic", "theme.classic"),
     /** Translucent films, soft borders and a blurred backdrop behind every overlay. */
     GLASS("glass", "theme.glass"),
+    /** Tonal surfaces and accents taken from the device wallpaper on Android 12+. */
+    MATERIAL_YOU("material-you", "theme.materialYou"),
 }
 
 /** How the 16:9 stream is placed on a phone that is taller or narrower than that. */
