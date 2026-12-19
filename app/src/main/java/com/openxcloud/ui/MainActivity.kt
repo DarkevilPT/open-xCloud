@@ -43,7 +43,7 @@ import com.openxcloud.api.AppRelease
 import com.openxcloud.api.CloudTitle
 import com.openxcloud.api.UpdateClient
 import com.openxcloud.api.XCloudApiClient
-import com.openxcloud.api.isNewer
+import com.openxcloud.api.sameVersion
 import com.openxcloud.auth.AuthRepository
 import com.openxcloud.auth.DeviceCodeResponse
 import com.openxcloud.auth.XCloudSessionAuth
@@ -860,7 +860,9 @@ class MainActivity : AppCompatActivity() {
         if (release == null) return settingsRow(channel, "—") {}
         val detail = release.tag + if (release.prerelease) " · " + t("update.beta") else ""
         val installed = AppUpdater.installedVersion(this)
-        if (!isNewer(release.version, installed)) return settingsRow(detail, "✓") {}
+        // Any difference is offered, so the person can move between stable and beta in both
+        // directions; only the build they already run is refused.
+        if (sameVersion(release.version, installed)) return settingsRow(detail, "✓") {}
         return settingsRow(detail, t("update.install")) {
             installRelease(release)
         }
@@ -1339,7 +1341,7 @@ class MainActivity : AppCompatActivity() {
         }
         column.addView(
             TextView(this).apply {
-                text = t("settings.about")
+                text = t("settings.about") + "  ·  v" + AppUpdater.installedVersion(this@MainActivity)
                 textSize = 11f
                 setTextColor(Skin.color("#57647A"))
                 setPadding(dp(4), dp(18), dp(4), dp(8))

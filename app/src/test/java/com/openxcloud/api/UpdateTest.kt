@@ -39,6 +39,14 @@ class UpdateTest {
     }
 
     @Test
+    fun aChannelOffersAnyDifferentBuildSoBothDirectionsWork() {
+        assertTrue(sameVersion("v0.10.3", "0.10.3"))
+        assertTrue(sameVersion("v0.10.3-beta", "0.10.3"))
+        assertFalse(sameVersion("v0.9.1", "0.10.3"))
+        assertFalse(sameVersion("v0.10.4-beta", "0.10.3"))
+    }
+
+    @Test
     fun dottedNumbersCompareAsNumbers() {
         assertTrue(isNewer("v0.10.0", "0.9.9"))
         assertFalse(isNewer("v0.7.0", "0.8.0-beta"))

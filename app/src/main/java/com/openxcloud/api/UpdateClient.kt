@@ -68,7 +68,17 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
     }
 }
 
-/** True when [candidate] is a later build than [installed]; a channel never offers a downgrade. */
+/** True when [tag] and [installed] are the same build, ignoring a `-beta` suffix. */
+fun sameVersion(tag: String, installed: String): Boolean {
+    fun core(raw: String): String = raw.trim()
+        .removePrefix("v")
+        .removePrefix("V")
+        .substringBefore('-')
+        .substringBefore('+')
+    return core(tag) == core(installed)
+}
+
+/** True when [candidate] is a later build than [installed]. */
 fun isNewer(candidate: String, installed: String): Boolean = compareVersions(candidate, installed) > 0
 
 /** Orders `1.10.0` after `1.9.2`, and a beta before the plain release of the same number. */
