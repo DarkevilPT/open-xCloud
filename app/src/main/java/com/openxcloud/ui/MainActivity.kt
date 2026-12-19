@@ -1290,11 +1290,9 @@ class MainActivity : AppCompatActivity() {
         )
         column.addView(
             settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
-                settings.fit = when (settings.fit) {
-                    StreamFit.FIT -> StreamFit.STRETCH
-                    StreamFit.STRETCH -> StreamFit.FILL
-                    StreamFit.FILL -> StreamFit.FIT
-                }
+                settings.fit = StreamFit.entries[
+                    (settings.fit.ordinal + 1) % StreamFit.entries.size
+                ]
                 toggleSettings(true)
             },
         )

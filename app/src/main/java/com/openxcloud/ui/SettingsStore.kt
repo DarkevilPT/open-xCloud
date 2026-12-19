@@ -28,6 +28,8 @@ enum class StreamFit(val labelKey: String) {
     STRETCH("settings.stretch"),
     /** Panel filled, the overflow cropped away. */
     FILL("settings.fill"),
+    /** Panel filled to the very edges, under the display cutout: no margins at all. */
+    MAX("settings.none"),
 }
 
 /**

@@ -2515,6 +2515,7 @@ object Strings {
             "update.failed" to "The update could not be installed",
             "update.allow" to "Allow installs for open-xCloud, then try again",
             "update.empty" to "No release published yet",
+            "settings.none" to "No margins",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2529,6 +2530,7 @@ object Strings {
             "update.failed" to "Não foi possível instalar a atualização",
             "update.allow" to "Permita instalações para o open-xCloud e tente de novo",
             "update.empty" to "Nenhuma versão publicada ainda",
+            "settings.none" to "Sem margens",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2543,6 +2545,7 @@ object Strings {
             "update.failed" to "Não foi possível instalar a atualização",
             "update.allow" to "Permita instalações para o open-xCloud e tente de novo",
             "update.empty" to "Ainda não há versões publicadas",
+            "settings.none" to "Sem margens",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2557,6 +2560,7 @@ object Strings {
             "update.failed" to "No se pudo instalar la actualización",
             "update.allow" to "Permite instalar apps para open-xCloud y vuelve a intentarlo",
             "update.empty" to "Aún no hay versiones publicadas",
+            "settings.none" to "Sin márgenes",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2571,6 +2575,7 @@ object Strings {
             "update.failed" to "No se pudo instalar la actualización",
             "update.allow" to "Permite instalar apps para open-xCloud e inténtalo de nuevo",
             "update.empty" to "Aún no hay versiones publicadas",
+            "settings.none" to "Sin márgenes",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2585,6 +2590,7 @@ object Strings {
             "update.failed" to "La mise à jour n'a pas pu être installée",
             "update.allow" to "Autorisez les installations pour open-xCloud, puis réessayez",
             "update.empty" to "Aucune version publiée pour le moment",
+            "settings.none" to "Sans marges",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2599,6 +2605,7 @@ object Strings {
             "update.failed" to "Das Update konnte nicht installiert werden",
             "update.allow" to "Erlaube Installationen für open-xCloud und versuche es erneut",
             "update.empty" to "Noch keine Version veröffentlicht",
+            "settings.none" to "Ohne Ränder",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2613,6 +2620,7 @@ object Strings {
             "update.failed" to "Impossibile installare l'aggiornamento",
             "update.allow" to "Consenti le installazioni per open-xCloud e riprova",
             "update.empty" to "Nessuna versione pubblicata",
+            "settings.none" to "Senza margini",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -2627,6 +2635,7 @@ object Strings {
             "update.failed" to "De update kon niet worden geïnstalleerd",
             "update.allow" to "Sta installaties voor open-xCloud toe en probeer opnieuw",
             "update.empty" to "Nog geen versie gepubliceerd",
+            "settings.none" to "Geen randen",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -2641,6 +2650,7 @@ object Strings {
             "update.failed" to "Opdateringen kunne ikke installeres",
             "update.allow" to "Tillad installationer for open-xCloud, og prøv igen",
             "update.empty" to "Ingen version udgivet endnu",
+            "settings.none" to "Ingen kanter",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -2655,6 +2665,7 @@ object Strings {
             "update.failed" to "Oppdateringen kunne ikke installeres",
             "update.allow" to "Tillat installasjoner for open-xCloud, og prøv igjen",
             "update.empty" to "Ingen versjon publisert ennå",
+            "settings.none" to "Ingen kanter",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -2669,6 +2680,7 @@ object Strings {
             "update.failed" to "Uppdateringen kunde inte installeras",
             "update.allow" to "Tillåt installationer för open-xCloud och försök igen",
             "update.empty" to "Ingen version publicerad än",
+            "settings.none" to "Inga kanter",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -2683,6 +2695,7 @@ object Strings {
             "update.failed" to "Päivitystä ei voitu asentaa",
             "update.allow" to "Salli asennukset open-xCloudille ja yritä uudelleen",
             "update.empty" to "Ei vielä julkaistuja versioita",
+            "settings.none" to "Ei reunoja",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -2697,6 +2710,7 @@ object Strings {
             "update.failed" to "Nie udało się zainstalować aktualizacji",
             "update.allow" to "Zezwól open-xCloud na instalowanie i spróbuj ponownie",
             "update.empty" to "Brak opublikowanych wersji",
+            "settings.none" to "Bez marginesów",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -2711,6 +2725,7 @@ object Strings {
             "update.failed" to "Aktualizaci se nepodařilo nainstalovat",
             "update.allow" to "Povolte instalace pro open-xCloud a zkuste to znovu",
             "update.empty" to "Zatím žádná publikovaná verze",
+            "settings.none" to "Bez okrajů",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -2725,6 +2740,7 @@ object Strings {
             "update.failed" to "Aktualizáciu sa nepodarilo nainštalovať",
             "update.allow" to "Povoľte inštalácie pre open-xCloud a skúste to znova",
             "update.empty" to "Zatiaľ žiadna publikovaná verzia",
+            "settings.none" to "Bez okrajov",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -2739,6 +2755,7 @@ object Strings {
             "update.failed" to "A frissítést nem sikerült telepíteni",
             "update.allow" to "Engedélyezze a telepítést az open-xCloud számára, majd próbálja újra",
             "update.empty" to "Még nincs közzétett verzió",
+            "settings.none" to "Margók nélkül",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -2753,6 +2770,7 @@ object Strings {
             "update.failed" to "Actualizarea nu a putut fi instalată",
             "update.allow" to "Permite instalările pentru open-xCloud și încearcă din nou",
             "update.empty" to "Nicio versiune publicată încă",
+            "settings.none" to "Fără margini",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -2767,6 +2785,7 @@ object Strings {
             "update.failed" to "Актуализацията не можа да бъде инсталирана",
             "update.allow" to "Разреши инсталации за open-xCloud и опитай отново",
             "update.empty" to "Още няма публикувана версия",
+            "settings.none" to "Без полета",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -2781,6 +2800,7 @@ object Strings {
             "update.failed" to "Ažuriranje nije moguće instalirati",
             "update.allow" to "Dopusti instalacije za open-xCloud i pokušaj ponovno",
             "update.empty" to "Još nema objavljene verzije",
+            "settings.none" to "Bez margina",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -2795,6 +2815,7 @@ object Strings {
             "update.failed" to "Δεν ήταν δυνατή η εγκατάσταση της ενημέρωσης",
             "update.allow" to "Επιτρέψτε εγκαταστάσεις για το open-xCloud και δοκιμάστε ξανά",
             "update.empty" to "Καμία δημοσιευμένη έκδοση ακόμη",
+            "settings.none" to "Χωρίς περιθώρια",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -2809,6 +2830,7 @@ object Strings {
             "update.failed" to "Не удалось установить обновление",
             "update.allow" to "Разрешите установку для open-xCloud и повторите попытку",
             "update.empty" to "Пока нет опубликованных версий",
+            "settings.none" to "Без полей",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -2823,6 +2845,7 @@ object Strings {
             "update.failed" to "Не вдалося встановити оновлення",
             "update.allow" to "Дозвольте встановлення для open-xCloud і спробуйте ще раз",
             "update.empty" to "Ще немає опублікованих версій",
+            "settings.none" to "Без полів",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -2837,6 +2860,7 @@ object Strings {
             "update.failed" to "Güncelleme yüklenemedi",
             "update.allow" to "open-xCloud için yüklemelere izin verin ve tekrar deneyin",
             "update.empty" to "Henüz yayımlanmış sürüm yok",
+            "settings.none" to "Kenarsız",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -2851,6 +2875,7 @@ object Strings {
             "update.failed" to "更新をインストールできませんでした",
             "update.allow" to "open-xCloud のインストールを許可してから、もう一度お試しください",
             "update.empty" to "公開されたリリースはまだありません",
+            "settings.none" to "余白なし",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -2865,6 +2890,7 @@ object Strings {
             "update.failed" to "업데이트를 설치할 수 없습니다",
             "update.allow" to "open-xCloud의 설치를 허용한 후 다시 시도하세요",
             "update.empty" to "아직 공개된 릴리스가 없습니다",
+            "settings.none" to "여백 없음",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -2879,6 +2905,7 @@ object Strings {
             "update.failed" to "无法安装更新",
             "update.allow" to "允许 open-xCloud 安装应用后重试",
             "update.empty" to "尚未发布任何版本",
+            "settings.none" to "无边距",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -2893,6 +2920,7 @@ object Strings {
             "update.failed" to "無法安裝更新",
             "update.allow" to "允許 open-xCloud 安裝應用程式後再試一次",
             "update.empty" to "尚未發布任何版本",
+            "settings.none" to "無邊距",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -2907,6 +2935,7 @@ object Strings {
             "update.failed" to "تعذّر تثبيت التحديث",
             "update.allow" to "اسمح بتثبيت التطبيقات لـ open-xCloud ثم أعد المحاولة",
             "update.empty" to "لا يوجد إصدار منشور بعد",
+            "settings.none" to "بلا هوامش",
         ),
     )
 

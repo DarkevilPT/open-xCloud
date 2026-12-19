@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -23,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.openxcloud.R
 import com.openxcloud.api.XCloudApiClient
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.auth.AuthRepository
@@ -729,27 +731,7 @@ class StreamActivity : AppCompatActivity() {
                 rebuildSessionMenu()
             },
         )
-        sessionMenuOverlay.addView(
-            sessionOption(t("settings.fit"), fit == StreamFit.FIT) {
-                fit = StreamFit.FIT
-                applyVideoFit()
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("settings.stretch"), fit == StreamFit.STRETCH) {
-                fit = StreamFit.STRETCH
-                applyVideoFit()
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("settings.fill"), fit == StreamFit.FILL) {
-                fit = StreamFit.FILL
-                applyVideoFit()
-                rebuildSessionMenu()
-            },
-        )
+        sessionMenuOverlay.addView(buildFitRow())
         sessionMenuOverlay.addView(
             sessionOption(t("stream.controls"), touchControls.visibility == View.VISIBLE) {
                 val show = touchControls.visibility != View.VISIBLE
@@ -799,6 +781,59 @@ class StreamActivity : AppCompatActivity() {
         )
     }
 
+    /** Four glyphs instead of four paragraphs: how the frame should land on the panel. */
+    private fun buildFitRow(): LinearLayout {
+        val icons = mapOf(
+            StreamFit.FIT to R.drawable.ic_fit,
+            StreamFit.STRETCH to R.drawable.ic_stretch,
+            StreamFit.FILL to R.drawable.ic_fill,
+            StreamFit.MAX to R.drawable.ic_nomargins,
+        )
+        val labels = mapOf(
+            StreamFit.FIT to t("settings.fit"),
+            StreamFit.STRETCH to t("settings.stretch"),
+            StreamFit.FILL to t("settings.fill"),
+            StreamFit.MAX to t("settings.none"),
+        )
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(6))
+            for ((mode, iconRes) in icons) {
+                addView(
+                    ImageView(this@StreamActivity).apply {
+                        setImageResource(iconRes)
+                        contentDescription = labels[mode]
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        val selected = fit == mode
+                        imageTintList = android.content.res.ColorStateList.valueOf(
+                            Skin.color(if (selected) "#7BE33A" else "#94A3B8"),
+                        )
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(10).toFloat()
+                            setColor(Skin.color(if (selected) "#14261A" else "#1A2233"))
+                            setStroke(
+                                dp(if (selected) 2 else 1),
+                                Skin.color(if (selected) "#7BE33A" else "#334155"),
+                            )
+                        }
+                        setPadding(dp(9), dp(9), dp(9), dp(9))
+                        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                            leftMargin = dp(4)
+                            rightMargin = dp(4)
+                        }
+                        isClickable = true
+                        setOnClickListener {
+                            fit = mode
+                            applyVideoFit()
+                            rebuildSessionMenu()
+                        }
+                    },
+                )
+            }
+        }
+    }
+
     private fun sessionOption(label: String, active: Boolean, onClick: () -> Unit): TextView =
         TextView(this).apply {
             text = if (active) "\u2713  $label" else "     $label"
@@ -819,7 +854,8 @@ class StreamActivity : AppCompatActivity() {
         val screenWidth = metrics.widthPixels
         val screenHeight = metrics.heightPixels
         val (fittedWidth, fittedHeight) = ScreenFit.fitted(screenWidth, screenHeight)
-        surfaceView.layoutParams = if (fit == StreamFit.FILL) {
+        val fullBleed = fit == StreamFit.FILL || fit == StreamFit.MAX
+        surfaceView.layoutParams = if (fullBleed) {
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -829,8 +865,18 @@ class StreamActivity : AppCompatActivity() {
             FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
         }
         runCatching { surfaceView.requestLayout() }
-        runCatching { webrtcClient?.setScalingType(fill = fit == StreamFit.FILL) }
+        runCatching { webrtcClient?.setScalingType(fill = fullBleed) }
             .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
+        // "No margins" also claims the cutout strip, which the window reserves by default.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (fit == StreamFit.MAX) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+            }
+        }
         // Stretch keeps the frame whole and pulls it to the panel's edges. From Android 10 a
         // SurfaceView is composed in the view hierarchy, so a view transform scales its surface.
         val stretchX = if (fit == StreamFit.STRETCH) screenWidth.toFloat() / fittedWidth else 1f
@@ -841,7 +887,7 @@ class StreamActivity : AppCompatActivity() {
         }
         Diagnostics.event(
             "video fit ${fit.name}: surface " + when (fit) {
-                StreamFit.FILL -> "${screenWidth}x${screenHeight}"
+                StreamFit.FILL, StreamFit.MAX -> "${screenWidth}x${screenHeight}"
                 else -> "${fittedWidth}x${fittedHeight}"
             } + if (fit == StreamFit.STRETCH) " x${"%.2f".format(stretchX)}" else "",
         )
