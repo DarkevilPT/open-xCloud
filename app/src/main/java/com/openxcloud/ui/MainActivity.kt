@@ -2063,7 +2063,30 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(caption)
 
-            return VH(card, img, caption)
+            // A watermark, not another row: the cover itself says the account cannot start it.
+            val badge = TextView(parent.context).apply {
+                text = t("library.notOwned")
+                textSize = 9.5f
+                setTypeface(null, Typeface.BOLD)
+                letterSpacing = 0.08f
+                isAllCaps = true
+                setTextColor(Skin.color("#F2F6FC"))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(6).toFloat()
+                    setColor(Skin.color("#B3000000"))
+                    setStroke(dp(1), Skin.color("#59FFFFFF"))
+                }
+                setPadding(dp(6), dp(3), dp(6), dp(3))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.START,
+                ).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }
+                visibility = View.GONE
+            }
+            card.addView(badge)
+
+            return VH(card, img, caption, badge)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -2073,7 +2096,8 @@ class MainActivity : AppCompatActivity() {
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
             val startable = !signedIn || item.productId in launchable
-            holder.card.alpha = if (startable) 1f else 0.45f
+            holder.card.alpha = if (startable) 1f else 0.6f
+            holder.badge.visibility = if (startable) View.GONE else View.VISIBLE
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
@@ -2103,6 +2127,7 @@ class MainActivity : AppCompatActivity() {
             val card: FrameLayout,
             val image: ImageView,
             val label: TextView,
+            val badge: TextView,
         ) : RecyclerView.ViewHolder(card)
     }
 }
