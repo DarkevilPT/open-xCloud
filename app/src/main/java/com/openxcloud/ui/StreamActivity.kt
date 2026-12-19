@@ -76,6 +76,7 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
     private lateinit var sessionMenuOverlay: LinearLayout
+    private lateinit var confirmOverlay: FrameLayout
     private lateinit var sessionPill: TextView
     private lateinit var touchControls: TouchControlsView
     private lateinit var inputHandler: GamepadInputHandler
@@ -182,7 +183,7 @@ class StreamActivity : AppCompatActivity() {
             try {
                 updateStatus(
                     t("stream.launching").format(titleName),
-                    "${width}x${height} @ ${bitrateKbps / 1000} Mbps  •  ${t("stream.cancel")}",
+                    t("stream.adsNotice") + "  •  " + t("stream.cancel"),
                     showSpinner = true,
                 )
                 val started = System.currentTimeMillis()
@@ -198,7 +199,7 @@ class StreamActivity : AppCompatActivity() {
                     runOnUiThread {
                         updateStatus(
                             t("stream.provisioning"),
-                            "${width}x${height}  •  ${t("stream.cancel")}",
+                            t("stream.adsNotice") + "  •  " + t("stream.cancel"),
                             showSpinner = true,
                         )
                     }
@@ -207,13 +208,9 @@ class StreamActivity : AppCompatActivity() {
                 client.connect(host, gsToken, session.sessionPath)
                 val codec = client.videoCodec.ifBlank { "codec ?" }
                 Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms, codec $codec")
-                if (!exiting) {
-                    updateStatus(
-                        titleName,
-                        "$codec  \u2022  ${width}x${height}  \u2022  ${t("stream.cancel")}",
-                        showSpinner = false,
-                    )
-                }
+                // The technical line (decoder, resolution) belongs in Diagnostics, not on top of
+                // the game: once connected the status card steps aside for the picture.
+                if (!exiting) updateStatus("")
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
@@ -238,6 +235,14 @@ class StreamActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (exiting) return true
+
+        if (::confirmOverlay.isInitialized && confirmOverlay.visibility == View.VISIBLE) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
+                dismissQuitPrompt()
+                return true
+            }
+            return true
+        }
 
         if (menuOverlay.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -279,6 +284,64 @@ class StreamActivity : AppCompatActivity() {
             }
         }
         scope.cancel()
+    }
+
+    private fun askToQuit() {
+        menuOverlay.visibility = View.GONE
+        sessionMenuOverlay.visibility = View.GONE
+        confirmOverlay.removeAllViews()
+        confirmOverlay.addView(buildQuitPrompt())
+        confirmOverlay.visibility = View.VISIBLE
+        confirmOverlay.requestFocus()
+    }
+
+    private fun dismissQuitPrompt() {
+        confirmOverlay.visibility = View.GONE
+        confirmOverlay.removeAllViews()
+    }
+
+    private fun buildQuitPrompt(): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(Skin.corner(16)).toFloat()
+                setColor(Skin.color("#EE0F1522"))
+                setStroke(dp(1), Skin.color("#334155"))
+            }
+            setPadding(dp(28), dp(22), dp(28), dp(20))
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                dp(380),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+        }
+        card.addView(
+            TextView(this).apply {
+                text = t("stream.exitTitle")
+                textSize = 18f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(Skin.color("#F8FAFC"))
+            },
+        )
+        card.addView(
+            TextView(this).apply {
+                text = t("stream.exitMessage")
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setTextColor(Skin.color("#94A3B8"))
+                setPadding(0, dp(6), 0, dp(16))
+            },
+        )
+        card.addView(makeMenuButton(t("stream.exitYes"), destructive = true) {
+            Diagnostics.event("session exit confirmed")
+            dismissQuitPrompt()
+            quitStreamGracefully()
+        })
+        card.addView(makeMenuButton(t("stream.exitNo")) { dismissQuitPrompt() })
+        return card
     }
 
     private fun quitStreamGracefully() {
@@ -360,6 +423,17 @@ class StreamActivity : AppCompatActivity() {
             }
         }
         root.addView(sessionMenuOverlay)
+
+        // Leaving is the one action that cannot be undone, so it asks first.
+        confirmOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Skin.color("#EE04070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
 
         sessionPill = TextView(this).apply {
             text = "\u25be"
@@ -499,10 +573,11 @@ class StreamActivity : AppCompatActivity() {
             toggleMenuOverlay()
         })
         menuOverlay.addView(makeMenuButton(t("stream.quit"), destructive = true) {
-            quitStreamGracefully()
+            askToQuit()
         })
 
         root.addView(menuOverlay)
+        root.addView(confirmOverlay)
         setContentView(root)
     }
 
@@ -693,7 +768,7 @@ class StreamActivity : AppCompatActivity() {
         sessionMenuOverlay.addView(
             sessionOption(t("stream.quit"), false) {
                 Diagnostics.event("quit from the session pill")
-                quitStreamGracefully()
+                askToQuit()
             },
         )
     }
