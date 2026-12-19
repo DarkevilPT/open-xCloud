@@ -74,6 +74,8 @@ class StreamActivity : AppCompatActivity() {
 
     private lateinit var surfaceView: SurfaceViewRenderer
     private lateinit var hudView: TextView
+    private var lastFrameWidth = 0
+    private var lastFrameHeight = 0
     private lateinit var statusCard: LinearLayout
     private lateinit var statusSpinner: ProgressBar
     private lateinit var statusText: TextView
@@ -383,11 +385,36 @@ class StreamActivity : AppCompatActivity() {
                         .append(cutout.right).append(',').append(cutout.bottom)
                 }
             }
+            runCatching {
+                @Suppress("DEPRECATION")
+                val real = android.graphics.Point().also { windowManager.defaultDisplay.getRealSize(it) }
+                append("\nreal=").append(real.x).append("x").append(real.y)
+            }
             append("\nfit=").append(fit.name)
+            append(" box=").append(ScreenFit.fitted(surfaceView.resources.displayMetrics.widthPixels, surfaceView.resources.displayMetrics.heightPixels).let { it.first.toString() + "x" + it.second })
             append(" surface=").append(surfaceView.width).append("x").append(surfaceView.height)
+            val location = IntArray(2)
+            surfaceView.getLocationOnScreen(location)
+            append(" at=").append(location[0]).append(',').append(location[1])
             append(" scale=").append("%.2f".format(surfaceView.scaleX)).append('x')
                 .append("%.2f".format(surfaceView.scaleY))
+            if (::rootView.isInitialized) {
+                append("\nroot=").append(rootView.width).append("x").append(rootView.height)
+            }
+            val decor = window.decorView
+            append(" decor=").append(decor.width).append("x").append(decor.height)
+            val bars = window.decorView.rootWindowInsets
+            if (bars != null) {
+                val system = bars.getInsets(WindowInsetsCompat.Type.systemBars())
+                val cutout = bars.getInsets(WindowInsetsCompat.Type.displayCutout())
+                append(" insets=").append(system.left).append(',').append(system.top).append(',')
+                    .append(system.right).append(',').append(system.bottom)
+                append(" cutout=").append(cutout.left).append(',').append(cutout.top).append(',')
+                    .append(cutout.right).append(',').append(cutout.bottom)
+            }
+            append("\nvideo=").append(lastFrameWidth).append('x').append(lastFrameHeight)
             append(" rotation=").append(windowManager.defaultDisplay.rotation)
+            append(" density=").append("%.2f".format(resources.displayMetrics.density))
         }
         runCatching {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -452,9 +479,11 @@ class StreamActivity : AppCompatActivity() {
             })
         }
         root.addView(surfaceView)
-        applyVideoFit()
-
         rootView = root
+        // The panel's real size is only known once it is laid out, so fit is applied twice: now
+        // with the display metrics, and again against the measured root for the exact edges.
+        applyVideoFit()
+        root.post { if (!exiting) applyVideoFit() }
         buildTouchPad()
 
         // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
@@ -903,13 +932,17 @@ class StreamActivity : AppCompatActivity() {
      */
     private fun applyVideoFit() {
         val metrics = resources.displayMetrics
-        val screenWidth = metrics.widthPixels
-        val screenHeight = metrics.heightPixels
+        // The window is not always as wide as the display reports: a side cutout can leave the
+        // metrics narrower than the view the app is laid out in. The measured root wins once it
+        // exists, so the picture is placed against the pixels that are actually on screen.
+        val laidOut = ::rootView.isInitialized && rootView.width > 0 && rootView.height > 0
+        val screenWidth = if (laidOut) rootView.width else metrics.widthPixels
+        val screenHeight = if (laidOut) rootView.height else metrics.heightPixels
         val (fittedWidth, fittedHeight) = ScreenFit.fitted(screenWidth, screenHeight)
         surfaceView.layoutParams = when (fit) {
             // Pinned to the visible panel rather than MATCH_PARENT: with a cutout the window can be
             // wider than the pixels the user can actually see, and the picture would run off-screen.
-            StreamFit.MAX -> FrameLayout.LayoutParams(screenWidth, screenHeight, Gravity.CENTER)
+            StreamFit.MAX -> FrameLayout.LayoutParams(screenWidth, screenHeight, Gravity.TOP or Gravity.START)
             StreamFit.FILL -> FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -953,6 +986,8 @@ class StreamActivity : AppCompatActivity() {
     }
 
     private fun renderHud(s: StreamStats) {
+        lastFrameWidth = s.width
+        lastFrameHeight = s.height
         val llTag = if (s.lowLatencyActive) "LL:ON" else "LL:OFF"
         val decShort = s.decoderName.ifBlank { "hw" }.take(22)
         val codec = webrtcClient?.videoCodec?.takeIf { it.isNotBlank() }
