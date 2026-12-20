@@ -77,7 +77,8 @@ class MarqueeStrip @JvmOverloads constructor(
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        label.layout(0, paddingTop, label.measuredWidth, height - paddingBottom)
+        // Full height so the label's own centred gravity puts the line in the middle of the strip.
+        label.layout(0, 0, label.measuredWidth, height)
         if (changed) restart()
     }
 

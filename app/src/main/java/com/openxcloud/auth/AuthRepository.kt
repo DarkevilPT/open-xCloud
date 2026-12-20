@@ -435,6 +435,31 @@ class AuthRepository(private val context: Context) {
      * shaped, so it is tried a few ways and the answer is always written to the diagnostics.
      */
     fun fetchProfile(userToken: String, userHash: String) {
+        // The profile service wants a token minted for xboxlive.com itself; the user token is only
+        // accepted for auth.xboxlive.com. This is the one the Xbox apps use.
+        val xsts = runCatching { xstsForXboxLive(userToken) }.getOrNull()
+        if (xsts != null) {
+            val body = runCatching {
+                requestProfile(
+                    "https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,GameDisplayPicRaw",
+                    xsts.first,
+                    xsts.second,
+                    "3",
+                )
+            }.getOrNull()
+            if (body != null) {
+                val (tag, pic) = parseProfile(body)
+                prefs.edit().apply {
+                    if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
+                    if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
+                }.apply()
+                com.openxcloud.diagnostics.Diagnostics.event(
+                    "profile ok (xsts) pic=" + if (pic.isBlank()) "none" else pic.take(70),
+                )
+                if (pic.isNotBlank()) return
+                com.openxcloud.diagnostics.Diagnostics.event("profile body: " + body.take(400))
+            }
+        }
         val attempts = listOf(
             "https://profile.xboxlive.com/users/me/profile/settings" +
                 "?settings=Gamertag,GameDisplayPicRaw" to "2",
@@ -461,6 +486,39 @@ class AuthRepository(private val context: Context) {
             )
             if (pic.isNotBlank()) return
             com.openxcloud.diagnostics.Diagnostics.event("profile body: " + body.take(400))
+        }
+    }
+
+    /** XSTS token for xboxlive.com: what the profile, people and presence services accept. */
+    private fun xstsForXboxLive(userToken: String): Pair<String, String> {
+        val payload = JSONObject().apply {
+            put("Properties", JSONObject().apply {
+                put("SandboxId", "RETAIL")
+                put("UserTokens", JSONArray().put(userToken))
+            })
+            put("RelyingParty", "http://xboxlive.com")
+            put("TokenType", "JWT")
+        }
+        val req = Request.Builder()
+            .url("https://xsts.auth.xboxlive.com/xsts/authorize")
+            .header("x-xbl-contract-version", "1")
+            .header("Origin", "https://www.xbox.com")
+            .header("Referer", "https://www.xbox.com/")
+            .post(payload.toString().toRequestBody(JSON_MEDIA))
+            .build()
+        return http.newCall(req).execute().use { resp ->
+            val txt = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                com.openxcloud.diagnostics.Diagnostics.event("xsts xboxlive failed ${resp.code}")
+                throw IOException("XSTS for xboxlive failed (${resp.code})")
+            }
+            val json = JSONObject(txt)
+            val hash = json.optJSONObject("DisplayClaims")
+                ?.optJSONArray("xui")
+                ?.optJSONObject(0)
+                ?.optString("uhs", "")
+                .orEmpty()
+            json.getString("Token") to hash
         }
     }
 
