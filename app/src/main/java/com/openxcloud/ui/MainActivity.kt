@@ -1460,6 +1460,7 @@ class MainActivity : AppCompatActivity() {
         appendLine("timings=catalogue:" + catalogueMillis + "ms account:" + accountMillis + "ms")
         appendLine("authError=" + lastAuthError.ifBlank { "-" })
         appendLine("titlesError=" + lastAccountError.ifBlank { "-" })
+        appendLine("entitlementSample=" + api.entitlementSample.ifBlank { "-" })
         val crash = com.openxcloud.OpenXCloudApp.last(this@MainActivity)
         appendLine("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
         appendLine("events:")
@@ -1938,7 +1939,8 @@ class MainActivity : AppCompatActivity() {
         titles.forEach { candidate ->
             launchIds[candidate.productId] = candidate.titleId
             if (candidate.isRecent) recents.add(candidate)
-            if (candidate.entitlement == true) {
+            // Owned means either the entitlement flag says yes or the title sits in the library.
+            if (candidate.entitlement == true || candidate.inLibrary == true) {
                 flagged++
                 entitled.add(candidate.productId.lowercase())
                 if (candidate.titleId.isNotBlank()) entitled.add(candidate.titleId.lowercase())

@@ -57,6 +57,7 @@ class LibraryCache(context: Context) {
                     put("publisher", title.publisher)
                     put("cloudPlayable", title.cloudPlayable)
                     title.entitlement?.let { put("entitlement", it) }
+                    title.inLibrary?.let { put("inLibrary", it) }
                 },
             )
         }
@@ -80,6 +81,7 @@ class LibraryCache(context: Context) {
                     publisher = item.optString("publisher", ""),
                     cloudPlayable = item.optBoolean("cloudPlayable", true),
                     entitlement = if (item.has("entitlement")) item.optBoolean("entitlement") else null,
+                    inLibrary = if (item.has("inLibrary")) item.optBoolean("inLibrary") else null,
                 ),
             )
         }

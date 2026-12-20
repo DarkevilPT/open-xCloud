@@ -25,6 +25,8 @@ data class CloudTitle(
     val cloudPlayable: Boolean = true,
     /** The session service's own answer to "can this account start it": null means unknown. */
     val entitlement: Boolean? = null,
+    /** True when the title is already in the account's library, which counts as ownership too. */
+    val inLibrary: Boolean? = null,
 )
 
 data class PlaySessionInfo(
@@ -51,6 +53,11 @@ class XCloudApiClient {
     /** The host that answered the title list, so the stream uses the same one. */
     @Volatile
     var lastWorkingHost: String = ""
+
+    /** The entitlement fields a few titles carried, so Diagnostics can show what the service says. */
+    @Volatile
+    var entitlementSample: String = ""
+        private set
 
     /** Cloud hosts worth trying when the region host does not answer the title list. */
     internal fun libraryHostCandidates(host: String): List<String> {
@@ -116,6 +123,9 @@ class XCloudApiClient {
         if (recentTitles.isNotEmpty()) {
             onPartial?.invoke(recentTitles)
         }
+        entitlementSample = allEntries.take(3).joinToString("; ") { entry ->
+            entry.productId.take(10) + "=" + entry.flags.entries.joinToString(",") { it.key + ":" + it.value }
+        }.take(400)
         val seenProducts = recentEntries.map { it.productId }.toMutableSet()
         val playableOther = allEntries.filter { entry -> seenProducts.add(entry.productId) }
 
@@ -131,6 +141,7 @@ class XCloudApiClient {
                 publisher = meta?.publisher.orEmpty(),
                 cloudPlayable = meta?.xcloudTitleId?.isNotBlank() ?: true,
                 entitlement = e.hasEntitlement,
+                inLibrary = e.inLibrary,
             )
         }.sortedBy { it.name.lowercase() }
 
@@ -196,6 +207,9 @@ class XCloudApiClient {
         val titleId: String,
         val productId: String,
         val hasEntitlement: Boolean?,
+        val inLibrary: Boolean? = null,
+        /** Entitlement-ish fields as the service spelled them, for diagnostics. */
+        val flags: Map<String, String> = emptyMap(),
     )
 
     private data class ProductMeta(
@@ -219,8 +233,28 @@ class XCloudApiClient {
                 item.has("hasEntitlement") -> item.optBoolean("hasEntitlement")
                 else -> null
             }
+            // The service also reports where a title lives (entitlement, inLibrary, userPrograms),
+            // and a title sitting in the library is one the account already owns.
+            val flags = linkedMapOf<String, String>()
+            listOfNotNull(details, item).forEach { source ->
+                val names = source.keys()
+                while (names.hasNext()) {
+                    val name = names.next()
+                    val lower = name.lowercase()
+                    if (!(lower.contains("entitle") || lower.contains("library") ||
+                            lower.contains("owned") || lower.contains("program"))
+                    ) {
+                        continue
+                    }
+                    val value = source.opt(name)?.toString().orEmpty()
+                    if (value.isNotBlank()) flags[name] = value.take(60)
+                }
+            }
+            val inLibrary = flags.entries.firstOrNull { it.key.contains("library", true) }?.let {
+                it.value.equals("true", true) || it.value.contains("library", true)
+            }
             if (titleId.isNotBlank() && productId.isNotBlank()) {
-                out.add(RawTitleEntry(titleId, productId, hasEntitlement))
+                out.add(RawTitleEntry(titleId, productId, hasEntitlement, inLibrary, flags))
             }
         }
         return out
