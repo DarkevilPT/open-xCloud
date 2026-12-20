@@ -58,6 +58,7 @@ class StreamActivity : AppCompatActivity() {
         const val EXTRA_HOST = "host"
         const val EXTRA_GS_TOKEN = "gs_token"
         const val EXTRA_TITLE_ID = "title_id"
+        const val EXTRA_PRODUCT_ID = "product_id"
         const val EXTRA_TITLE_NAME = "title_name"
         const val EXTRA_WIDTH = "width"
         const val EXTRA_HEIGHT = "height"
@@ -102,6 +103,7 @@ class StreamActivity : AppCompatActivity() {
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
     private var exiting = false
+    private var productId = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +126,7 @@ class StreamActivity : AppCompatActivity() {
         host = intent?.getStringExtra(EXTRA_HOST).orEmpty()
         gsToken = intent?.getStringExtra(EXTRA_GS_TOKEN).orEmpty()
         val titleId = intent?.getStringExtra(EXTRA_TITLE_ID).orEmpty()
+        productId = intent?.getStringExtra(EXTRA_PRODUCT_ID).orEmpty()
         val titleName = intent?.getStringExtra(EXTRA_TITLE_NAME).orEmpty()
         val width = intent?.getIntExtra(EXTRA_WIDTH, 1920) ?: 1920
         val height = intent?.getIntExtra(EXTRA_HEIGHT, 1080) ?: 1080
@@ -201,6 +204,7 @@ class StreamActivity : AppCompatActivity() {
                 val started = System.currentTimeMillis()
                 val session = api.startCloudSession(host, gsToken, titleId, width, height)
                 sessionPath = session.sessionPath
+                EntitlementStore(this@StreamActivity).markOwned(productId, titleId)
                 Diagnostics.event("session created ${session.sessionPath} in ${System.currentTimeMillis() - started}ms")
                 api.waitForProvisioned(
                     host = host,
@@ -228,8 +232,16 @@ class StreamActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 if (exiting) return@launch
                 Log.e(TAG, "Stream startup failed", e)
-                Diagnostics.event("stream startup failed: ${e.message}")
-                updateStatus(t("stream.failed"), e.message.orEmpty(), showSpinner = false)
+                val message = e.message.orEmpty()
+                Diagnostics.event("stream startup failed: $message")
+                if (message.contains("NoEntitlement", ignoreCase = true)) {
+                    // The service is the authority on ownership: remember the refusal so the
+                    // library stops offering the title.
+                    EntitlementStore(this@StreamActivity).markBlocked(productId, titleId)
+                    updateStatus(t("stream.noEntitlement"), t("stream.noEntitlementHint"), showSpinner = false)
+                } else {
+                    updateStatus(t("stream.failed"), message, showSpinner = false)
+                }
                 menuOverlay.visibility = View.VISIBLE
             }
         }

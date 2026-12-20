@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var settings: SettingsStore
     private lateinit var libraryCache: LibraryCache
+    private lateinit var entitlements: EntitlementStore
     private val api = XCloudApiClient()
 
     private var sessionAuth: XCloudSessionAuth? = null
@@ -151,6 +152,7 @@ class MainActivity : AppCompatActivity() {
         settings = SettingsStore(this)
         Skin.apply(settings.theme, this)
         libraryCache = LibraryCache(this)
+        entitlements = EntitlementStore(this)
         favoriteIds = favoritesStore.getAll()
         allTitles = libraryCache.catalog(catalogueKey()).orEmpty()
         buildUi()
@@ -216,6 +218,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::grid.isInitialized) applyFilter()
         // Coming back from the stream or the installer: never leave the library blurred.
         refreshBackdropBlur()
     }
@@ -1700,15 +1703,20 @@ class MainActivity : AppCompatActivity() {
         // public shelf and the session service do not always spell a product id the same way, and
         // comparing only one of them badged titles the account can actually start.
         val signedIn = sessionAuth != null
-        val owned = if (signedIn && entitledKeys.isNotEmpty()) entitledKeys else emptySet()
+        val owned = if (signedIn) entitledKeys + entitlements.owned() else emptySet()
+        val blocked = if (signedIn) entitlements.blocked() else emptySet()
         titleAdapter.submit(
             filtered,
             favoriteIds,
             signedIn = signedIn,
             owned = owned,
+            blocked = blocked,
         )
         if (signedIn) {
-            Diagnostics.event("library ${filtered.size} titles, ${filtered.count { !isOwned(it, owned) }} not owned")
+            Diagnostics.event(
+                "library ${filtered.size} titles, " +
+                    "${filtered.count { !isOwned(it, owned) }} not owned, ${blocked.size} refused before",
+            )
         }
         headerStatus.text = if (sessionAuth == null) {
             t("status.notsigned") + "  ·  " + t("library.count").format(allTitles.size)
@@ -1731,6 +1739,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun isOwned(title: CloudTitle, owned: Set<String>): Boolean =
         title.productId.lowercase() in owned || title.titleId.lowercase() in owned
+
+    private fun isBlocked(title: CloudTitle, blocked: Set<String>): Boolean =
+        title.productId.lowercase() in blocked || title.titleId.lowercase() in blocked
 
     private fun paintLink(state: LinkState) {
         link = state
@@ -1803,6 +1814,7 @@ class MainActivity : AppCompatActivity() {
         val quality = settings.quality
         Diagnostics.event("launching ${title.name} (${launchTitleId}) on ${api.lastWorkingHost.ifBlank { auth.host }}")
         val intent = Intent(this, StreamActivity::class.java).apply {
+            putExtra(StreamActivity.EXTRA_PRODUCT_ID, title.productId)
             putExtra(
                 StreamActivity.EXTRA_HOST,
                 api.lastWorkingHost.takeIf { it.isNotBlank() } ?: auth.host,
@@ -2056,15 +2068,23 @@ class MainActivity : AppCompatActivity() {
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
         private var owned: Set<String> = emptySet()
+        private var blocked: Set<String> = emptySet()
 
         fun titleAt(position: Int): CloudTitle? =
             if (position in 0 until items.size) items[position] else null
 
-        fun submit(list: List<CloudTitle>, favorites: Set<String>, signedIn: Boolean, owned: Set<String>) {
+        fun submit(
+            list: List<CloudTitle>,
+            favorites: Set<String>,
+            signedIn: Boolean,
+            owned: Set<String>,
+            blocked: Set<String>,
+        ) {
             items = list
             favs = favorites
             this.signedIn = signedIn
             this.owned = owned
+            this.blocked = blocked
             notifyDataSetChanged()
         }
 
@@ -2143,7 +2163,8 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
-            val startable = !signedIn || owned.isEmpty() || isOwned(item, owned)
+            val startable = !signedIn || owned.isEmpty() ||
+                (isOwned(item, owned) && !isBlocked(item, blocked))
             holder.card.alpha = if (startable) 1f else 0.6f
             holder.badge.visibility = if (startable) View.GONE else View.VISIBLE
             CoverImageLoader.load(scope, holder.image, item.imageUrl)

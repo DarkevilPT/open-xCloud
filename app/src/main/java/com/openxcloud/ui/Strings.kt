@@ -3644,11 +3644,131 @@ object Strings {
             "stream.overlayHint" to "View + Menu يفتح هذه القائمة",
         ),
     )
+    /** What a refusal from the session service means, in the user's own words. */
+    private val refusalWords: Map<String, Map<String, String>> = mapOf(
+        "en" to mapOf(
+            "stream.noEntitlement" to "This game is not in your library",
+            "stream.noEntitlementHint" to "Your account does not own it. Buy it on the Microsoft Store, or use an account that has it on Game Pass, and it will start normally.",
+        ),
+        "pt-BR" to mapOf(
+            "stream.noEntitlement" to "Você não possui este jogo",
+            "stream.noEntitlementHint" to "Sua conta não o possui. Compre na Microsoft Store, ou use uma conta que o tenha no Game Pass, e ele inicia normalmente.",
+        ),
+        "pt-PT" to mapOf(
+            "stream.noEntitlement" to "Não tens este jogo",
+            "stream.noEntitlementHint" to "A tua conta não o possui. Compra-o na Microsoft Store, ou usa uma conta que o tenha no Game Pass, e ele inicia normalmente.",
+        ),
+        "es-ES" to mapOf(
+            "stream.noEntitlement" to "No tienes este juego",
+            "stream.noEntitlementHint" to "Tu cuenta no lo posee. Cómpralo en Microsoft Store o usa una cuenta que lo tenga en Game Pass y se iniciará con normalidad.",
+        ),
+        "es-MX" to mapOf(
+            "stream.noEntitlement" to "No tienes este juego",
+            "stream.noEntitlementHint" to "Tu cuenta no lo tiene. Cómpralo en Microsoft Store o usa una cuenta que lo tenga en Game Pass y se iniciará con normalidad.",
+        ),
+        "fr" to mapOf(
+            "stream.noEntitlement" to "Vous ne possédez pas ce jeu",
+            "stream.noEntitlementHint" to "Votre compte ne le possède pas. Achetez-le sur le Microsoft Store, ou utilisez un compte qui l'a dans le Game Pass, et il se lancera normalement.",
+        ),
+        "de" to mapOf(
+            "stream.noEntitlement" to "Du besitzt dieses Spiel nicht",
+            "stream.noEntitlementHint" to "Dein Konto besitzt es nicht. Kaufe es im Microsoft Store oder nutze ein Konto, das es im Game Pass hat — dann startet es normal.",
+        ),
+        "it" to mapOf(
+            "stream.noEntitlement" to "Non possiedi questo gioco",
+            "stream.noEntitlementHint" to "Il tuo account non lo possiede. Acquistalo su Microsoft Store, oppure usa un account che lo ha nel Game Pass, e si avvierà normalmente.",
+        ),
+        "nl" to mapOf(
+            "stream.noEntitlement" to "Je bezit dit spel niet",
+            "stream.noEntitlementHint" to "Je account bezit het niet. Koop het in de Microsoft Store, of gebruik een account dat het in Game Pass heeft, dan start het normaal.",
+        ),
+        "da" to mapOf(
+            "stream.noEntitlement" to "Du ejer ikke dette spil",
+            "stream.noEntitlementHint" to "Din konto ejer det ikke. Køb det i Microsoft Store, eller brug en konto der har det i Game Pass, så starter det normalt.",
+        ),
+        "nb" to mapOf(
+            "stream.noEntitlement" to "Du eier ikke dette spillet",
+            "stream.noEntitlementHint" to "Kontoen din eier det ikke. Kjøp det i Microsoft Store, eller bruk en konto som har det i Game Pass, så starter det normalt.",
+        ),
+        "sv" to mapOf(
+            "stream.noEntitlement" to "Du äger inte det här spelet",
+            "stream.noEntitlementHint" to "Ditt konto äger det inte. Köp det i Microsoft Store, eller använd ett konto som har det i Game Pass, så startar det normalt.",
+        ),
+        "fi" to mapOf(
+            "stream.noEntitlement" to "Et omista tätä peliä",
+            "stream.noEntitlementHint" to "Tilisi ei omista sitä. Osta se Microsoft Storesta tai käytä tiliä, jolla se on Game Passissa, niin se käynnistyy normaalisti.",
+        ),
+        "pl" to mapOf(
+            "stream.noEntitlement" to "Nie posiadasz tej gry",
+            "stream.noEntitlementHint" to "Twoje konto jej nie posiada. Kup ją w Microsoft Store lub użyj konta, które ma ją w Game Pass, a uruchomi się normalnie.",
+        ),
+        "cs" to mapOf(
+            "stream.noEntitlement" to "Tuto hru nevlastníte",
+            "stream.noEntitlementHint" to "Váš účet ji nevlastní. Kupte ji v Microsoft Store, nebo použijte účet, který ji má v Game Pass, a spustí se normálně.",
+        ),
+        "sk" to mapOf(
+            "stream.noEntitlement" to "Túto hru nevlastníte",
+            "stream.noEntitlementHint" to "Váš účet ju nevlastní. Kúpte ju v Microsoft Store alebo použite účet, ktorý ju má v Game Pass, a spustí sa normálne.",
+        ),
+        "hu" to mapOf(
+            "stream.noEntitlement" to "Nem a tiéd ez a játék",
+            "stream.noEntitlementHint" to "A fiókod nem birtokolja. Vásárold meg a Microsoft Store-ban, vagy használj olyan fiókot, amelynél benne van a Game Passban, és normálisan elindul.",
+        ),
+        "ro" to mapOf(
+            "stream.noEntitlement" to "Nu deții acest joc",
+            "stream.noEntitlementHint" to "Contul tău nu îl deține. Cumpără-l din Microsoft Store sau folosește un cont care îl are în Game Pass și va porni normal.",
+        ),
+        "bg" to mapOf(
+            "stream.noEntitlement" to "Не притежавате тази игра",
+            "stream.noEntitlementHint" to "Акаунтът ви не я притежава. Купете я от Microsoft Store или използвайте акаунт, който я има в Game Pass, и тя ще стартира нормално.",
+        ),
+        "hr" to mapOf(
+            "stream.noEntitlement" to "Ne posjedujete ovu igru",
+            "stream.noEntitlementHint" to "Vaš račun je ne posjeduje. Kupite je u Microsoft Storeu ili upotrijebite račun koji je ima u Game Passu i pokrenut će se normalno.",
+        ),
+        "el" to mapOf(
+            "stream.noEntitlement" to "Δεν σας ανήκει αυτό το παιχνίδι",
+            "stream.noEntitlementHint" to "Ο λογαριασμός σας δεν το κατέχει. Αγοράστε το από το Microsoft Store ή χρησιμοποιήστε λογαριασμό που το έχει στο Game Pass και θα ξεκινήσει κανονικά.",
+        ),
+        "ru" to mapOf(
+            "stream.noEntitlement" to "У вас нет этой игры",
+            "stream.noEntitlementHint" to "Ваша учётная запись её не приобрела. Купите её в Microsoft Store или используйте учётную запись, у которой она есть в Game Pass, и игра запустится как обычно.",
+        ),
+        "uk" to mapOf(
+            "stream.noEntitlement" to "У вас немає цієї гри",
+            "stream.noEntitlementHint" to "Ваш обліковий запис її не придбав. Придбайте її в Microsoft Store або скористайтеся обліковим записом, який має її в Game Pass, і гра запуститься як звичайно.",
+        ),
+        "tr" to mapOf(
+            "stream.noEntitlement" to "Bu oyuna sahip değilsiniz",
+            "stream.noEntitlementHint" to "Hesabınız bu oyuna sahip değil. Microsoft Store'dan satın alın ya da Game Pass'te bu oyunu içeren bir hesap kullanın; normal şekilde başlayacaktır.",
+        ),
+        "ja" to mapOf(
+            "stream.noEntitlement" to "このゲームを所有していません",
+            "stream.noEntitlementHint" to "このアカウントは所有していません。Microsoft Store で購入するか、Game Pass に対応しているアカウントでサインインすると通常どおり起動します。",
+        ),
+        "ko" to mapOf(
+            "stream.noEntitlement" to "이 게임을 소유하고 있지 않습니다",
+            "stream.noEntitlementHint" to "이 계정이 소유하지 않았습니다. Microsoft Store에서 구매하거나 Game Pass에 포함된 계정을 사용하면 정상적으로 시작됩니다.",
+        ),
+        "zh-Hans" to mapOf(
+            "stream.noEntitlement" to "你未拥有此游戏",
+            "stream.noEntitlementHint" to "此账户未拥有该游戏。请在 Microsoft Store 购买，或改用 Game Pass 中包含该游戏的账户，即可正常启动。",
+        ),
+        "zh-Hant" to mapOf(
+            "stream.noEntitlement" to "你未擁有此遊戲",
+            "stream.noEntitlementHint" to "此帳戶未擁有該遊戲。請在 Microsoft Store 購買，或改用 Game Pass 中包含該遊戲的帳戶，即可正常啟動。",
+        ),
+        "ar" to mapOf(
+            "stream.noEntitlement" to "أنت لا تملك هذه اللعبة",
+            "stream.noEntitlementHint" to "حسابك لا يملكها. اشترِها من Microsoft Store أو استخدم حسابًا يضمها في Game Pass، وستبدأ بشكل طبيعي.",
+        ),
+    )
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
         table + (updateWords[tag] ?: updateWords.getValue("en")) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
             (playWords[tag] ?: playWords.getValue("en")) +
-            (statusWords[tag] ?: statusWords.getValue("en"))
+            (statusWords[tag] ?: statusWords.getValue("en")) +
+            (refusalWords[tag] ?: refusalWords.getValue("en"))
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()
