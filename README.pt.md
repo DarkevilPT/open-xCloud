@@ -22,7 +22,7 @@ descodificador de hardware do dispositivo e envia o input do comando pelo canal 
 Inicias sessão uma vez com um código da Microsoft, navegas na tua biblioteca na nuvem, carregas em
 Jogar e jogas com um comando, teclado e rato, ou com os controlos no ecrã.
 
-<p align="center"><img src="docs/media/session-menu.png" alt="Menu de sessão sobre um jogo a correr" width="820"></p>
+<p align="center"><img src="docs/media/hero.png" alt="O open-xCloud num telemóvel e em sessão" width="1100"></p>
 
 ## A história breve
 
@@ -34,12 +34,10 @@ Jogar e jogas com um comando, teclado e rato, ou com os controlos no ecrã.
 Android: a mesma biblioteca na nuvem, os mesmos jogos, a mesma conta — sem um separador de browser,
 sem um Chromebook ou um PC pelo meio.
 
-**Quanto custa, em termos simples.** O nível gratuito da Xbox permite jogar alguns jogos free-to-play
-na nuvem em sessões curtas com anúncios, cerca de 30 minutos de cada vez. Para sessões mais longas e
-o catálogo completo é preciso o Xbox Game Pass Ultimate, à volta de $11 por mês no momento em que isto
-foi escrito — os preços mudam, por isso confirma o valor atual na Microsoft antes de subscrever.
-**O open-xCloud em si é gratuito e será sempre:** não tem anúncios, não faz tracking, não tem compras
-e nunca te pede dinheiro por nada. A subscrição, se a quiseres ter, é um assunto entre ti e a
+**Quanto custa, em termos simples.** O Xbox Cloud Gaming assenta no Xbox Game Pass Ultimate, à volta
+de $11 por mês no momento em que isto foi escrito — os preços mudam, por isso confirma o valor atual
+na Microsoft. Os jogos free-to-play e os que já tens podem ser transmitidos sem ele. **O open-xCloud
+em si é gratuito e será sempre**, e a subscrição, se a quiseres ter, é um assunto entre ti e a
 Microsoft.
 
 ## Instalação
@@ -77,8 +75,10 @@ pacote antigo.
   lista de jogos do serviço de sessão é juntada, por isso tudo o que a tua conta pode transmitir —
   incluindo títulos que a prateleira pública não tem — aparece também, com os teus jogos recentes
   primeiro.
-- **Arte de capa** em cache com pouco peso em memória, pesquisa, filtros e favoritos locais, com os
-  jogos que a conta não pode iniciar esbatidos em vez de escondidos.
+- **Arte de capa** em cache com pouco peso em memória, pesquisa, filtros e favoritos locais.
+- **Posse num relance.** Cada capa diz o que te custa jogar: nada se o título é teu ou é grátis, um
+  selo verde **Game Pass** quando a subscrição o cobre, um selo **Comprar** quando não cobre, e o
+  estado esbatido **Não possui** só depois de o serviço recusar mesmo um arranque desta conta.
 - **Streaming nativo.** O `libwebrtc` desenha diretamente num `SurfaceView` através de um
   descodificador de hardware `MediaCodec`, com flags de baixa latência e hooks do fabricante quando o
   dispositivo os oferece — sem elemento `<video>` do Chromium no caminho.
@@ -117,40 +117,16 @@ pacote antigo.
 
 ## Ecrãs
 
-| Em sessão | O menu da sessão |
-| --- | --- |
-| ![Jogo com o painel de controlos no ecrã](docs/media/session-gameplay.png) | ![Menu da sessão com ajuste e controlos](docs/media/session-menu.png) |
-
-O clipe abaixo é de uma sessão real num telemóvel, não é uma maquete.
-
-<p align="center"><img src="docs/media/screen-fit.gif" alt="Uma sessão gravada a mostrar o painel de controlos e o menu de ajuste" width="820"></p>
-
-## Problemas conhecidos
-
-> **Isto está em desenvolvimento.** O open-xCloud é um cliente de hobby que cresce a partir do que
-> realmente falha em dispositivos reais. Conta com arestas entre versões.
-
-- **Ajuste de imagem e tamanhos de ecrã.** A forma como um stream se mapeia nos diferentes formatos
-  de telemóvel, tablet e TV ainda está a ser afinada. Um dispositivo pode ficar com barras, cortar
-  ligeiramente, ou precisar de escolher **Ajustar**, **Esticar** ou **Preencher** à mão no menu da
-  sessão para ficar correto; rodar o ecrã a meio da sessão ou arrancar num painel invulgar pode deixar
-  a imagem com a forma errada até a sessão reiniciar. O clipe em [Ecrãs](#ecrãs) mostra isto a ser
-  trabalhado num telemóvel.
-- **Os descodificadores de hardware variam.** A negociação de codec e resolução depende do
-  descodificador do dispositivo (alguns anunciam HEVC e depois recusam 1080p). A app recorre a H.264,
-  mas um descodificador teimoso pode precisar de um segundo Jogar.
-- **Assinatura.** As versões são assinadas com uma única chave do projeto para que as atualizações se
-  instalem no lugar. Uma versão de outra assinatura não pode ser instalada por cima desta, e o ecrã
-  Atualizar app diz isso mesmo.
-- **As atualizações precisam do GitHub.** O atualizador da app chama a API do GitHub. Em redes que a
-  bloqueiem, o ecrã de atualização reporta a falha em vez de ficar pendurado, e o APK pode sempre ser
-  instalado à mão.
-- **Nem todos os jogos se comportam.** Alguns jogos mostram o seu próprio convite da Xbox Guide ou
-  exigem um layout de input específico; reporta o título com os diagnósticos.
-
-Encontraste outra coisa? Abre uma [issue](https://github.com/DarkevilPT/open-xCloud/issues) com o
-modelo do dispositivo, a versão do Android e o texto dos diagnósticos de **Definições › Diagnósticos
-› Partilhar diagnóstico**.
+<table>
+<tr>
+<td width="34%" align="center"><img src="docs/media/library.png" alt="A biblioteca"><br><b>A parede</b><br>Capas quadradas, as tuas tabs, o ponto de ligação.</td>
+<td width="66%" align="center"><img src="docs/media/session-gameplay.png" alt="Uma sessão a correr"><br><b>A sessão</b><br>Imersiva, com o painel e telemetria ao vivo.</td>
+</tr>
+<tr>
+<td width="34%" align="center"><img src="docs/media/session-menu.png" alt="O menu da sessão"><br><b>O menu</b><br>Ajuste, controlos, estatísticas, sair.</td>
+<td width="66%" align="center"><img src="docs/media/screen-fit.gif" alt="Uma sessão gravada"><br><b>Gravado num telemóvel</b><br>Não é maquete: uma sessão real, com painel, estatísticas e menu.</td>
+</tr>
+</table>
 
 ## Aviso
 

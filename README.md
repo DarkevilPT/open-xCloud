@@ -33,12 +33,10 @@ That gap is what this project closes. open-xCloud gives the browser experience a
 home: the same cloud library, the same titles, the same account — without a browser tab, a
 Chromebook or a PC in the middle.
 
-**What it costs, in plain terms.** Xbox's free tier lets you play a handful of free-to-play cloud
-titles in short sessions with ads, roughly 30 minutes at a time. For longer sessions and the full
-cloud catalogue you need Xbox Game Pass Ultimate, around $11 a month at the time of writing — prices
-change, so check Microsoft's current price before subscribing. **open-xCloud itself is free and
-always will be:** it contains no ads, no tracking and no purchases, and it never asks you to pay for
-anything. The subscription, if you choose to have one, is between you and Microsoft.
+**What it costs, in plain terms.** Xbox Cloud Gaming runs on Xbox Game Pass Ultimate, around $11 a
+month at the time of writing — prices change, so check Microsoft's current price. Free-to-play
+titles and games you already own can be streamed without it. **open-xCloud itself is free and
+always will be**, and the subscription, if you choose to have one, is between you and Microsoft.
 
 ## Contents
 
@@ -46,7 +44,6 @@ anything. The subscription, if you choose to have one, is between you and Micros
 - [Install](#install)
 - [Features](#features)
 - [Screens](#screens)
-- [Known issues](#known-issues)
 - [Disclaimer](#disclaimer)
 - [Requirements](#requirements)
 - [Build](#build)
@@ -88,8 +85,11 @@ old package.
   cloud shelf (300+ titles, each with its xCloud title id). After signing in, the session service's
   own title list is merged in, so anything your account can stream — including titles the public
   shelf does not carry — appears too, with your recently played ones pinned first.
-- **Cover art** cached at low memory cost, search, filters and local favourites, tiles that this
-  account cannot start dimmed rather than hidden.
+- **Cover art** cached at low memory cost, search, filters and local favourites.
+- **Ownership at a glance.** Every cover shows what it costs you to play: nothing for a title you own
+  or one that is free, a green **Game Pass** badge when the subscription covers it, a **Buy** badge
+  when it does not, and the dimmed **Not owned** state only after the service has actually refused a
+  launch for this account.
 - **Native streaming.** `libwebrtc` renders straight onto a `SurfaceView` through a hardware
   `MediaCodec` decoder, with low-latency flags and vendor hooks where the device offers them — no
   Chromium `<video>` element in the path.
@@ -128,37 +128,18 @@ old package.
 
 ## Screens
 
-| In a session | The session menu |
-| --- | --- |
-| ![Gameplay with the on-screen pad](docs/media/session-gameplay.png) | ![Session menu with fit and controls options](docs/media/session-menu.png) |
+<p align="center"><img src="docs/media/hero.png" alt="open-xCloud on a phone and in a session" width="1100"></p>
 
-The clip below is from a real phone session, not a mockup.
-
-<p align="center"><img src="docs/media/screen-fit.gif" alt="A recorded session showing the on-screen pad and the fit menu" width="820"></p>
-
-## Known issues
-
-> **This is a work in progress.** open-xCloud is a hobby client that grows from what actually breaks
-> on real devices. Expect rough edges between releases.
-
-- **Screen fit and panel sizes.** How a stream maps onto different phone, tablet and TV aspect ratios
-  is still being tuned. A device may letterbox, crop slightly, or need **Fit**, **Stretch** or
-  **Fill** picked by hand from the session menu before it looks right; rotating mid-session or
-  starting on an unusual panel can leave the picture at the wrong shape until the session restarts.
-  The clip in [Screens](#screens) shows this being worked through on a phone.
-- **Hardware decoders vary.** Codec and resolution negotiation depends on the device's decoder
-  (some advertise HEVC and then refuse 1080p). The app falls back to H.264, but a stubborn decoder
-  may need a second Play.
-- **Signing.** Releases are signed with one project key so updates install in place. A build from a
-  different signature cannot be installed over this one, and the Update screen will say so.
-- **Updates need GitHub.** The in-app updater calls the GitHub API. On networks that block it, the
-  update screen reports the failure instead of hanging, and the APK can always be sideloaded.
-- **Not every title behaves.** Some games send their own Xbox Guide prompt or require a specific
-  input layout; report the title with its diagnostics.
-
-Found something else? Open an [issue](https://github.com/DarkevilPT/open-xCloud/issues) with the
-device model, Android version and the diagnostics text from **Settings › Diagnostics › Share
-diagnostics**.
+<table>
+<tr>
+<td width="34%" align="center"><img src="docs/media/library.png" alt="The library"><br><b>The wall</b><br>Square covers, your tabs, a connection dot.</td>
+<td width="66%" align="center"><img src="docs/media/session-gameplay.png" alt="A running session"><br><b>The session</b><br>Immersive, with the pad and live telemetry.</td>
+</tr>
+<tr>
+<td width="34%" align="center"><img src="docs/media/session-menu.png" alt="The session menu"><br><b>The menu</b><br>Fit, controls, stats, exit.</td>
+<td width="66%" align="center"><img src="docs/media/screen-fit.gif" alt="A recorded session"><br><b>Recorded on a phone</b><br>Not a mockup: a real session, pad, stats and fit menu.</td>
+</tr>
+</table>
 
 ## Disclaimer
 
