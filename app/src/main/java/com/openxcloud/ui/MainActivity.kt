@@ -117,6 +117,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
     /** Collapsed by default: the settings page shows categories, not every row. */
+    private var sistemaVisible = false
     private var controlsVisible = false
     private var streamingVisible = false
     private lateinit var appMenuOverlay: FrameLayout
@@ -1318,47 +1319,61 @@ class MainActivity : AppCompatActivity() {
             },
         )
         column.addView(
-            settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
-                toggleSettings(false)
-                toggleUpdate(true)
+            settingsRow(
+                t("settings.system"),
+                if (sistemaVisible) t("settings.hide") else t("settings.show"),
+            ) {
+                sistemaVisible = !sistemaVisible
+                toggleSettings(true)
             },
         )
-        column.addView(
-            settingsDropdown(
-                key = "theme",
-                label = t("settings.theme"),
-                value = t(settings.theme.labelKey),
-                options = AppTheme.entries.map { it.key to t(it.labelKey) },
-                selected = settings.theme.key,
-            ) { key ->
-                settings.theme = AppTheme.entries.first { it.key == key }
-                recreate()
-            },
-        )
-        column.addView(
-            settingsRow(t("settings.language"), settings.language.label) {
-                toggleSettings(false)
-                toggleLanguagePicker(true)
-            },
-        )
-        column.addView(
-            settingsDropdown(
-                key = "market",
-                label = t("settings.market"),
-                value = marketLabel(),
-                options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE", "MX", "IT", "JP", "KR")
-                    .map { code -> code to (if (code == "auto") t("settings.region.auto") else code) },
-                selected = settings.market,
-            ) { code ->
-                settings.market = code
-                loadCatalogue()
-            },
-        )
+        if (sistemaVisible) {
+            column.addView(
+                settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
+                    toggleSettings(false)
+                    toggleUpdate(true)
+                },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "theme",
+                    label = t("settings.theme"),
+                    value = t(settings.theme.labelKey),
+                    options = AppTheme.entries.map { it.key to t(it.labelKey) },
+                    selected = settings.theme.key,
+                ) { key ->
+                    settings.theme = AppTheme.entries.first { it.key == key }
+                    recreate()
+                },
+            )
+            column.addView(
+                settingsRow(t("settings.language"), settings.language.label) {
+                    toggleSettings(false)
+                    toggleLanguagePicker(true)
+                },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "market",
+                    label = t("settings.market"),
+                    value = marketLabel(),
+                    options = listOf("auto", "US", "GB", "PT", "BR", "ES", "FR", "DE", "MX", "IT", "JP", "KR")
+                        .map { code -> code to (if (code == "auto") t("settings.region.auto") else code) },
+                    selected = settings.market,
+                ) { code ->
+                    settings.market = code
+                    loadCatalogue()
+                },
+            )
+        }
 
         // On-screen controls: the category stays closed until it is asked for, so the handful of
         // rows a session never needs stays out of the way.
         column.addView(
-            categoryRow(t("settings.controls"), controlsVisible) {
+            settingsRow(
+                t("settings.controls"),
+                if (controlsVisible) t("settings.hide") else t("settings.show"),
+            ) {
                 controlsVisible = !controlsVisible
                 toggleSettings(true)
             },
@@ -1474,7 +1489,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         column.addView(
-            categoryRow(t("settings.stream"), streamingVisible) {
+            settingsRow(
+                t("settings.stream"),
+                if (streamingVisible) t("settings.hide") else t("settings.show"),
+            ) {
                 streamingVisible = !streamingVisible
                 toggleSettings(true)
             },
