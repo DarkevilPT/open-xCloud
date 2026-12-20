@@ -11,48 +11,76 @@ private enum class Tone {
     ON_PRIMARY_CONTAINER, TERTIARY, ERROR, ERROR_CONTAINER,
 }
 
-/** A dark Material You scheme: from the wallpaper's palette where the platform offers one. */
+/**
+ * A dark Material You scheme, built from the wallpaper's tonal palette.
+ *
+ * The tones are picked by number rather than by feel: surfaces step up through the neutral ramp so
+ * a card still reads as a card on top of another, and everything drawn on them comes from the
+ * light end of the ramp. Accents are the light tones of the wallpaper's own colour, which is what
+ * keeps text legible on a dark background.
+ */
 private class MaterialPalette(private val tones: Map<Tone, Int>) {
     fun color(tone: Tone): Int = tones[tone] ?: Color.WHITE
 
     companion object {
+        private fun blend(from: Int, to: Int, amount: Float): Int {
+            val t = amount.coerceIn(0f, 1f)
+            fun channel(shift: Int): Int {
+                val a = (from shr shift) and 0xFF
+                val b = (to shr shift) and 0xFF
+                return (a + (b - a) * t).toInt().coerceIn(0, 255)
+            }
+            return Color.argb(channel(24), channel(16), channel(8), channel(0))
+        }
+
         fun from(context: Context?): MaterialPalette {
             if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val resources = context.resources
-                fun system(id: Int): Int? = runCatching { resources.getColor(id, null) }.getOrNull()
-                val accent1 = system(android.R.color.system_accent1_200)
-                val accent2 = system(android.R.color.system_accent2_200)
-                val accent3 = system(android.R.color.system_accent3_200)
-                val neutral1 = listOf(1000, 900, 800, 700, 100, 200, 300, 500).mapNotNull { shade ->
-                    val id = resources.getIdentifier("system_neutral1_$shade", "color", "android")
-                    if (id == 0) null else system(id)
+                fun tone(group: String, shade: Int): Int? {
+                    val id = resources.getIdentifier("system_${group}_$shade", "color", "android")
+                    if (id == 0) return null
+                    return runCatching { resources.getColor(id, null) }.getOrNull()
                 }
-                val neutral2 = listOf(700, 200, 500).mapNotNull { shade ->
-                    val id = resources.getIdentifier("system_neutral2_$shade", "color", "android")
-                    if (id == 0) null else system(id)
-                }
-                if (accent1 != null && neutral1.size >= 6) {
+                val accent = tone("accent1", 80) ?: tone("accent1", 100) ?: tone("accent1", 200)
+                val accentDim = tone("accent1", 700) ?: tone("accent1", 600)
+                val neutral900 = tone("neutral1", 900)
+                val neutral800 = tone("neutral1", 800)
+                val neutral700 = tone("neutral1", 700)
+                val neutral600 = tone("neutral1", 600)
+                val neutral200 = tone("neutral1", 200)
+                val neutral100 = tone("neutral1", 100)
+                val accent2 = tone("accent2", 200)
+                val accent3 = tone("accent3", 100) ?: tone("accent3", 200)
+                if (accent != null && neutral900 != null && neutral800 != null &&
+                    neutral100 != null && neutral200 != null
+                ) {
+                    val surface = blend(neutral900, neutral800, 0.35f)
                     return MaterialPalette(
                         mapOf(
-                            Tone.BACKGROUND to neutral1[1],
-                            Tone.SURFACE to neutral1[1],
-                            Tone.CONTAINER_LOW to neutral1[2],
-                            Tone.CONTAINER to neutral1[2],
-                            Tone.CONTAINER_HIGH to neutral1[3],
-                            Tone.CONTAINER_HIGHEST to (neutral2.firstOrNull() ?: neutral1[3]),
-                            Tone.ON_SURFACE to neutral1[4],
-                            Tone.ON_SURFACE_VARIANT to (neutral2.getOrNull(1) ?: neutral1[5]),
-                            Tone.OUTLINE to (neutral2.getOrNull(2) ?: neutral1[6]),
-                            Tone.OUTLINE_VARIANT to neutral1[3],
-                            Tone.PRIMARY to accent1,
-                            Tone.PRIMARY_CONTAINER to (accent2 ?: accent1),
-                            Tone.ON_PRIMARY_CONTAINER to neutral1[4],
-                            Tone.TERTIARY to (accent3 ?: accent2 ?: accent1),
-                            Tone.ERROR to (
-                                system(resources.getIdentifier("system_error_200", "color", "android"))
-                                    ?: Color.parseColor("#F2B8B5")
+                            Tone.BACKGROUND to neutral900,
+                            Tone.SURFACE to surface,
+                            Tone.CONTAINER_LOW to blend(surface, neutral700 ?: neutral800, 0.35f),
+                            Tone.CONTAINER to blend(surface, neutral700 ?: neutral800, 0.6f),
+                            Tone.CONTAINER_HIGH to (neutral700 ?: neutral800),
+                            Tone.CONTAINER_HIGHEST to blend(
+                                neutral700 ?: neutral800,
+                                neutral600 ?: neutral800,
+                                0.6f,
                             ),
-                            Tone.ERROR_CONTAINER to Color.parseColor("#8C1D18"),
+                            Tone.ON_SURFACE to neutral100,
+                            Tone.ON_SURFACE_VARIANT to blend(neutral100, neutral200, 0.55f),
+                            Tone.OUTLINE to (tone("neutral2", 500) ?: neutral200),
+                            Tone.OUTLINE_VARIANT to blend(neutral700 ?: neutral800, surface, 0.35f),
+                            Tone.PRIMARY to accent,
+                            Tone.PRIMARY_CONTAINER to (accentDim ?: blend(accent, neutral900, 0.55f)),
+                            Tone.ON_PRIMARY_CONTAINER to blend(accent, Color.WHITE, 0.35f),
+                            Tone.TERTIARY to (accent3 ?: accent2 ?: accent),
+                            Tone.ERROR to (
+                                tone("error", 200) ?: Color.parseColor("#F2B8B5")
+                            ),
+                            Tone.ERROR_CONTAINER to (
+                                tone("error", 700) ?: Color.parseColor("#8C1D18")
+                            ),
                         ),
                     )
                 }
@@ -63,16 +91,16 @@ private class MaterialPalette(private val tones: Map<Tone, Int>) {
         /** The Material 3 dark baseline, for Android 11 and devices without a wallpaper palette. */
         fun fallback(): MaterialPalette = MaterialPalette(
             mapOf(
-                Tone.BACKGROUND to Color.parseColor("#141218"),
-                Tone.SURFACE to Color.parseColor("#141218"),
-                Tone.CONTAINER_LOW to Color.parseColor("#1D1B20"),
-                Tone.CONTAINER to Color.parseColor("#211F26"),
-                Tone.CONTAINER_HIGH to Color.parseColor("#2B2930"),
-                Tone.CONTAINER_HIGHEST to Color.parseColor("#36343B"),
-                Tone.ON_SURFACE to Color.parseColor("#E6E0E9"),
-                Tone.ON_SURFACE_VARIANT to Color.parseColor("#CAC4D0"),
+                Tone.BACKGROUND to Color.parseColor("#121016"),
+                Tone.SURFACE to Color.parseColor("#17151C"),
+                Tone.CONTAINER_LOW to Color.parseColor("#1D1B22"),
+                Tone.CONTAINER to Color.parseColor("#231F29"),
+                Tone.CONTAINER_HIGH to Color.parseColor("#2B2733"),
+                Tone.CONTAINER_HIGHEST to Color.parseColor("#352F3D"),
+                Tone.ON_SURFACE to Color.parseColor("#EBE5F0"),
+                Tone.ON_SURFACE_VARIANT to Color.parseColor("#C8C0D4"),
                 Tone.OUTLINE to Color.parseColor("#938F99"),
-                Tone.OUTLINE_VARIANT to Color.parseColor("#49454F"),
+                Tone.OUTLINE_VARIANT to Color.parseColor("#47414F"),
                 Tone.PRIMARY to Color.parseColor("#D0BCFF"),
                 Tone.PRIMARY_CONTAINER to Color.parseColor("#4F378B"),
                 Tone.ON_PRIMARY_CONTAINER to Color.parseColor("#EADDFF"),
@@ -170,7 +198,7 @@ object Skin {
         put("#7BE33A", Tone.PRIMARY)
         put("#34D399", Tone.TERTIARY)
         put("#E7B03B", Tone.TERTIARY)
-        put("#4CC2FF", Tone.PRIMARY)
+        put("#4CC2FF", Tone.TERTIARY)
         put("#F87171", Tone.ERROR)
         put("#FCA5A5", Tone.ERROR)
         put("#E0534D", Tone.ERROR)
