@@ -34,6 +34,9 @@ class SantaView @JvmOverloads constructor(
 
         /** How long after the shell appears the first sleigh crosses. */
         private const val FIRST_CROSSING_MS = 7_000L
+
+        /** How long the empty sky lasts between crossings. */
+        private const val REPEAT_DELAY_MS = 5_000L
     }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -77,7 +80,8 @@ class SantaView @JvmOverloads constructor(
     private fun now(): Long = SystemClock.uptimeMillis()
 
     private fun schedule(at: Long) {
-        waitingUntil = at + Random.nextLong(14_000L, 34_000L)
+        // Back five seconds after the sleigh has left the screen.
+        waitingUntil = at + REPEAT_DELAY_MS
         crossingMs = Random.nextLong(7_000L, 12_000L)
         yFraction = 0.12f + Random.nextFloat() * 0.35f
         rightToLeft = Random.nextBoolean()
