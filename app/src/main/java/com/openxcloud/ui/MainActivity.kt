@@ -488,6 +488,17 @@ class MainActivity : AppCompatActivity() {
         bottomBar.addView(glyphHint("Y", t("settings")) { toggleSettings(true) })
         content.addView(bottomBar)
 
+        if (SnowView.isInSeason()) {
+            // Over the library and under every overlay: it never takes a touch, and a dialog
+            // stays readable while it falls.
+            root.addView(
+                SnowView(this),
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
         root.addView(buildSignInOverlay())
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
