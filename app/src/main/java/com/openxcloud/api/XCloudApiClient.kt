@@ -23,6 +23,8 @@ data class CloudTitle(
     val isRecent: Boolean = false,
     val publisher: String = "",
     val cloudPlayable: Boolean = true,
+    /** The session service's own answer to "can this account start it": null means unknown. */
+    val entitlement: Boolean? = null,
 )
 
 data class PlaySessionInfo(
@@ -128,6 +130,7 @@ class XCloudApiClient {
                 isRecent = e.hasEntitlement == true,
                 publisher = meta?.publisher.orEmpty(),
                 cloudPlayable = meta?.xcloudTitleId?.isNotBlank() ?: true,
+                entitlement = e.hasEntitlement,
             )
         }.sortedBy { it.name.lowercase() }
 

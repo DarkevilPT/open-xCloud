@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
     private var lastAccountError = ""
     private var lastAuthError = ""
     private var favoriteIds: Set<String> = emptySet()
+    /** Everything the account is entitled to start, from the session service's own flags. */
+    private var entitledKeys: Set<String> = emptySet()
     private var filterMode: LibraryFilterMode = LibraryFilterMode.ALL
     private var searchQuery: String = ""
     private var authJob: Job? = null
@@ -1276,6 +1278,7 @@ class MainActivity : AppCompatActivity() {
                     sessionAuth = null
                     recentTitles = emptyList()
                     launchIds.clear()
+                    entitledKeys = emptySet()
                     accountTitleCount = 0
                     updateAccountButton()
                     toggleSettings(false)
@@ -1692,7 +1695,7 @@ class MainActivity : AppCompatActivity() {
         // public shelf and the session service do not always spell a product id the same way, and
         // comparing only one of them badged titles the account can actually start.
         val signedIn = sessionAuth != null
-        val owned = if (signedIn && accountTitleCount > 0) ownedKeys() else emptySet()
+        val owned = if (signedIn && entitledKeys.isNotEmpty()) entitledKeys else emptySet()
         titleAdapter.submit(
             filtered,
             favoriteIds,
@@ -1930,10 +1933,23 @@ class MainActivity : AppCompatActivity() {
     private fun applyAccountTitles(titles: List<CloudTitle>) {
         accountTitleCount = titles.size
         val recents = mutableListOf<CloudTitle>()
+        val entitled = mutableSetOf<String>()
+        var flagged = 0
         titles.forEach { candidate ->
             launchIds[candidate.productId] = candidate.titleId
             if (candidate.isRecent) recents.add(candidate)
+            if (candidate.entitlement == true) {
+                flagged++
+                entitled.add(candidate.productId.lowercase())
+                if (candidate.titleId.isNotBlank()) entitled.add(candidate.titleId.lowercase())
+            }
         }
+        // Only trust the flag when the service actually answered for some of the catalogue.
+        entitledKeys = if (flagged > 0) entitled else emptySet()
+        Diagnostics.event(
+            "entitlements: $flagged of ${titles.size} titles flagged, " +
+                "${titles.count { it.entitlement == null }} unknown",
+        )
         recentTitles = recents
     }
 
