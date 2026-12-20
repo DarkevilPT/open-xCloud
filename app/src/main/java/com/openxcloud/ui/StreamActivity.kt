@@ -189,6 +189,7 @@ class StreamActivity : AppCompatActivity() {
                         menuOverlay.visibility = View.GONE
                         updateStatus(reason, t("stream.returning"), showSpinner = true)
                         scope.launch {
+                            stopVideoSink()
                             webrtcClient?.close()
                             delay(850L)
                             finish()
@@ -212,13 +213,20 @@ class StreamActivity : AppCompatActivity() {
             // Belt and braces: if frames are arriving but nothing has been presented a few seconds
             // later, the same fallback. The clock only starts once the stream actually delivers.
             scope.launch {
+                // Give the compositor real frames and real time before judging it: it needs a few
+                // dozen frames and a second or two of presentation before its stats mean anything.
                 var waited = 0L
-                while (waited < 12000L && sink.frames == 0L && !exiting) {
+                while (waited < 20000L && sink.frames < 45L && !exiting) {
                     delay(200)
                     waited += 200
                 }
-                delay(2500)
-                if (!exiting && !sink.isPresenting()) fallBackToGlRenderer()
+                var blind = 0L
+                while (blind < 8000L && !exiting) {
+                    if (sink.isPresenting()) return@launch
+                    delay(250)
+                    blind += 250
+                }
+                if (!exiting) fallBackToGlRenderer()
             }
         }
 
@@ -332,9 +340,8 @@ class StreamActivity : AppCompatActivity() {
         sessionPath = null
         inputHandler.clearVirtualState()
         Diagnostics.event("stream activity destroyed")
+        stopVideoSink()
         webrtcClient?.close()
-        runCatching { vulkanSink?.release() }
-        vulkanSink = null
         vulkanEgl = null
         if (path != null) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -485,6 +492,7 @@ class StreamActivity : AppCompatActivity() {
         scope.launch {
             // Let the last frame drain before the peer connection and its EGL context go away.
             delay(220)
+            stopVideoSink()
             webrtcClient?.close()
             if (path != null) {
                 withTimeoutOrNull(1500L) {
@@ -870,6 +878,16 @@ class StreamActivity : AppCompatActivity() {
         rebuildSessionMenu()
     }
 
+    /**
+     * Tears the compositor down before the EGL context it blits with: the sink's renderer holds
+     * that context, and releasing it afterwards leaves a live object over freed memory.
+     */
+    private fun stopVideoSink() {
+        val sink = vulkanSink ?: return
+        vulkanSink = null
+        runCatching { sink.release() }
+    }
+
     /** Writes what the picture path is really doing, so the diagnostics can be trusted. */
     private fun startRendererDiagnostics() {
         scope.launch {
@@ -975,40 +993,6 @@ class StreamActivity : AppCompatActivity() {
         sessionMenuList.addView(menuHeader(t("stream.fit")))
 
         sessionMenuList.addView(buildFitRow())
-
-        sessionMenuList.addView(menuHeader(t("stream.rendererSection")))
-        sessionMenuList.addView(
-            iconGrid(
-                listOf(
-                    Triple(
-                        R.drawable.ic_fit,
-                        if (vulkanSink != null) t("stream.rendererVulkan") else t("stream.rendererGl"),
-                        vulkanSink != null,
-                    ) to {
-                        if (vulkanSink != null) {
-                            settings.renderer = "STANDARD"
-                            fallBackToGlRenderer()
-                        } else {
-                            // The compositor needs its window from the start, so the other
-                            // direction waits for the next session.
-                            settings.renderer = "VULKAN"
-                            if (::sessionPill.isInitialized) sessionPill.text = t("stream.rendererNextSession")
-                            rebuildSessionMenu()
-                        }
-                    },
-                    Triple(
-                        R.drawable.ic_pad_tint,
-                        t("stream.frameGen") + ": " + if (settings.frameGen == "X2") "2x" else t("off"),
-                        settings.frameGen == "X2",
-                    ) to {
-                        settings.frameGen = if (settings.frameGen == "X2") "OFF" else "X2"
-                        vulkanSink?.setFrameGeneration(settings.frameGen)
-                        Diagnostics.event("frame generation " + settings.frameGen.lowercase())
-                        rebuildSessionMenu()
-                    },
-                ),
-            ),
-        )
 
         sessionMenuList.addView(menuHeader(t("stream.padSection")))
         sessionMenuList.addView(
@@ -1406,14 +1390,23 @@ class StreamActivity : AppCompatActivity() {
             // pretend otherwise.
             " | VULKAN no output"
         } else {
-            ""
+            " | GL"
         }
         line = line + vulkanLine
         hudLine = line
         if (hudVisible && !hudCollapsed) hudView.text = line
+        val path = when {
+            vulkanSink?.isPresenting() == true -> {
+                val presented = vulkanSink?.stats()?.getOrNull(3) ?: 0f
+                "VULKAN " + (if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "x2 " else "") +
+                    "@ ${presented.toInt()}fps"
+            }
+            else -> "GL"
+        }
         menuStatsView.text = String.format(
             Locale.US,
-            "DT %.1fms • JB %.1fms • %.0f FPS • PING %.0fms",
+            "%s • DT %.1fms • JB %.1fms • %.0f FPS • PING %.0fms",
+            path,
             s.decodeTimeMs,
             s.jitterBufMs,
             s.fps,

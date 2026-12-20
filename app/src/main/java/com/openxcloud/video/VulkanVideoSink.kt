@@ -121,6 +121,8 @@ class VulkanVideoSink(
     }
 
     fun setFrameGeneration(mode: String) {
+        // Re-applying the same mode on every surface change only floods the log.
+        if (mode == frameGen) return
         frameGen = mode
         synchronized(lock) { if (handle != 0L) applyFrameGen() }
     }
