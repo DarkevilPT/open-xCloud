@@ -552,7 +552,8 @@ class StreamActivity : AppCompatActivity() {
             // draw with that same context or it blits an empty texture.
             val shared = org.webrtc.EglBase.create().also { vulkanEgl = it }
             val sink = com.openxcloud.video.VulkanVideoSink(shared) { line -> Diagnostics.event(line) }
-            sink.setFrameGeneration(settings.frameGen)
+            // Frame generation is part of what the Vulkan path is: there is no Vulkan without it.
+            sink.setFrameGeneration(com.openxcloud.video.VulkanVideoSink.FG_X2)
             sink.setFit(vulkanFitName())
             vulkanSink = sink
             vk.holder.addCallback(object : SurfaceHolder.Callback {
@@ -917,7 +918,7 @@ class StreamActivity : AppCompatActivity() {
         if (width <= 0 || height <= 0) return
         Diagnostics.event("vulkan surface ${width}x$height")
         vulkanSink?.setSurface(surface, width, height, refreshRate())
-        vulkanSink?.setFrameGeneration(settings.frameGen)
+        vulkanSink?.setFrameGeneration(com.openxcloud.video.VulkanVideoSink.FG_X2)
     }
 
     private fun refreshRate(): Float =
@@ -1367,8 +1368,7 @@ class StreamActivity : AppCompatActivity() {
         val vulkanLine = if (vulkan != null && vulkan.isPresenting()) {
             val stats = vulkan.stats()
             val presented = stats?.getOrNull(3) ?: 0f
-            val gen = if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "FG 2x" else "FG off"
-            " | VULKAN $gen @ ${presented.toInt()}fps"
+            " | VULKAN x2 FG @ ${presented.toInt()}fps"
         } else if (vulkan != null && vulkan.isActive()) {
             // A compositor with no presented frame is not a working renderer, and the HUD must not
             // pretend otherwise.
@@ -1382,8 +1382,7 @@ class StreamActivity : AppCompatActivity() {
         val path = when {
             vulkanSink?.isPresenting() == true -> {
                 val presented = vulkanSink?.stats()?.getOrNull(3) ?: 0f
-                "VULKAN " + (if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "x2 " else "") +
-                    "@ ${presented.toInt()}fps"
+                "VULKAN x2 FG @ ${presented.toInt()}fps"
             }
             else -> "OPENGL"
         }
