@@ -103,7 +103,7 @@ old package.
   session pill offers stats, Fit / Stretch / Fill, on-screen controls and exit without ever leaving
   the stream.
 - **Settings that work.** Account and updates first, then language, storefront, stream quality,
-  region, stats overlay, rumble, stick deadzone and screen fit — as dropdowns, in 28 languages the
+  session server, stats overlay, rumble, stick deadzone and screen fit — as dropdowns, in 28 languages the
   catalogue also offers, chosen from the device locale on first launch. No screen ever falls back to
   English mid-page.
 - **Three themes.** Settings › Theme keeps the original deep-navy shell as **Classic**, switches the
@@ -210,11 +210,11 @@ The in-app updater reads this repository's GitHub releases, so the release flags
 
 ```bash
 # beta: a build to try on a phone
-gh release create v0.9.1-beta ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.0-beta ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.1 beta (debug)" --prerelease --notes "..."
 
 # stable: promote the build that has held up
-gh release create v0.9.1 ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.0 ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.1" --notes "..."
 ```
 

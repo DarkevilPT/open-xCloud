@@ -200,11 +200,11 @@ contrato:
 
 ```bash
 # beta: uma compilação para experimentar no telemóvel
-gh release create v0.9.2-beta ./open-xCloud-0.9.2-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.1-beta ./open-xCloud-1.0.1-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.2 beta (debug)" --prerelease --notes "..."
 
 # estável: promover a compilação que se aguentou
-gh release create v0.9.2 ./open-xCloud-0.9.2-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.1 ./open-xCloud-1.0.1-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.2" --notes "..."
 ```
 

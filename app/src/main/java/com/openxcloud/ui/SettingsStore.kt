@@ -108,13 +108,10 @@ class SettingsStore(context: Context) {
             ?: AppLanguage.fromLocale(Locale.getDefault())
         set(value) = prefs.edit().putString("language", value.tag).apply()
 
-    /**
-     * Region the app forces when the account's own region is blocked or unreachable, as a GSSV
-     * prefix (`uks`, `eus`, `wus`, `brz`…). Empty means the account's own default, as before.
-     */
-    var forceRegion: String
-        get() = prefs.getString("force_region", "").orEmpty()
-        set(value) = prefs.edit().putString("force_region", value).apply()
+    /** Preferred session server, as a region prefix (`uks`, `eus`, `wus`…); empty is automatic. */
+    var serverRegion: String
+        get() = prefs.getString("server_region", "").orEmpty()
+        set(value) = prefs.edit().putString("server_region", value).apply()
 
     /** Storefront market for the catalogue, `auto` follows the device region. */
     var market: String

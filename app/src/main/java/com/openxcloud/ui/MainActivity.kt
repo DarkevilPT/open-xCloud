@@ -136,13 +136,13 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val REQ_AUDIO = 4101
 
-        /** GSSV region prefixes, in the order the stepper walks them. */
-        val FORCE_REGIONS = listOf(
+        /** Region prefixes the server picker walks, in order. */
+        val SERVER_REGIONS = listOf(
             "", "uks", "eus", "wus", "cus", "weu", "neu", "brz", "jpe", "krs",
             "aus", "can", "scl", "seasia", "ind", "za",
         )
 
-        val FORCE_REGION_NAMES = listOf(
+        val SERVER_REGION_NAMES = listOf(
             "", "region.ukSouth", "region.eastUs", "region.westUs", "region.centralUs",
             "region.westEurope", "region.northEurope", "region.brazil", "region.japan",
             "region.korea", "region.australia", "region.canada", "region.southCentralUs",
@@ -169,7 +169,7 @@ class MainActivity : AppCompatActivity() {
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
         Skin.apply(settings.theme, this)
-        api.forcedRegion = settings.forceRegion
+        api.preferredRegion = settings.serverRegion
         libraryCache = LibraryCache(this)
         entitlements = EntitlementStore(this)
         favoriteIds = favoritesStore.getAll()
@@ -1505,12 +1505,12 @@ class MainActivity : AppCompatActivity() {
         )
         column.addView(
             settingsStepper(
-                label = t("settings.forceRegion"),
+                label = t("settings.serverRegion"),
                 caption = t("settings.regionLabel"),
-                value = forceRegionLabel(),
-                index = FORCE_REGIONS.indexOf(settings.forceRegion).coerceAtLeast(0),
-                count = FORCE_REGIONS.size,
-                onStep = { delta -> stepForceRegion(delta) },
+                value = serverRegionLabel(),
+                index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0),
+                count = SERVER_REGIONS.size,
+                onStep = { delta -> stepServerRegion(delta) },
             ),
         )
         column.addView(
@@ -1888,24 +1888,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun stepForceRegion(delta: Int) {
-        val index = FORCE_REGIONS.indexOf(settings.forceRegion).coerceAtLeast(0)
-        val next = (index + delta).mod(FORCE_REGIONS.size)
-        settings.forceRegion = FORCE_REGIONS[next]
-        api.forcedRegion = settings.forceRegion
+    private fun stepServerRegion(delta: Int) {
+        val index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0)
+        val next = (index + delta).mod(SERVER_REGIONS.size)
+        settings.serverRegion = SERVER_REGIONS[next]
+        api.preferredRegion = settings.serverRegion
         if (sessionAuth != null) {
-            Toast.makeText(this, t("settings.forceRegionHint"), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("settings.serverRegionHint"), Toast.LENGTH_LONG).show()
         }
         toggleSettings(true)
     }
 
-    private fun forceRegionLabel(): String {
-        if (settings.forceRegion.isBlank()) return t("settings.region.auto")
-        return FORCE_REGIONS.indexOf(settings.forceRegion).let { index ->
-            if (index in 1 until FORCE_REGION_NAMES.size) {
-                t(FORCE_REGION_NAMES[index])
+    private fun serverRegionLabel(): String {
+        if (settings.serverRegion.isBlank()) return t("settings.region.auto")
+        return SERVER_REGIONS.indexOf(settings.serverRegion).let { index ->
+            if (index in 1 until SERVER_REGION_NAMES.size) {
+                t(SERVER_REGION_NAMES[index])
             } else {
-                settings.forceRegion.uppercase()
+                settings.serverRegion.uppercase()
             }
         }
     }

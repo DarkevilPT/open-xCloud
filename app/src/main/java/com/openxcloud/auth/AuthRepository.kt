@@ -444,10 +444,9 @@ class AuthRepository(private val context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
-        // A forced region is the bypass: sign in straight at that region's GSSV host instead of
-        // the global one, which is what a blocked country cannot reach.
-        val forced = SettingsStore(context).forceRegion.trim().lowercase()
-        val host = if (forced.isNotEmpty()) "$forced.core.gssv-play-prod.xboxlive.com"
+        // A chosen server signs in at that region's host rather than the global one.
+        val preferred = SettingsStore(context).serverRegion.trim().lowercase()
+        val host = if (preferred.isNotEmpty()) "$preferred.core.gssv-play-prod.xboxlive.com"
         else "$offering.gssv-play-prod.xboxlive.com"
         val req = Request.Builder()
             .url("https://$host/v2/login/user")
