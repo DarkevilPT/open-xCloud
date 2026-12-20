@@ -548,10 +548,11 @@ class AuthRepository(private val context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
-        // A chosen server signs in at that region's host rather than the global one.
-        val preferred = SettingsStore(context).serverRegion.trim().lowercase()
-        val host = if (preferred.isNotEmpty()) "$preferred.core.gssv-play-prod.xboxlive.com"
-        else "$offering.gssv-play-prod.xboxlive.com"
+        // The sign-in host is always the global one. It is the token that is global; the per-region
+        // hosts are for sessions and are chosen from the list this call returns. Signing in at a
+        // forced host turned a preference into a DNS failure for anyone whose region is not served
+        // from that name.
+        val host = "$offering.gssv-play-prod.xboxlive.com"
         val req = Request.Builder()
             .url("https://$host/v2/login/user")
             .header("x-gssv-client", "XboxComBrowser")

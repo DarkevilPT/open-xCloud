@@ -57,6 +57,7 @@ class StreamActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "XCloudStream"
         const val EXTRA_HOST = "host"
+        const val EXTRA_FALLBACK_HOST = "fallback_host"
         const val EXTRA_GS_TOKEN = "gs_token"
         const val EXTRA_TITLE_ID = "title_id"
         const val EXTRA_PRODUCT_ID = "product_id"
@@ -102,6 +103,8 @@ class StreamActivity : AppCompatActivity() {
 
     private var webrtcClient: XCloudWebRtcClient? = null
     private var host = ""
+    /** The region the service calls its default, tried when the chosen one does not answer. */
+    private var fallbackHost = ""
     private var gsToken = ""
     private var sessionPath: String? = null
     private var hudVisible = true
@@ -133,6 +136,7 @@ class StreamActivity : AppCompatActivity() {
         fit = StreamFit.entries
             .firstOrNull { it.name == intent?.getStringExtra(EXTRA_FIT) } ?: StreamFit.FIT
         host = intent?.getStringExtra(EXTRA_HOST).orEmpty()
+        fallbackHost = intent?.getStringExtra(EXTRA_FALLBACK_HOST).orEmpty()
         gsToken = intent?.getStringExtra(EXTRA_GS_TOKEN).orEmpty()
         val titleId = intent?.getStringExtra(EXTRA_TITLE_ID).orEmpty()
         productId = intent?.getStringExtra(EXTRA_PRODUCT_ID).orEmpty()
@@ -239,7 +243,19 @@ class StreamActivity : AppCompatActivity() {
                     showSpinner = true,
                 )
                 val started = System.currentTimeMillis()
-                val session = api.startCloudSession(host, gsToken, titleId, width, height)
+                val session = try {
+                    api.startCloudSession(host, gsToken, titleId, width, height)
+                } catch (error: Exception) {
+                    // A forced region whose host does not answer must not cost the session: the
+                    // service's own default region takes over.
+                    val alternative = fallbackHost
+                    if (alternative.isBlank() || alternative == host) throw error
+                    Diagnostics.event(
+                        "region $host failed (" + (error.message ?: "unknown") + "), retrying on $alternative",
+                    )
+                    host = alternative
+                    api.startCloudSession(host, gsToken, titleId, width, height)
+                }
                 sessionPath = session.sessionPath
                 EntitlementStore(this@StreamActivity).markOwned(productId, titleId)
                 Diagnostics.event("session created ${session.sessionPath} in ${System.currentTimeMillis() - started}ms")
