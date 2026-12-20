@@ -2559,6 +2559,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "South Africa",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "All games",
+            "library.mineShort" to "My games",
+            "library.favourites" to "Favourites",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2617,6 +2620,9 @@ object Strings {
             "region.india" to "Índia",
             "region.southAfrica" to "África do Sul",
             "pad.preset.modern" to "Moderno",
+            "library.allShort" to "Todos os jogos",
+            "library.mineShort" to "Meus jogos",
+            "library.favourites" to "Favoritos",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2675,6 +2681,9 @@ object Strings {
             "region.india" to "Índia",
             "region.southAfrica" to "África do Sul",
             "pad.preset.modern" to "Moderno",
+            "library.allShort" to "Todos os jogos",
+            "library.mineShort" to "Os meus jogos",
+            "library.favourites" to "Favoritos",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2733,6 +2742,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Sudáfrica",
             "pad.preset.modern" to "Moderno",
+            "library.allShort" to "Todos los juegos",
+            "library.mineShort" to "Mis juegos",
+            "library.favourites" to "Favoritos",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2791,6 +2803,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Sudáfrica",
             "pad.preset.modern" to "Moderno",
+            "library.allShort" to "Todos los juegos",
+            "library.mineShort" to "Mis juegos",
+            "library.favourites" to "Favoritos",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2849,6 +2864,9 @@ object Strings {
             "region.india" to "Inde",
             "region.southAfrica" to "Afrique du Sud",
             "pad.preset.modern" to "Moderne",
+            "library.allShort" to "Tous les jeux",
+            "library.mineShort" to "Mes jeux",
+            "library.favourites" to "Favoris",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2907,6 +2925,9 @@ object Strings {
             "region.india" to "Indien",
             "region.southAfrica" to "Südafrika",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Alle Spiele",
+            "library.mineShort" to "Meine Spiele",
+            "library.favourites" to "Favoriten",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2965,6 +2986,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Sudafrica",
             "pad.preset.modern" to "Moderno",
+            "library.allShort" to "Tutti i giochi",
+            "library.mineShort" to "I miei giochi",
+            "library.favourites" to "Preferiti",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -3023,6 +3047,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Zuid-Afrika",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Alle games",
+            "library.mineShort" to "Mijn games",
+            "library.favourites" to "Favorieten",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -3081,6 +3108,9 @@ object Strings {
             "region.india" to "Indien",
             "region.southAfrica" to "Sydafrika",
             "pad.preset.modern" to "Moderne",
+            "library.allShort" to "Alle spil",
+            "library.mineShort" to "Mine spil",
+            "library.favourites" to "Favoritter",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -3139,6 +3169,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Sør-Afrika",
             "pad.preset.modern" to "Moderne",
+            "library.allShort" to "Alle spill",
+            "library.mineShort" to "Mine spill",
+            "library.favourites" to "Favoritter",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -3197,6 +3230,9 @@ object Strings {
             "region.india" to "Indien",
             "region.southAfrica" to "Sydafrika",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Alla spel",
+            "library.mineShort" to "Mina spel",
+            "library.favourites" to "Favoriter",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -3255,6 +3291,9 @@ object Strings {
             "region.india" to "Intia",
             "region.southAfrica" to "Etelä-Afrikka",
             "pad.preset.modern" to "Moderni",
+            "library.allShort" to "Kaikki pelit",
+            "library.mineShort" to "Omat pelit",
+            "library.favourites" to "Suosikit",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -3313,6 +3352,9 @@ object Strings {
             "region.india" to "Indie",
             "region.southAfrica" to "Republika Południowej Afryki",
             "pad.preset.modern" to "Nowoczesny",
+            "library.allShort" to "Wszystkie gry",
+            "library.mineShort" to "Moje gry",
+            "library.favourites" to "Ulubione",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3371,6 +3413,9 @@ object Strings {
             "region.india" to "Indie",
             "region.southAfrica" to "Jihoafrická republika",
             "pad.preset.modern" to "Moderní",
+            "library.allShort" to "Všechny hry",
+            "library.mineShort" to "Moje hry",
+            "library.favourites" to "Oblíbené",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3429,6 +3474,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Južná Afrika",
             "pad.preset.modern" to "Moderný",
+            "library.allShort" to "Všetky hry",
+            "library.mineShort" to "Moje hry",
+            "library.favourites" to "Obľúbené",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -3487,6 +3535,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Dél-Afrika",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Minden játék",
+            "library.mineShort" to "Saját játékok",
+            "library.favourites" to "Kedvencek",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -3545,6 +3596,9 @@ object Strings {
             "region.india" to "India",
             "region.southAfrica" to "Africa de Sud",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Toate jocurile",
+            "library.mineShort" to "Jocurile mele",
+            "library.favourites" to "Favorite",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -3603,6 +3657,9 @@ object Strings {
             "region.india" to "Индия",
             "region.southAfrica" to "Южна Африка",
             "pad.preset.modern" to "Модерен",
+            "library.allShort" to "Всички игри",
+            "library.mineShort" to "Моите игри",
+            "library.favourites" to "Любими",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -3661,6 +3718,9 @@ object Strings {
             "region.india" to "Indija",
             "region.southAfrica" to "Južna Afrika",
             "pad.preset.modern" to "Moderan",
+            "library.allShort" to "Sve igre",
+            "library.mineShort" to "Moje igre",
+            "library.favourites" to "Favoriti",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -3719,6 +3779,9 @@ object Strings {
             "region.india" to "Ινδία",
             "region.southAfrica" to "Νότια Αφρική",
             "pad.preset.modern" to "Μοντέρνο",
+            "library.allShort" to "Όλα τα παιχνίδια",
+            "library.mineShort" to "Τα παιχνίδια μου",
+            "library.favourites" to "Αγαπημένα",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -3777,6 +3840,9 @@ object Strings {
             "region.india" to "Индия",
             "region.southAfrica" to "Южная Африка",
             "pad.preset.modern" to "Современный",
+            "library.allShort" to "Все игры",
+            "library.mineShort" to "Мои игры",
+            "library.favourites" to "Избранное",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -3835,6 +3901,9 @@ object Strings {
             "region.india" to "Індія",
             "region.southAfrica" to "Південна Африка",
             "pad.preset.modern" to "Сучасний",
+            "library.allShort" to "Усі ігри",
+            "library.mineShort" to "Мої ігри",
+            "library.favourites" to "Обране",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -3893,6 +3962,9 @@ object Strings {
             "region.india" to "Hindistan",
             "region.southAfrica" to "Güney Afrika",
             "pad.preset.modern" to "Modern",
+            "library.allShort" to "Tüm oyunlar",
+            "library.mineShort" to "Oyunlarım",
+            "library.favourites" to "Favoriler",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -3951,6 +4023,9 @@ object Strings {
             "region.india" to "インド",
             "region.southAfrica" to "南アフリカ",
             "pad.preset.modern" to "モダン",
+            "library.allShort" to "すべてのゲーム",
+            "library.mineShort" to "マイゲーム",
+            "library.favourites" to "お気に入り",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -4009,6 +4084,9 @@ object Strings {
             "region.india" to "인도",
             "region.southAfrica" to "남아프리카",
             "pad.preset.modern" to "모던",
+            "library.allShort" to "모든 게임",
+            "library.mineShort" to "내 게임",
+            "library.favourites" to "즐겨찾기",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -4067,6 +4145,9 @@ object Strings {
             "region.india" to "印度",
             "region.southAfrica" to "南非",
             "pad.preset.modern" to "现代",
+            "library.allShort" to "所有游戏",
+            "library.mineShort" to "我的游戏",
+            "library.favourites" to "收藏",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -4125,6 +4206,9 @@ object Strings {
             "region.india" to "印度",
             "region.southAfrica" to "南非",
             "pad.preset.modern" to "現代",
+            "library.allShort" to "所有遊戲",
+            "library.mineShort" to "我的遊戲",
+            "library.favourites" to "收藏",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -4183,6 +4267,9 @@ object Strings {
             "region.india" to "الهند",
             "region.southAfrica" to "جنوب أفريقيا",
             "pad.preset.modern" to "حديث",
+            "library.allShort" to "كل الألعاب",
+            "library.mineShort" to "ألعابي",
+            "library.favourites" to "المفضلة",
         ),
     )
 

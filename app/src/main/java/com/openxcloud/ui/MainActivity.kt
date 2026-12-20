@@ -531,10 +531,13 @@ class MainActivity : AppCompatActivity() {
     private fun applyTabFaces() {
         if (!::tabAll.isInitialized || !::tabRecent.isInitialized) return
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        tabAll.text = if (portrait) "" else t("library.all")
-        tabAll.contentDescription = t("library.all")
-        tabRecent.text = if (portrait) "" else t("library.recent")
-        tabRecent.contentDescription = t("library.recent")
+        // Landscape has the room for words, and the words are what the tabs actually filter by.
+        tabAll.text = if (portrait) "" else t("library.allShort")
+        tabAll.contentDescription = t("library.allShort")
+        tabRecent.text = if (portrait) "" else t("library.mineShort")
+        tabRecent.contentDescription = t("library.mineShort")
+        tabFavorites.text = if (portrait) "\u2665" else t("library.favourites")
+        tabFavorites.contentDescription = t("library.favourites")
         setTabIcon(tabAll, if (portrait) R.drawable.ic_home else 0)
         setTabIcon(tabRecent, if (portrait) R.drawable.ic_library else 0)
         updateTabs()
