@@ -190,9 +190,12 @@ class MainActivity : AppCompatActivity() {
         } else if (authRepo.hasSavedRefreshToken()) {
             silentSignIn()
         }
-        if (sessionAuth != null && authRepo.gamertag() == null) {
-            // Accounts that signed in before the gamertag was collected get it on this launch.
-            scope.launch { runCatching { authRepo.resolveGamertag() } }
+        if (sessionAuth != null && (authRepo.gamertag() == null || authRepo.gamerpic() == null)) {
+            // Accounts that signed in before the profile was collected get it on this launch.
+            scope.launch {
+                runCatching { authRepo.resolveGamertag() }
+                updateAccountButton()
+            }
         }
     }
 
@@ -1505,6 +1508,30 @@ class MainActivity : AppCompatActivity() {
                     ),
                     selected = settings.renderer,
                 ) { mode -> settings.renderer = mode },
+            )
+            column.addView(
+                settingsRow(t("stream.sharpness"), "${settings.videoSharpness}%") {
+                    val steps = listOf(0, 25, 50, 75, 100)
+                    val index = steps.indexOfFirst { it == settings.videoSharpness }.coerceAtLeast(0)
+                    settings.videoSharpness = steps[(index + 1) % steps.size]
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsRow(t("stream.saturation"), "${settings.videoSaturation}%") {
+                    val steps = listOf(80, 100, 115, 130)
+                    val index = steps.indexOfFirst { it == settings.videoSaturation }.coerceAtLeast(0)
+                    settings.videoSaturation = steps[(index + 1) % steps.size]
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsRow(t("stream.contrast"), "${settings.videoContrast}%") {
+                    val steps = listOf(-10, -5, 0, 5, 10)
+                    val index = steps.indexOfFirst { it == settings.videoContrast }.coerceAtLeast(0)
+                    settings.videoContrast = steps[(index + 1) % steps.size]
+                    toggleSettings(true)
+                },
             )
             column.addView(
                 settingsDropdown(

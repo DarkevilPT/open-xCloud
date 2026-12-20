@@ -60,6 +60,19 @@ class VulkanVideoSink(
         lsfgCache: String?,
     )
     private external fun nativeSetSwapRB(handle: Long, swap: Boolean)
+    private external fun nativeEffects(
+        handle: Long,
+        brightness: Float,
+        contrast: Float,
+        gamma: Float,
+        saturation: Float,
+        cas: Int,
+        deband: Int,
+        fxaa: Boolean,
+        toon: Boolean,
+        crt: Boolean,
+        ntsc: Boolean,
+    )
     private external fun nativeSetPresentMode(handle: Long, mode: Int)
     private external fun nativeStats(handle: Long): FloatArray
     private external fun nativeDestroy(handle: Long)
@@ -86,6 +99,11 @@ class VulkanVideoSink(
     @Volatile private var frameGen = FG_OFF
     @Volatile private var refreshHz = 60f
     @Volatile private var fit = "fit"
+
+    /** Colour grade and sharpening, as the compositor's own shader passes take them. */
+    @Volatile private var sharpness = 0
+    @Volatile private var saturation = 100
+    @Volatile private var contrast = 0
 
     var frames = 0L
         private set
@@ -118,6 +136,30 @@ class VulkanVideoSink(
     fun setFit(mode: String) {
         fit = mode
         synchronized(lock) { applyTransform() }
+    }
+
+    fun setEffects(sharpnessPercent: Int, saturationPercent: Int, contrastPercent: Int) {
+        sharpness = sharpnessPercent.coerceIn(0, 100)
+        saturation = saturationPercent.coerceIn(0, 200)
+        contrast = contrastPercent.coerceIn(-100, 100)
+        synchronized(lock) { if (handle != 0L) applyEffects() }
+    }
+
+    private fun applyEffects() {
+        // CAS takes 0-100; the grade is brightness/contrast -100..100, gamma 0.5-3, saturation 0-200%.
+        nativeEffects(
+            handle,
+            0f,
+            contrast.toFloat(),
+            1f,
+            saturation.toFloat(),
+            sharpness,
+            0,
+            false,
+            false,
+            false,
+            false,
+        )
     }
 
     fun setFrameGeneration(mode: String) {
@@ -195,6 +237,7 @@ class VulkanVideoSink(
         nativeResize(handle, surfaceW, surfaceH)
         applyTransform()
         applyFrameGen()
+        applyEffects()
         log("vulkan renderer ${w}x$h on ${surfaceW}x$surfaceH")
     }
 

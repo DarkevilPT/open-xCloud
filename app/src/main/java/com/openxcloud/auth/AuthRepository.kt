@@ -416,43 +416,53 @@ class AuthRepository(private val context: Context) {
     /**
      * The account's own profile: its gamertag and the gamerpic Xbox serves for it. The picture URL
      * is a CDN link, so it is cached and shown as-is.
+     *
+     * Two passes, because the profile service has been picky about the contract version: the whole
+     * failure is written to the diagnostics so a wrong answer is never mistaken for a missing one.
      */
     private fun fetchProfile(userToken: String, userHash: String) {
-        val req = Request.Builder()
-            .url(
-                "https://profile.xboxlive.com/users/me/profile/settings" +
-                    "?settings=Gamertag,GameDisplayPicRaw,DisplayPicRaw",
-            )
-            .header("Authorization", "XBL3.0 x=$userHash;$userToken")
-            .header("x-xbl-contract-version", "3")
-            .header("Accept", "application/json")
-            .header("User-Agent", "open-xCloud")
-            .get()
-            .build()
-        runCatching {
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    com.openxcloud.diagnostics.Diagnostics.event("profile http ${resp.code}")
-                    return
+        val url = "https://profile.xboxlive.com/users/me/profile/settings" +
+            "?settings=Gamertag,GameDisplayPicRaw,DisplayPicRaw"
+        for (contract in listOf("2", "3")) {
+            val req = Request.Builder()
+                .url(url)
+                .header("Authorization", "XBL3.0 x=$userHash;$userToken")
+                .header("x-xbl-contract-version", contract)
+                .header("Accept", "application/json")
+                .header("User-Agent", "open-xCloud")
+                .get()
+                .build()
+            val done = runCatching {
+                http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        com.openxcloud.diagnostics.Diagnostics.event(
+                            "profile http ${resp.code} (contract $contract)",
+                        )
+                        return@use false
+                    }
+                    val settings = JSONObject(resp.body?.string().orEmpty())
+                        .optJSONArray("profileUsers")
+                        ?.optJSONObject(0)
+                        ?.optJSONArray("settings") ?: return@use false
+                    val values = HashMap<String, String>()
+                    for (i in 0 until settings.length()) {
+                        val entry = settings.optJSONObject(i) ?: continue
+                        values[entry.optString("id")] = entry.optString("value")
+                    }
+                    val tag = values["Gamertag"].orEmpty()
+                    val pic = values["GameDisplayPicRaw"].orEmpty()
+                        .ifBlank { values["DisplayPicRaw"].orEmpty() }
+                    prefs.edit().apply {
+                        if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
+                        if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
+                    }.apply()
+                    com.openxcloud.diagnostics.Diagnostics.event(
+                        "profile ok (contract $contract) pic=" + if (pic.isBlank()) "none" else pic.take(60),
+                    )
+                    true
                 }
-                val settings = JSONObject(resp.body?.string().orEmpty())
-                    .optJSONArray("profileUsers")
-                    ?.optJSONObject(0)
-                    ?.optJSONArray("settings") ?: return
-                val values = HashMap<String, String>()
-                for (i in 0 until settings.length()) {
-                    val entry = settings.optJSONObject(i) ?: continue
-                    values[entry.optString("id")] = entry.optString("value")
-                }
-                val tag = values["Gamertag"].orEmpty()
-                val pic = values["GameDisplayPicRaw"].orEmpty().ifBlank {
-                    values["DisplayPicRaw"].orEmpty()
-                }
-                prefs.edit().apply {
-                    if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
-                    if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
-                }.apply()
-            }
+            }.getOrDefault(false)
+            if (done) return
         }
     }
 

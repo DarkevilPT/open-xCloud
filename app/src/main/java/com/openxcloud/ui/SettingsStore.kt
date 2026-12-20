@@ -165,6 +165,21 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("pad_preset", TouchPad.Preset.RUNE.name).orEmpty()
         set(value) = prefs.edit().putString("pad_preset", value).apply()
 
+    /** Sharpening the Vulkan compositor applies (CAS), in percent: 0 leaves the picture alone. */
+    var videoSharpness: Int
+        get() = prefs.getInt("video_sharpness", 0)
+        set(value) = prefs.edit().putInt("video_sharpness", value).apply()
+
+    /** Colour saturation the Vulkan compositor applies, in percent of the original. */
+    var videoSaturation: Int
+        get() = prefs.getInt("video_saturation", 100)
+        set(value) = prefs.edit().putInt("video_saturation", value).apply()
+
+    /** Contrast the Vulkan compositor applies, in percent either side of the original. */
+    var videoContrast: Int
+        get() = prefs.getInt("video_contrast", 0)
+        set(value) = prefs.edit().putInt("video_contrast", value).apply()
+
     /** Which picture path the session uses: the Vulkan compositor, or WebRTC's GL renderer. */
     var renderer: String
         get() = prefs.getString("renderer", "VULKAN").orEmpty().ifBlank { "VULKAN" }

@@ -554,6 +554,7 @@ class StreamActivity : AppCompatActivity() {
             val sink = com.openxcloud.video.VulkanVideoSink(shared) { line -> Diagnostics.event(line) }
             // Frame generation is part of what the Vulkan path is: there is no Vulkan without it.
             sink.setFrameGeneration(com.openxcloud.video.VulkanVideoSink.FG_X2)
+            sink.setEffects(settings.videoSharpness, settings.videoSaturation, settings.videoContrast)
             sink.setFit(vulkanFitName())
             vulkanSink = sink
             vk.holder.addCallback(object : SurfaceHolder.Callback {
