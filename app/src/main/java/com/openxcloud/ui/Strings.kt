@@ -2648,7 +2648,7 @@ object Strings {
             "stream.saturation" to "Saturation",
             "stream.contrast" to "Contrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "pt-BR" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2736,7 +2736,7 @@ object Strings {
             "stream.saturation" to "Saturação",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "pt-PT" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2824,7 +2824,7 @@ object Strings {
             "stream.saturation" to "Saturação",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "es-ES" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2912,7 +2912,7 @@ object Strings {
             "stream.saturation" to "Saturación",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "es-MX" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -3000,7 +3000,7 @@ object Strings {
             "stream.saturation" to "Saturación",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "fr" to mapOf(
                 "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -3088,7 +3088,7 @@ object Strings {
             "stream.saturation" to "Saturation",
             "stream.contrast" to "Contraste",
             "settings.system" to "Système",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "de" to mapOf(
                 "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -3176,7 +3176,7 @@ object Strings {
             "stream.saturation" to "Sättigung",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "it" to mapOf(
                 "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -3264,7 +3264,7 @@ object Strings {
             "stream.saturation" to "Saturazione",
             "stream.contrast" to "Contrasto",
             "settings.system" to "Sistema",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "nl" to mapOf(
                 "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -3352,7 +3352,7 @@ object Strings {
             "stream.saturation" to "Verzadiging",
             "stream.contrast" to "Contrast",
             "settings.system" to "Systeem",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "da" to mapOf(
                 "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -3440,7 +3440,7 @@ object Strings {
             "stream.saturation" to "Mætning",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "nb" to mapOf(
                 "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -3528,7 +3528,7 @@ object Strings {
             "stream.saturation" to "Metning",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "sv" to mapOf(
                 "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -3616,7 +3616,7 @@ object Strings {
             "stream.saturation" to "Mättnad",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "fi" to mapOf(
                 "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -3704,7 +3704,7 @@ object Strings {
             "stream.saturation" to "Kylläisyys",
             "stream.contrast" to "Kontrasti",
             "settings.system" to "Järjestelmä",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "pl" to mapOf(
                 "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -3792,7 +3792,7 @@ object Strings {
             "stream.saturation" to "Nasycenie",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "cs" to mapOf(
                 "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3880,7 +3880,7 @@ object Strings {
             "stream.saturation" to "Sytost",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Systém",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "sk" to mapOf(
                 "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3968,7 +3968,7 @@ object Strings {
             "stream.saturation" to "Sýtosť",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Systém",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "hu" to mapOf(
                 "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -4056,7 +4056,7 @@ object Strings {
             "stream.saturation" to "Telítettség",
             "stream.contrast" to "Kontraszt",
             "settings.system" to "Rendszer",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "ro" to mapOf(
                 "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -4144,7 +4144,7 @@ object Strings {
             "stream.saturation" to "Saturație",
             "stream.contrast" to "Contrast",
             "settings.system" to "Sistem",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "bg" to mapOf(
                 "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -4232,7 +4232,7 @@ object Strings {
             "stream.saturation" to "Наситеност",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "hr" to mapOf(
                 "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -4320,7 +4320,7 @@ object Strings {
             "stream.saturation" to "Zasićenje",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Sustav",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "el" to mapOf(
                 "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -4408,7 +4408,7 @@ object Strings {
             "stream.saturation" to "Κορεσμός",
             "stream.contrast" to "Αντίθεση",
             "settings.system" to "Σύστημα",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "ru" to mapOf(
                 "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -4496,7 +4496,7 @@ object Strings {
             "stream.saturation" to "Насыщенность",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "uk" to mapOf(
                 "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -4584,7 +4584,7 @@ object Strings {
             "stream.saturation" to "Насиченість",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "tr" to mapOf(
                 "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -4672,7 +4672,7 @@ object Strings {
             "stream.saturation" to "Doygunluk",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Sistem",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "ja" to mapOf(
                 "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -4760,7 +4760,7 @@ object Strings {
             "stream.saturation" to "彩度",
             "stream.contrast" to "コントラスト",
             "settings.system" to "システム",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "ko" to mapOf(
                 "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -4848,7 +4848,7 @@ object Strings {
             "stream.saturation" to "채도",
             "stream.contrast" to "대비",
             "settings.system" to "시스템",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "zh-Hans" to mapOf(
                 "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -4936,7 +4936,7 @@ object Strings {
             "stream.saturation" to "饱和度",
             "stream.contrast" to "对比度",
             "settings.system" to "系统",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "zh-Hant" to mapOf(
                 "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -5024,7 +5024,7 @@ object Strings {
             "stream.saturation" to "飽和度",
             "stream.contrast" to "對比度",
             "settings.system" to "系統",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
             "ar" to mapOf(
                 "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -5112,7 +5112,7 @@ object Strings {
             "stream.saturation" to "التشبع",
             "stream.contrast" to "التباين",
             "settings.system" to "النظام",
-            "home.ticker" to "we are taking the hobbits to Isengard!!! Oh and... Boromir always dies 😢",
+            "home.ticker" to "🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
             ),
         )
     }
