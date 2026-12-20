@@ -139,6 +139,13 @@ class MainActivity : AppCompatActivity() {
     private enum class LinkState { LOADING, SYNCED, OFFLINE }
 
     private companion object {
+        /** Only hosts that actually resolve: the rest of the old list did not exist. */
+        val SERVER_REGIONS = listOf("", "uks", "eus", "wus", "weu", "neu", "scus")
+
+        val SERVER_REGION_NAMES = listOf(
+            "", "region.ukSouth", "region.eastUs", "region.westUs",
+            "region.westEurope", "region.northEurope", "region.southCentralUs",
+        )
         const val REQ_AUDIO = 4101
 
         /** Region prefixes the server picker walks, in order. */
@@ -163,13 +170,13 @@ class MainActivity : AppCompatActivity() {
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
         Skin.apply(settings.theme, this)
-        // The old prefix picker was removed: several of its names never resolved, and a forced one
-        // broke sign-in outright. The region is now chosen from the list the service returns.
-        if (settings.serverRegion.isNotBlank()) {
-            Diagnostics.event("cleared legacy server region " + settings.serverRegion)
+        // Names the old picker offered that never resolved are dropped rather than carried into a
+        // sign-in that would fail on DNS.
+        if (settings.serverRegion.isNotBlank() && settings.serverRegion !in SERVER_REGIONS) {
+            Diagnostics.event("cleared unknown server region " + settings.serverRegion)
             settings.serverRegion = ""
         }
-        api.preferredRegion = ""
+        api.preferredRegion = settings.serverRegion
         libraryCache = LibraryCache(this)
         entitlements = EntitlementStore(this)
         favoriteIds = favoritesStore.getAll()
@@ -1608,6 +1615,16 @@ class MainActivity : AppCompatActivity() {
                 ) { baseUri -> selectRegion(baseUri) },
             )
             column.addView(
+                settingsStepper(
+                    label = t("settings.serverRegion"),
+                    caption = t("settings.regionLabel"),
+                    value = serverRegionLabel(),
+                    index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0),
+                    count = SERVER_REGIONS.size,
+                    onStep = { delta -> stepServerRegion(delta) },
+                ),
+            )
+            column.addView(
                 settingsToggle(t("settings.hud"), settings.hudEnabled) {
                     settings.hudEnabled = it
                     toggleSettings(true)
@@ -2452,6 +2469,22 @@ class MainActivity : AppCompatActivity() {
         Diagnostics.event("region selected: $baseUri")
         updateAccountButton()
         applyFilter()
+    }
+
+    private fun stepServerRegion(delta: Int) {
+        val index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0)
+        val next = (index + delta).mod(SERVER_REGIONS.size)
+        settings.serverRegion = SERVER_REGIONS[next]
+        api.preferredRegion = settings.serverRegion
+        Diagnostics.event("server region: " + settings.serverRegion.ifBlank { "automatic" })
+        Toast.makeText(this, t("settings.serverRegionHint"), Toast.LENGTH_SHORT).show()
+        toggleSettings(true)
+    }
+
+    private fun serverRegionLabel(): String {
+        if (settings.serverRegion.isBlank()) return t("settings.region.auto")
+        val index = SERVER_REGIONS.indexOf(settings.serverRegion)
+        return if (index >= 0) t(SERVER_REGION_NAMES[index]) else settings.serverRegion.uppercase()
     }
 
     private fun regionLabel(): String = sessionAuth?.regions

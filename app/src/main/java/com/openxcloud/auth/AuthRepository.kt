@@ -1,5 +1,6 @@
 package com.openxcloud.auth
 
+import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.ui.SettingsStore
 
 import android.content.Context
@@ -548,54 +549,73 @@ class AuthRepository(private val context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
-        // The sign-in host is always the global one. It is the token that is global; the per-region
-        // hosts are for sessions and are chosen from the list this call returns. Signing in at a
-        // forced host turned a preference into a DNS failure for anyone whose region is not served
-        // from that name.
-        val host = "$offering.gssv-play-prod.xboxlive.com"
-        val req = Request.Builder()
-            .url("https://$host/v2/login/user")
-            .header("x-gssv-client", "XboxComBrowser")
-            .header("Cache-Control", "no-store, must-revalidate, no-cache")
-            .post(payload.toString().toRequestBody(JSON_MEDIA))
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val txt = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw IOException("GSSV $offering login failed (${resp.code}): $txt")
-            val json = JSONObject(txt)
-            val gsToken = json.getString("gsToken")
-            val durationSec = json.optLong("durationInSeconds", 3600L)
-            val regions = mutableListOf<CloudRegion>()
-            val regionsArr = json.optJSONObject("offeringSettings")?.optJSONArray("regions")
-            if (regionsArr != null) {
-                for (i in 0 until regionsArr.length()) {
-                    val r = regionsArr.getJSONObject(i)
-                    val baseUri = r.optString("baseUri", "").removePrefix("https://").trimEnd('/')
-                    if (baseUri.isNotBlank()) {
-                        regions.add(
-                            CloudRegion(
-                                name = r.optString("name", baseUri),
-                                baseUri = baseUri,
-                                isDefault = r.optBoolean("isDefault", false),
-                            )
-                        )
-                    }
+        // A forced region signs in at that region's host, which is how an account in a country the
+        // service does not serve reaches it at all. Only names that actually answer are offered, and
+        // a host that refuses falls through to the next one instead of failing the whole sign-in.
+        val preferred = SettingsStore(context).serverRegion.trim().lowercase()
+        val hosts = buildList {
+            if (preferred.isNotEmpty()) add("$preferred.core.gssv-play-prod.xboxlive.com")
+            add("$offering.gssv-play-prod.xboxlive.com")
+        }
+        var lastError: Exception? = null
+        for (host in hosts) {
+            val req = Request.Builder()
+                .url("https://$host/v2/login/user")
+                .header("x-gssv-client", "XboxComBrowser")
+                .header("Cache-Control", "no-store, must-revalidate, no-cache")
+                .post(payload.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            val auth = try {
+                val body = http.newCall(req).execute().use { it.body?.string().orEmpty() }
+                parseGsToken(host, offering, body)
+            } catch (error: Exception) {
+                lastError = error
+                Diagnostics.event(
+                    "gssv login $host failed: " + (error.message ?: error.javaClass.simpleName),
+                )
+                null
+            }
+            if (auth != null) {
+                Diagnostics.event("gssv login at $host")
+                return saveSession(auth)
+            }
+        }
+        throw lastError ?: IOException("GSSV $offering login failed")
+    }
+
+    private fun parseGsToken(host: String, offering: String, body: String): XCloudSessionAuth {
+        if (body.isBlank()) throw IOException("GSSV login at $host returned nothing")
+        val json = JSONObject(body)
+        val gsToken = json.getString("gsToken")
+        val durationSec = json.optLong("durationInSeconds", 3600L)
+        val regions = mutableListOf<CloudRegion>()
+        val regionsArr = json.optJSONObject("offeringSettings")?.optJSONArray("regions")
+        if (regionsArr != null) {
+            for (i in 0 until regionsArr.length()) {
+                val r = regionsArr.getJSONObject(i)
+                val baseUri = r.optString("baseUri", "").removePrefix("https://").trimEnd('/')
+                if (baseUri.isNotBlank()) {
+                    regions.add(
+                        CloudRegion(
+                            name = r.optString("name", baseUri),
+                            baseUri = baseUri,
+                            isDefault = r.optBoolean("isDefault", false),
+                        ),
+                    )
                 }
             }
-            val savedHost = getPreferredRegionHost()
-            val chosenHost = regions.firstOrNull { it.baseUri == savedHost }?.baseUri
-                ?: regions.firstOrNull { it.isDefault }?.baseUri
-                ?: regions.firstOrNull()?.baseUri
-                ?: "$offering.gssv-play-prod.xboxlive.com"
-
-            return saveSession(
-                XCloudSessionAuth(
-                    gsToken = gsToken,
-                    host = chosenHost,
-                    regions = regions,
-                    expiresAtMs = System.currentTimeMillis() + durationSec * 1000L,
-                ),
-            )
         }
+        val savedHost = getPreferredRegionHost()
+        val chosenHost = regions.firstOrNull { it.baseUri == savedHost }?.baseUri
+            ?: regions.firstOrNull { it.isDefault }?.baseUri
+            ?: regions.firstOrNull()?.baseUri
+            ?: "$offering.gssv-play-prod.xboxlive.com"
+        return XCloudSessionAuth(
+            gsToken = gsToken,
+            host = chosenHost,
+            regions = regions,
+            expiresAtMs = System.currentTimeMillis() + durationSec * 1000L,
+        )
     }
+
 }
