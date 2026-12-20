@@ -210,11 +210,11 @@ The in-app updater reads this repository's GitHub releases, so the release flags
 
 ```bash
 # beta: a build to try on a phone
-gh release create v1.0.0-beta ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.0-beta ./open-xCloud-1.0.0-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.1 beta (debug)" --prerelease --notes "..."
 
 # stable: promote the build that has held up
-gh release create v1.0.0 ./open-xCloud-0.9.1-debug.apk --repo DarkevilPT/open-xCloud \
+gh release create v1.0.0 ./open-xCloud-1.0.0-debug.apk --repo DarkevilPT/open-xCloud \
   --title "open-xCloud 0.9.1" --notes "..."
 ```
 
