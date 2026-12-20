@@ -2535,6 +2535,9 @@ object Strings {
             "pad.preset.compact" to "Compact",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Racing",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Glass",
+            "pad.preset.rune" to "Rune pad",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2569,6 +2572,9 @@ object Strings {
             "pad.preset.compact" to "Compacto",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Corrida",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Vidro",
+            "pad.preset.rune" to "Pad runa",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2603,6 +2609,9 @@ object Strings {
             "pad.preset.compact" to "Compacto",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Corrida",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Vidro",
+            "pad.preset.rune" to "Pad runa",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2637,6 +2646,9 @@ object Strings {
             "pad.preset.compact" to "Compacto",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Carreras",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Cristal",
+            "pad.preset.rune" to "Mando runa",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2671,6 +2683,9 @@ object Strings {
             "pad.preset.compact" to "Compacto",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Carreras",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Cristal",
+            "pad.preset.rune" to "Mando runa",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2705,6 +2720,9 @@ object Strings {
             "pad.preset.compact" to "Compact",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Course",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Verre",
+            "pad.preset.rune" to "Manette rune",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2739,6 +2757,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Rennen",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Glas",
+            "pad.preset.rune" to "Runen-Pad",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2773,6 +2794,9 @@ object Strings {
             "pad.preset.compact" to "Compatto",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Corse",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Vetro",
+            "pad.preset.rune" to "Pad runa",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -2807,6 +2831,9 @@ object Strings {
             "pad.preset.compact" to "Compact",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Racen",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Glas",
+            "pad.preset.rune" to "Rune-pad",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -2841,6 +2868,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Ræs",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Glas",
+            "pad.preset.rune" to "Rune-pad",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -2875,6 +2905,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Racing",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Glass",
+            "pad.preset.rune" to "Rune-pad",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -2909,6 +2942,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Racing",
+            "stream.skinRune" to "Runa",
+            "stream.skinGlass" to "Glas",
+            "pad.preset.rune" to "Runa-pad",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -2943,6 +2979,9 @@ object Strings {
             "pad.preset.compact" to "Kompakti",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Kilpa-ajo",
+            "stream.skinRune" to "Riimu",
+            "stream.skinGlass" to "Lasi",
+            "pad.preset.rune" to "Riimuohjain",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -2977,6 +3016,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Wyścigi",
+            "stream.skinRune" to "Runy",
+            "stream.skinGlass" to "Szkło",
+            "pad.preset.rune" to "Pad run",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3011,6 +3053,9 @@ object Strings {
             "pad.preset.compact" to "Kompaktní",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Závody",
+            "stream.skinRune" to "Runy",
+            "stream.skinGlass" to "Sklo",
+            "pad.preset.rune" to "Runový pad",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3045,6 +3090,9 @@ object Strings {
             "pad.preset.compact" to "Kompaktné",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Preteky",
+            "stream.skinRune" to "Runy",
+            "stream.skinGlass" to "Sklo",
+            "pad.preset.rune" to "Runový pad",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -3079,6 +3127,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Verseny",
+            "stream.skinRune" to "Rúna",
+            "stream.skinGlass" to "Üveg",
+            "pad.preset.rune" to "Rúna pad",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -3113,6 +3164,9 @@ object Strings {
             "pad.preset.compact" to "Compact",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Curse",
+            "stream.skinRune" to "Rună",
+            "stream.skinGlass" to "Sticlă",
+            "pad.preset.rune" to "Pad runic",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -3147,6 +3201,9 @@ object Strings {
             "pad.preset.compact" to "Компактен",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Състезание",
+            "stream.skinRune" to "Руни",
+            "stream.skinGlass" to "Стъкло",
+            "pad.preset.rune" to "Руни контролер",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -3181,6 +3238,9 @@ object Strings {
             "pad.preset.compact" to "Kompaktno",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Utrke",
+            "stream.skinRune" to "Rune",
+            "stream.skinGlass" to "Staklo",
+            "pad.preset.rune" to "Runski pad",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -3215,6 +3275,9 @@ object Strings {
             "pad.preset.compact" to "Συμπαγές",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Αγώνες",
+            "stream.skinRune" to "Ρούνοι",
+            "stream.skinGlass" to "Γυαλί",
+            "pad.preset.rune" to "Pad ρούνων",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -3249,6 +3312,9 @@ object Strings {
             "pad.preset.compact" to "Компактный",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Гонки",
+            "stream.skinRune" to "Руны",
+            "stream.skinGlass" to "Стекло",
+            "pad.preset.rune" to "Рунный пад",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -3283,6 +3349,9 @@ object Strings {
             "pad.preset.compact" to "Компактний",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Гонки",
+            "stream.skinRune" to "Руни",
+            "stream.skinGlass" to "Скло",
+            "pad.preset.rune" to "Рунний пад",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -3317,6 +3386,9 @@ object Strings {
             "pad.preset.compact" to "Kompakt",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "Yarış",
+            "stream.skinRune" to "Rün",
+            "stream.skinGlass" to "Cam",
+            "pad.preset.rune" to "Rün pad",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -3351,6 +3423,9 @@ object Strings {
             "pad.preset.compact" to "コンパクト",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "レース",
+            "stream.skinRune" to "ルーン",
+            "stream.skinGlass" to "ガラス",
+            "pad.preset.rune" to "ルーンパッド",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -3385,6 +3460,9 @@ object Strings {
             "pad.preset.compact" to "컴팩트",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "레이싱",
+            "stream.skinRune" to "룬",
+            "stream.skinGlass" to "글래스",
+            "pad.preset.rune" to "룬 패드",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -3419,6 +3497,9 @@ object Strings {
             "pad.preset.compact" to "紧凑",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "竞速",
+            "stream.skinRune" to "符文",
+            "stream.skinGlass" to "玻璃",
+            "pad.preset.rune" to "符文手柄",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -3453,6 +3534,9 @@ object Strings {
             "pad.preset.compact" to "精簡",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "競速",
+            "stream.skinRune" to "符文",
+            "stream.skinGlass" to "玻璃",
+            "pad.preset.rune" to "符文手把",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -3487,6 +3571,9 @@ object Strings {
             "pad.preset.compact" to "مضغوط",
             "pad.preset.fps" to "FPS",
             "pad.preset.racing" to "سباق",
+            "stream.skinRune" to "رون",
+            "stream.skinGlass" to "زجاج",
+            "pad.preset.rune" to "لوحة الرون",
         ),
     )
 

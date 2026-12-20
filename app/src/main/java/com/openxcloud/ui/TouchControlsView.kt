@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import com.openxcloud.input.GamepadFrame
@@ -41,6 +40,7 @@ class TouchControlsView(
     private val snapToEdges: Boolean = true,
     private val gridPercent: Int = 0,
     private val tint: Int = 0xFF7BE33A.toInt(),
+    private val ornate: Boolean = false,
 ) : View(context) {
 
     private val scale = scalePercent.coerceIn(20, 140) / 100f
@@ -93,6 +93,25 @@ class TouchControlsView(
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Skin.color("#E60B121B")
+    }
+
+    private val runeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2f)
+        color = Color.argb(alpha, 0x3A, 0xD2, 0xE8)
+    }
+    private val runeBrass = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1.4f)
+        color = Color.argb(alpha, 0xC0, 0x8A, 0x5A)
+    }
+    private val runeStud = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(alpha, 0xC0, 0x8A, 0x5A)
+    }
+    private val runeDeep = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb((alpha * 0.72f).toInt(), 8, 14, 22)
     }
 
     private var padWidth = 0
@@ -258,14 +277,19 @@ class TouchControlsView(
         canvas.drawCircle(cx, cy, radius * (1f + 0.28f * progress), paint)
     }
 
+    /**
+     * Marks the press for its bloom only. The phone must not buzz for every touch on the glass:
+     * rumble belongs to the game, delivered through the session, not to the pad's own corners.
+     */
     private fun markPressed(id: String) {
-        if (pressedAt[id] == null) {
-            pressedAt[id] = SystemClock.uptimeMillis()
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        }
+        if (pressedAt[id] == null) pressedAt[id] = SystemClock.uptimeMillis()
     }
 
     private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        if (ornate) {
+            drawRunePill(canvas, box, text, pressed, id)
+            return
+        }
         drawBloom(canvas, id, box.centerX(), box.centerY(), maxOf(box.width(), box.height()) * 0.62f)
         canvas.drawRoundRect(box, dp(12f), dp(12f), if (pressed) active else plate)
         canvas.drawRoundRect(box, dp(12f), dp(12f), if (editing && selected == id) selectedRing else ring)
@@ -273,6 +297,10 @@ class TouchControlsView(
     }
 
     private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        if (ornate) {
+            drawRunePad(canvas, cx, cy, radius, text, pressed, id)
+            return
+        }
         drawBloom(canvas, id, cx, cy, radius)
         canvas.drawCircle(cx, cy, radius, if (pressed) active else plate)
         canvas.drawCircle(cx, cy, radius, ring)
@@ -282,10 +310,98 @@ class TouchControlsView(
     private fun drawStick(canvas: Canvas, id: String, x: Float, y: Float) {
         val (cx, cy) = centre(id)
         val radius = stickRadius(id)
+        if (ornate) {
+            drawRuneStick(canvas, id, cx, cy, radius, x, y)
+            return
+        }
         drawBloom(canvas, id, cx, cy, radius)
         canvas.drawCircle(cx, cy, radius, plate)
         canvas.drawCircle(cx, cy, radius, if (editing && selected == id) selectedRing else ring)
         canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
+    }
+
+    // ---------------------------------------------------------------- rune skin
+
+    private fun drawRunePill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, box.centerX(), box.centerY(), maxOf(box.width(), box.height()) * 0.62f)
+        val radius = box.height() / 2f
+        canvas.drawRoundRect(box, radius, radius, if (pressed) active else runeDeep)
+        canvas.drawRoundRect(box, radius, radius, runeEdge)
+        val inner = RectF(box).apply { inset(dp(3f), dp(3f)) }
+        canvas.drawRoundRect(inner, radius, radius, runeBrass)
+        // End studs, the little rivets either side of a shoulder button.
+        canvas.drawCircle(box.left + radius * 0.55f, box.centerY(), dp(1.6f), runeStud)
+        canvas.drawCircle(box.right - radius * 0.55f, box.centerY(), dp(1.6f), runeStud)
+        if (text.isNotEmpty()) {
+            canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
+        }
+    }
+
+    private fun drawRunePad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, cx, cy, radius)
+        canvas.drawCircle(cx, cy, radius, if (pressed) active else runeDeep)
+        canvas.drawCircle(cx, cy, radius, runeEdge)
+        canvas.drawCircle(cx, cy, radius * 0.86f, runeBrass)
+        // Four points, one per compass direction, with a rivet between each pair.
+        val tip = radius * 1.16f
+        val half = radius * 0.16f
+        for (i in 0 until 4) {
+            val angle = Math.PI / 2 * i
+            val px = cx + (tip * Math.cos(angle)).toFloat()
+            val py = cy + (tip * Math.sin(angle)).toFloat()
+            val left = angle + Math.PI / 2
+            val path = android.graphics.Path()
+            path.moveTo(px, py)
+            path.lineTo(
+                (px + half * Math.cos(left)).toFloat(),
+                (py + half * Math.sin(left)).toFloat(),
+            )
+            path.lineTo(
+                (px - half * Math.cos(left)).toFloat(),
+                (py - half * Math.sin(left)).toFloat(),
+            )
+            path.close()
+            canvas.drawPath(path, runeStud)
+        }
+        for (i in 0 until 4) {
+            val angle = Math.PI / 4 + Math.PI / 2 * i
+            canvas.drawCircle(
+                cx + (radius * 1.02f * Math.cos(angle)).toFloat(),
+                cy + (radius * 1.02f * Math.sin(angle)).toFloat(),
+                dp(1.7f),
+                runeStud,
+            )
+        }
+        if (text.isNotEmpty()) {
+            canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
+        }
+    }
+
+    private fun drawRuneStick(canvas: Canvas, id: String, cx: Float, cy: Float, radius: Float, x: Float, y: Float) {
+        drawBloom(canvas, id, cx, cy, radius)
+        canvas.drawCircle(cx, cy, radius, runeDeep)
+        canvas.drawCircle(cx, cy, radius, runeEdge)
+        canvas.drawCircle(cx, cy, radius * 0.93f, runeBrass)
+        canvas.drawCircle(cx, cy, radius * 0.84f, runeEdge)
+        // Tick marks around the well, one every 30 degrees.
+        for (i in 0 until 12) {
+            val angle = Math.PI / 6 * i
+            val inner = radius * 0.70f
+            val outer = radius * 0.80f
+            canvas.drawLine(
+                cx + (inner * Math.cos(angle)).toFloat(),
+                cy + (inner * Math.sin(angle)).toFloat(),
+                cx + (outer * Math.cos(angle)).toFloat(),
+                cy + (outer * Math.sin(angle)).toFloat(),
+                runeBrass,
+            )
+        }
+        val knobRadius = radius * 0.44f
+        val kx = cx + x * radius * 0.45f
+        val ky = cy + y * radius * 0.45f
+        canvas.drawCircle(kx, ky, knobRadius, runeDeep)
+        canvas.drawCircle(kx, ky, knobRadius, runeEdge)
+        canvas.drawCircle(kx, ky, knobRadius * 0.72f, runeBrass)
     }
 
     private fun drawViewGlyph(canvas: Canvas, box: RectF) {

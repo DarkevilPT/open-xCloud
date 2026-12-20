@@ -768,6 +768,7 @@ class StreamActivity : AppCompatActivity() {
             snapToEdges = settings.padSnap,
             gridPercent = settings.padGrid,
             tint = settings.padTint,
+            ornate = settings.padSkin == "RUNE",
             onDone = {
                 editingPad = false
                 val visible = touchControls.visibility == View.VISIBLE
@@ -908,6 +909,15 @@ class StreamActivity : AppCompatActivity() {
                             50 -> 25
                             else -> 0
                         }
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(
+                        R.drawable.ic_pad_tint,
+                        if (settings.padSkin == "RUNE") t("stream.skinRune") else t("stream.skinGlass"),
+                        settings.padSkin == "RUNE",
+                    ) to {
+                        settings.padSkin = if (settings.padSkin == "RUNE") "GLASS" else "RUNE"
                         redrawPad()
                         rebuildSessionMenu()
                     },

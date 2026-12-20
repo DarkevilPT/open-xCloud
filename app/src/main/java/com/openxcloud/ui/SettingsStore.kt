@@ -150,6 +150,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt("pad_tint", 0xFF7BE33A.toInt())
         set(value) = prefs.edit().putInt("pad_tint", value).apply()
 
+    /** How the pad is drawn: the flat Xbox glass, or the ornate rune skin. */
+    var padSkin: String
+        get() = prefs.getString("pad_skin", "GLASS").orEmpty()
+        set(value) = prefs.edit().putString("pad_skin", value).apply()
+
     /** Which layout the on-screen pad starts from. */
     var padPreset: String
         get() = prefs.getString("pad_preset", TouchPad.Preset.XBOX.name).orEmpty()

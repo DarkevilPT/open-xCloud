@@ -43,6 +43,7 @@ object TouchPad {
         COMPACT("pad.preset.compact"),
         FPS("pad.preset.fps"),
         RACING("pad.preset.racing"),
+        RUNE("pad.preset.rune"),
     }
 
     fun preset(preset: Preset): Map<String, PadElement> = when (preset) {
@@ -63,6 +64,22 @@ object TouchPad {
             "DPAD" to PadElement("DPAD", 0.130f, 0.330f, 0.85f),
             "L3" to PadElement("L3", 0.175f, 0.920f, 1f),
             "R3" to PadElement("R3", 0.825f, 0.920f, 1f),
+        )
+        // The ornamented layout: shoulders tucked into the corners, sticks low and far apart,
+        // face buttons high on the right, system buttons along the bottom edge.
+        Preset.RUNE -> defaults + mapOf(
+            "LT" to PadElement("LT", 0.070f, 0.060f, 1.05f),
+            "LB" to PadElement("LB", 0.070f, 0.145f, 1.05f),
+            "RT" to PadElement("RT", 0.930f, 0.060f, 1.05f),
+            "RB" to PadElement("RB", 0.930f, 0.145f, 1.05f),
+            "DPAD" to PadElement("DPAD", 0.085f, 0.400f, 0.95f),
+            "LSTICK" to PadElement("LSTICK", 0.100f, 0.740f, 1.15f),
+            "RSTICK" to PadElement("RSTICK", 0.700f, 0.740f, 1.15f),
+            "ABXY" to PadElement("ABXY", 0.915f, 0.620f, 1.10f),
+            "L3" to PadElement("L3", 0.190f, 0.900f, 1f),
+            "R3" to PadElement("R3", 0.780f, 0.900f, 1f),
+            "VIEW" to PadElement("VIEW", 0.450f, 0.935f, 1f),
+            "MENU" to PadElement("MENU", 0.550f, 0.935f, 1f),
         )
         // Steering lives on the left stick, pedals under the triggers, and little else is needed.
         Preset.RACING -> defaults + mapOf(
