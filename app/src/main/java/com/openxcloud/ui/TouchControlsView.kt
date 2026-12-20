@@ -4,8 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -41,6 +45,8 @@ class TouchControlsView(
     private val gridPercent: Int = 0,
     private val tint: Int = 0xFF7BE33A.toInt(),
     private val ornate: Boolean = false,
+    finish: String = "DEFAULT",
+    private val idleHideSeconds: Int = 0,
 ) : View(context) {
 
     private val scale = scalePercent.coerceIn(20, 140) / 100f
@@ -112,6 +118,72 @@ class TouchControlsView(
     private val runeDeep = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Color.argb((alpha * 0.72f).toInt(), 8, 14, 22)
+    }
+
+    private val paints = listOf(
+        plate, ring, halo, guide, selectionGlow, selectedRing, active, knob, label, barPaint,
+        runeEdge, runeBrass, runeStud, runeDeep,
+    )
+
+    /** Plain white or washed-out ink, the way the browser clients offer it. */
+    private val finishMode = finish.uppercase()
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private var hiddenByIdle = false
+    private val idleFade = Runnable {
+        if (!editing && held.isEmpty() && dragging == null) fadeOut()
+    }
+
+    init {
+        if (finishMode != "DEFAULT") {
+            val matrix = ColorMatrix().apply {
+                if (finishMode == "WHITE") {
+                    // Grayscale, then brightened so it reads as white rather than grey.
+                    setSaturation(0f)
+                    postConcat(ColorMatrix(floatArrayOf(
+                        1.9f, 0f, 0f, 0f, 40f,
+                        0f, 1.9f, 0f, 0f, 40f,
+                        0f, 0f, 1.9f, 0f, 40f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )))
+                } else {
+                    setSaturation(0.3f)
+                }
+            }
+            val filter = ColorMatrixColorFilter(matrix)
+            paints.forEach { it.colorFilter = filter }
+        }
+    }
+
+    /** Fade the pad away while nothing is being touched, and bring it back on the first touch. */
+    private fun scheduleIdleHide() {
+        idleHandler.removeCallbacks(idleFade)
+        if (idleHideSeconds > 0 && !editing) {
+            idleHandler.postDelayed(idleFade, idleHideSeconds * 1000L)
+        }
+    }
+
+    private fun fadeOut() {
+        hiddenByIdle = true
+        animate().alpha(0f).setDuration(220).start()
+    }
+
+    private fun revealIfHidden(): Boolean {
+        val wasHidden = hiddenByIdle
+        hiddenByIdle = false
+        animate().alpha(1f).setDuration(140).start()
+        return wasHidden
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        setAlpha(1f)
+        hiddenByIdle = false
+        scheduleIdleHide()
+    }
+
+    override fun onDetachedFromWindow() {
+        idleHandler.removeCallbacks(idleFade)
+        super.onDetachedFromWindow()
     }
 
     private var padWidth = 0
@@ -447,6 +519,16 @@ class TouchControlsView(
         }
 
         if (editing) return handleEditorTouch(event)
+
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // The first touch on a faded pad only brings it back, so the game never sees a tap
+            // meant for a control that was invisible at the time.
+            if (revealIfHidden()) {
+                scheduleIdleHide()
+                return true
+            }
+        }
+        scheduleIdleHide()
 
         if (event.actionMasked == MotionEvent.ACTION_DOWN &&
             hypot(event.x - padWidth * 0.5f, event.y - padHeight * 0.048f) <= unit() * 0.05f

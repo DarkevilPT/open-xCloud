@@ -775,6 +775,8 @@ class StreamActivity : AppCompatActivity() {
             gridPercent = settings.padGrid,
             tint = settings.padTint,
             ornate = settings.padSkin == "RUNE",
+            finish = settings.padFinish,
+            idleHideSeconds = if (settings.padShow == "AUTO") settings.padHideSeconds else 0,
             onDone = {
                 editingPad = false
                 val visible = touchControls.visibility == View.VISIBLE
@@ -782,7 +784,8 @@ class StreamActivity : AppCompatActivity() {
                 if (visible) touchControls.visibility = View.VISIBLE
             },
         )
-        touchControls.visibility = View.GONE
+        touchControls.visibility =
+            if (settings.padShow == "OFF") View.GONE else touchControls.visibility
         touchControls.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -869,13 +872,22 @@ class StreamActivity : AppCompatActivity() {
                 listOf(
                     Triple(
                         R.drawable.ic_pad,
-                        t("stream.controls"),
-                        touchControls.visibility == View.VISIBLE,
+                        t("stream.padShow") + ": " + t(
+                            when (settings.padShow) {
+                                "AUTO" -> "stream.padShowAuto"
+                                "OFF" -> "stream.padShowOff"
+                                else -> "stream.padShowAlways"
+                            },
+                        ),
+                        settings.padShow != "OFF",
                     ) to {
-                        val show = touchControls.visibility != View.VISIBLE
-                        touchControls.visibility = if (show) View.VISIBLE else View.GONE
-                        if (!show) inputHandler.clearVirtualState()
-                        Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
+                        settings.padShow = when (settings.padShow) {
+                            "ALWAYS" -> "AUTO"
+                            "AUTO" -> "OFF"
+                            else -> "ALWAYS"
+                        }
+                        redrawPad()
+                        Diagnostics.event("on-screen controls: " + settings.padShow.lowercase())
                         rebuildSessionMenu()
                     },
                     Triple(R.drawable.ic_pad_edit, t("stream.padEdit"), editingPad) to {
@@ -928,6 +940,15 @@ class StreamActivity : AppCompatActivity() {
                         settings.padSkin == "RUNE",
                     ) to {
                         settings.padSkin = if (settings.padSkin == "RUNE") "GLASS" else "RUNE"
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_finish, t("stream.padFinish"), settings.padFinish != "DEFAULT") to {
+                        settings.padFinish = when (settings.padFinish) {
+                            "DEFAULT" -> "WHITE"
+                            "WHITE" -> "MUTED"
+                            else -> "DEFAULT"
+                        }
                         redrawPad()
                         rebuildSessionMenu()
                     },

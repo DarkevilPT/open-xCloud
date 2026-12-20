@@ -836,6 +836,53 @@ class MainActivity : AppCompatActivity() {
                 togglePadPicker(true)
             },
         )
+        column.addView(sectionHeader(t("stream.padBehaviour")))
+        column.addView(
+            settingsRow(
+                t("stream.padShow"),
+                t(
+                    when (settings.padShow) {
+                        "AUTO" -> "stream.padShowAuto"
+                        "OFF" -> "stream.padShowOff"
+                        else -> "stream.padShowAlways"
+                    },
+                ),
+            ) {
+                settings.padShow = when (settings.padShow) {
+                    "ALWAYS" -> "AUTO"
+                    "AUTO" -> "OFF"
+                    else -> "ALWAYS"
+                }
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padHideAfter"), "${settings.padHideSeconds}s") {
+                val steps = listOf(2, 3, 5, 8, 12, 20)
+                val index = steps.indexOfFirst { it == settings.padHideSeconds }.coerceAtLeast(0)
+                settings.padHideSeconds = steps[(index + 1) % steps.size]
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(
+                t("stream.padFinish"),
+                t(
+                    when (settings.padFinish) {
+                        "WHITE" -> "stream.padFinishWhite"
+                        "MUTED" -> "stream.padFinishMuted"
+                        else -> "stream.padFinishDefault"
+                    },
+                ),
+            ) {
+                settings.padFinish = when (settings.padFinish) {
+                    "DEFAULT" -> "WHITE"
+                    "WHITE" -> "MUTED"
+                    else -> "DEFAULT"
+                }
+                togglePadPicker(true)
+            },
+        )
         column.addView(
             settingsRow(t("stream.padSnap"), if (settings.padSnap) t("on") else t("off")) {
                 settings.padSnap = !settings.padSnap

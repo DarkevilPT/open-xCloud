@@ -165,6 +165,21 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("pad_preset", TouchPad.Preset.RUNE.name).orEmpty()
         set(value) = prefs.edit().putString("pad_preset", value).apply()
 
+    /** When the on-screen pad is on: always, only until it goes idle, or never. */
+    var padShow: String
+        get() = prefs.getString("pad_show", "ALWAYS").orEmpty().ifBlank { "ALWAYS" }
+        set(value) = prefs.edit().putString("pad_show", value).apply()
+
+    /** Seconds of untouched pad before it fades away, when [padShow] is `AUTO`. */
+    var padHideSeconds: Int
+        get() = prefs.getInt("pad_hide_seconds", 5)
+        set(value) = prefs.edit().putInt("pad_hide_seconds", value).apply()
+
+    /** Ink the pad is drawn with: its own accent, plain white, or a muted grey. */
+    var padFinish: String
+        get() = prefs.getString("pad_finish", "DEFAULT").orEmpty().ifBlank { "DEFAULT" }
+        set(value) = prefs.edit().putString("pad_finish", value).apply()
+
     /** Where the on-screen controls sit, as [TouchPad.encode] writes it. */
     var touchPadLayout: String
         get() = prefs.getString("pad_layout", "").orEmpty()
