@@ -21,25 +21,44 @@ class SantaView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 30f * resources.displayMetrics.scaledDensity
-        textAlign = Paint.Align.LEFT
+    companion object {
+        /** Frames per sprite sheet, and how fast they run: the source clip is 8 fps. */
+        private const val FRAMES = 20
+        private const val FRAME_MS = 125L
     }
 
-    /** Trailing reindeer first, so the man leads where he is drawn. */
-    private val team = "🦌🦌🦌🛷🎅"
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        isDither = true
+    }
+
+    private var sheet: android.graphics.Bitmap? = null
+    private var frameWidth = 0
+    private var frameHeight = 0
+    private val source = android.graphics.Rect()
+    private val target = android.graphics.RectF()
 
     private var startMs = 0L
     private var crossingMs = 0L
     private var yFraction = 0.25f
     private var rightToLeft = false
     private var waitingUntil = 0L
-    private var textWidth = 0f
 
     init {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        // Decoded once, on first use: the sheet is only touched while a sleigh is on screen.
+        runCatching {
+            android.graphics.BitmapFactory.decodeResource(
+                resources,
+                com.openxcloud.R.drawable.santa_sheet,
+            )
+        }.onSuccess { bitmap ->
+            sheet = bitmap
+            frameWidth = bitmap.width / FRAMES
+            frameHeight = bitmap.height
+        }
         schedule(now())
     }
 
@@ -60,7 +79,7 @@ class SantaView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         val time = now()
-        if (textWidth == 0f) textWidth = paint.measureText(team)
+        val sprite = sheet ?: return
         if (startMs == 0L) {
             if (time >= waitingUntil) startMs = time else {
                 if (isAttachedToWindow) postInvalidateOnAnimation()
@@ -69,20 +88,28 @@ class SantaView @JvmOverloads constructor(
         }
 
         val progress = ((time - startMs).toFloat() / crossingMs).coerceIn(0f, 1f)
-        val travel = width + textWidth * 1.5f
+        // On screen the sleigh takes a fifth of the panel's height, whatever the sheet's size.
+        val drawnHeight = height * 0.18f
+        val drawnWidth = drawnHeight * frameWidth / frameHeight
+        val travel = width + drawnWidth
         val x = if (rightToLeft) {
-            width - (progress * travel) + textWidth * 0.25f
+            width - progress * travel
         } else {
-            -textWidth + progress * travel
+            -drawnWidth + progress * travel
         }
         // A shallow arc, as if it were a little above the roofs.
         val y = height * yFraction + sin(progress * Math.PI.toFloat() * 2f) * 8f * resources.displayMetrics.density
 
+        val frame = ((time - startMs) / FRAME_MS).toInt() % FRAMES
+        source.set(frame * frameWidth, 0, (frame + 1) * frameWidth, frameHeight)
+        target.set(x, y - drawnHeight, x + drawnWidth, y)
+
         canvas.save()
         if (rightToLeft) {
-            canvas.scale(-1f, 1f, x + textWidth / 2f, y)
+            // The art faces right; flipping about the sprite's own centre turns it around.
+            canvas.scale(-1f, 1f, x + drawnWidth / 2f, y - drawnHeight / 2f)
         }
-        canvas.drawText(team, x, y, paint)
+        canvas.drawBitmap(sprite, source, target, paint)
         canvas.restore()
 
         if (progress >= 1f) {
