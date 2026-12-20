@@ -127,6 +127,8 @@ class MainActivity : AppCompatActivity() {
     private var updateMismatch = false
     private var updateStatus = ""
 
+    private enum class BadgeState { NONE, GAME_PASS, BUY, REFUSED }
+
     /** What the bottom-left dot reports: the app's link to Xbox, not the game's stream. */
     private enum class LinkState { LOADING, SYNCED, OFFLINE }
 
@@ -1721,34 +1723,29 @@ class MainActivity : AppCompatActivity() {
             mode = filterMode,
             query = searchQuery,
         )
-        // Ownership is matched on both ids the catalogue can carry for a game, lowercased: the
-        // public shelf and the session service do not always spell a product id the same way, and
-        // comparing only one of them badged titles the account can actually start.
+        // What the account can start: the catalogue's own flag, a launch that already worked, or
+        // a title it has played. Those tiles carry no badge at all.
         val signedIn = sessionAuth != null
-        val owned = if (signedIn) entitledKeys + entitlements.owned() else emptySet()
-        val blocked = if (signedIn) entitlements.blocked() else emptySet()
-        // The shelf is the Game Pass catalogue: a title on it is covered by the subscription and
-        // needs no badge. One outside it, not owned and not on the account's launch list, has to be
-        // bought — that is the badge the wall shows.
-        val buyOnly = if (signedIn && gamePassKeys.isNotEmpty()) {
-            filtered.filter { title ->
-                val id = title.productId.lowercase()
-                id !in gamePassKeys && !isOwned(title, owned) && !isBlocked(title, blocked)
-            }.map { it.productId.lowercase() }.toSet()
+        val owned = if (signedIn) {
+            entitledKeys + entitlements.owned() +
+                recentTitles.map { it.productId.lowercase() } +
+                recentTitles.map { it.titleId.lowercase() }
         } else {
             emptySet()
         }
+        val blocked = if (signedIn) entitlements.blocked() else emptySet()
         titleAdapter.submit(
             filtered,
             favoriteIds,
             signedIn = signedIn,
+            owned = owned,
+            gamePass = gamePassKeys,
             blocked = blocked,
-            buyOnly = buyOnly,
         )
         if (signedIn) {
             Diagnostics.event(
-                "library ${filtered.size} titles, ${buyOnly.size} buy-only, " +
-                    "${blocked.size} refused before, ${gamePassKeys.size} on Game Pass",
+                "library ${filtered.size} titles, ${blocked.size} refused, " +
+                    "${gamePassKeys.size} on Game Pass",
             )
         }
         headerStatus.text = if (sessionAuth == null) {
@@ -1776,8 +1773,6 @@ class MainActivity : AppCompatActivity() {
     private fun isBlocked(title: CloudTitle, blocked: Set<String>): Boolean =
         title.productId.lowercase() in blocked || title.titleId.lowercase() in blocked
 
-    private fun isBuyOnly(title: CloudTitle, buyOnly: Set<String>): Boolean =
-        title.productId.lowercase() in buyOnly || title.titleId.lowercase() in buyOnly
 
     private fun paintLink(state: LinkState) {
         link = state
@@ -2103,8 +2098,9 @@ class MainActivity : AppCompatActivity() {
         private var items: List<CloudTitle> = emptyList()
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
+        private var owned: Set<String> = emptySet()
+        private var gamePass: Set<String> = emptySet()
         private var blocked: Set<String> = emptySet()
-        private var buyOnly: Set<String> = emptySet()
 
         fun titleAt(position: Int): CloudTitle? =
             if (position in 0 until items.size) items[position] else null
@@ -2113,14 +2109,16 @@ class MainActivity : AppCompatActivity() {
             list: List<CloudTitle>,
             favorites: Set<String>,
             signedIn: Boolean,
+            owned: Set<String>,
+            gamePass: Set<String>,
             blocked: Set<String>,
-            buyOnly: Set<String>,
         ) {
             items = list
             favs = favorites
             this.signedIn = signedIn
+            this.owned = owned
+            this.gamePass = gamePass
             this.blocked = blocked
-            this.buyOnly = buyOnly
             notifyDataSetChanged()
         }
 
@@ -2199,13 +2197,24 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
-            val refused = signedIn && isBlocked(item, blocked)
-            val buy = signedIn && !refused && isBuyOnly(item, buyOnly)
-            // A Game Pass title and a title you own carry nothing; only what has to be bought, or
-            // what the service refused, says so.
-            holder.card.alpha = if (refused) 0.55f else 1f
-            holder.badge.visibility = if (refused || buy) View.VISIBLE else View.GONE
-            holder.badge.text = if (refused) t("library.notOwned") else t("library.buy")
+            val state = when {
+                !signedIn -> BadgeState.NONE
+                isBlocked(item, blocked) -> BadgeState.REFUSED
+                isOwned(item, owned) -> BadgeState.NONE
+                isOwned(item, gamePass) -> BadgeState.GAME_PASS
+                else -> BadgeState.BUY
+            }
+            holder.card.alpha = if (state == BadgeState.REFUSED) 0.55f else 1f
+            holder.badge.visibility = if (state == BadgeState.NONE) View.GONE else View.VISIBLE
+            holder.badge.text = when (state) {
+                BadgeState.REFUSED -> t("library.notOwned")
+                BadgeState.GAME_PASS -> t("library.gamePass")
+                BadgeState.BUY -> t("library.buy")
+                BadgeState.NONE -> ""
+            }
+            holder.badge.setTextColor(
+                if (state == BadgeState.GAME_PASS) 0xFF9BE870.toInt() else Color.WHITE,
+            )
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
