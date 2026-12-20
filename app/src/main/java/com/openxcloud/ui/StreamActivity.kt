@@ -179,6 +179,7 @@ class StreamActivity : AppCompatActivity() {
                 runOnUiThread { updateStatus(if (msg.startsWith("status.")) t(msg) else msg) }
             },
             onStats = { stats -> runOnUiThread { renderHud(stats) } },
+            sharedEglBase = vulkanEgl,
             onSessionEnded = { reason, graceful ->
                 runOnUiThread {
                     if (exiting) return@runOnUiThread
@@ -202,6 +203,7 @@ class StreamActivity : AppCompatActivity() {
         )
         if (vulkanSink == null) client.initRenderer(fillScreen = fit == StreamFit.FILL)
         webrtcClient = client
+        startRendererDiagnostics()
         val sink = vulkanSink
         if (sink != null) {
             // A driver that refuses the compositor must not leave a black picture: hand the track
@@ -216,7 +218,7 @@ class StreamActivity : AppCompatActivity() {
                     waited += 200
                 }
                 delay(2500)
-                if (!exiting && !sink.isActive()) fallBackToGlRenderer()
+                if (!exiting && !sink.isPresenting()) fallBackToGlRenderer()
             }
         }
 
@@ -332,7 +334,6 @@ class StreamActivity : AppCompatActivity() {
         Diagnostics.event("stream activity destroyed")
         webrtcClient?.close()
         runCatching { vulkanSink?.release() }
-        runCatching { vulkanEgl?.release() }
         vulkanSink = null
         vulkanEgl = null
         if (path != null) {
@@ -539,9 +540,10 @@ class StreamActivity : AppCompatActivity() {
             surfaceView.visibility = View.GONE
             root.addView(surfaceView)
             root.addView(vk)
-            val sink = com.openxcloud.video.VulkanVideoSink(
-                org.webrtc.EglBase.create().also { vulkanEgl = it },
-            ) { line -> Diagnostics.event(line) }
+            // The decoders hand out textures that live in one EGL context: the frame sink must
+            // draw with that same context or it blits an empty texture.
+            val shared = org.webrtc.EglBase.create().also { vulkanEgl = it }
+            val sink = com.openxcloud.video.VulkanVideoSink(shared) { line -> Diagnostics.event(line) }
             sink.setFrameGeneration(settings.frameGen)
             sink.setFit(vulkanFitName())
             vulkanSink = sink
@@ -853,8 +855,11 @@ class StreamActivity : AppCompatActivity() {
     }
 
     /** Back to the GL renderer, with its window shown again, if the compositor cannot present. */
+    private var fellBackToGl = false
+
     private fun fallBackToGlRenderer() {
-        if (vulkanSink == null) return
+        if (vulkanSink == null || fellBackToGl) return
+        fellBackToGl = true
         Diagnostics.event("vulkan renderer unavailable, falling back to GL")
         vulkanView?.visibility = View.GONE
         surfaceView.visibility = View.VISIBLE
@@ -863,6 +868,19 @@ class StreamActivity : AppCompatActivity() {
         webrtcClient?.attachStandardRenderer(fit == StreamFit.FILL)
         applyVideoFit()
         rebuildSessionMenu()
+    }
+
+    /** Writes what the picture path is really doing, so the diagnostics can be trusted. */
+    private fun startRendererDiagnostics() {
+        scope.launch {
+            while (!exiting) {
+                delay(5000)
+                val sink = vulkanSink
+                Diagnostics.event(
+                    if (sink != null) sink.summary() else "gl renderer presenting",
+                )
+            }
+        }
     }
 
     /** Hands the window's surface to the compositor once it exists and is laid out. */
@@ -1378,11 +1396,15 @@ class StreamActivity : AppCompatActivity() {
             s.rollingDropPct,
         )
         val vulkan = vulkanSink
-        val vulkanLine = if (vulkan != null && vulkan.isActive()) {
+        val vulkanLine = if (vulkan != null && vulkan.isPresenting()) {
             val stats = vulkan.stats()
             val presented = stats?.getOrNull(3) ?: 0f
             val gen = if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "FG 2x" else "FG off"
             " | VULKAN $gen @ ${presented.toInt()}fps"
+        } else if (vulkan != null && vulkan.isActive()) {
+            // A compositor with no presented frame is not a working renderer, and the HUD must not
+            // pretend otherwise.
+            " | VULKAN no output"
         } else {
             ""
         }

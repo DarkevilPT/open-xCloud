@@ -230,6 +230,35 @@ class VulkanVideoSink(
 
     fun isActive(): Boolean = synchronized(lock) { handle != 0L }
 
+    /**
+     * What the compositor is actually doing, for the diagnostics: a created compositor is not the
+     * same as one that is presenting frames.
+     */
+    fun summary(): String = synchronized(lock) {
+        if (handle == 0L) {
+            return "vulkan: no compositor" + if (failed) " (driver refused)" else ""
+        }
+        val stats = runCatching { nativeStats(handle) }.getOrNull()
+            ?: return "vulkan: no stats"
+        if (stats.size < 4) return "vulkan: no stats"
+        String.format(
+            java.util.Locale.US,
+            "vulkan accepted=%d planned=%d source=%.1ffps presented=%.1ffps fg=%s",
+            stats[0].toInt(),
+            stats[1].toInt(),
+            stats[2],
+            stats[3],
+            if (frameGen == FG_X2) "x2" else "off",
+        )
+    }
+
+    /** True only when the compositor has taken frames and put at least one on screen. */
+    fun isPresenting(): Boolean = synchronized(lock) {
+        if (handle == 0L) return false
+        val stats = runCatching { nativeStats(handle) }.getOrNull() ?: return false
+        stats.size >= 4 && stats[0] > 0f && stats[3] > 0f
+    }
+
     private fun destroyRenderer() {
         if (handle != 0L) {
             nativeDestroy(handle)

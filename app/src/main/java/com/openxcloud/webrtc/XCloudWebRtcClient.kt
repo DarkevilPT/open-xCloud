@@ -70,6 +70,8 @@ class XCloudWebRtcClient(
     private val onStatus: (String) -> Unit,
     private val onStats: (StreamStats) -> Unit,
     private val onSessionEnded: (String, Boolean) -> Unit,
+    /** Shared with whoever draws the frames: decoder textures live in this context. */
+    sharedEglBase: EglBase? = null,
 ) {
     companion object {
         private const val TAG = "XCloudWebRTC"
@@ -94,7 +96,7 @@ class XCloudWebRtcClient(
         }
     }
 
-    private val eglBase: EglBase = EglBase.create()
+    private val eglBase: EglBase = sharedEglBase ?: EglBase.create()
     private var factory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
     private var channels: ControlAndMessageChannels? = null
@@ -129,11 +131,18 @@ class XCloudWebRtcClient(
         val track = activeVideoTrack ?: return
         alternateSink?.let { runCatching { track.removeSink(it) } }
         initRenderer(fillScreen)
-        track.addSink(renderer)
+        runCatching { track.addSink(renderer) }
     }
 
+    private var rendererInitialized = false
+
     fun initRenderer(fillScreen: Boolean = false) {
-        renderer.init(eglBase.eglBaseContext, null)
+        // EglRenderer.init throws "Already initialized" on a second call, and a fallback can ask
+        // for it more than once.
+        if (!rendererInitialized) {
+            renderer.init(eglBase.eglBaseContext, null)
+            rendererInitialized = true
+        }
         // Hardware scaling sizes the surface to the video and letterboxes it whatever the scaling
         // type says, which is exactly what "stretch to fill" must not do. Let the GPU scale.
         renderer.setEnableHardwareScaler(false)
