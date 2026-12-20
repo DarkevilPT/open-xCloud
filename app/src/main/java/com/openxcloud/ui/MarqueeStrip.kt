@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.Gravity
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 
@@ -17,6 +16,9 @@ import android.widget.TextView
  * Android's own marquee scrolls once and then gives up, so the movement here is an animator on the
  * label's offset instead: the text enters from the right edge and restarts as soon as it has left
  * the left one, and the animator stops while the view is off screen.
+ *
+ * The label is measured without a width limit on purpose. Left inside a FrameLayout it would be
+ * measured at most as wide as the strip and the end of a long line would never be drawn at all.
  */
 class MarqueeStrip @JvmOverloads constructor(
     context: Context,
@@ -30,10 +32,9 @@ class MarqueeStrip @JvmOverloads constructor(
         gravity = Gravity.CENTER_VERTICAL
         isHorizontalScrollBarEnabled = false
         // Emoji and odd characters keep their own metrics: no extra font padding, no broken
-        // ligatures from the text being stretched into a narrow line.
+        // ligatures from the text being squeezed into a narrow line.
         includeFontPadding = false
         fontFeatureSettings = "\"liga\" 0, \"kern\" 1"
-        // Anything that looks like markup must stay literal text, never be parsed as HTML.
         setTextIsSelectable(false)
     }
 
@@ -50,21 +51,34 @@ class MarqueeStrip @JvmOverloads constructor(
 
     private val box = RectF()
     private var animator: ValueAnimator? = null
-    private var offset = 0f
 
     init {
-        addView(
-            label,
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT),
-        )
+        addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         setWillNotDraw(false)
+        clipChildren = true
     }
 
     fun setText(text: String) {
         // Plain text on purpose: the string carries arrows, ellipses and emoji, and any of them
         // would be eaten if this went through HTML.
         label.text = text
+        requestLayout()
         restart()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        label.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val desiredHeight = label.measuredHeight + paddingTop + paddingBottom
+        setMeasuredDimension(width, resolveSize(desiredHeight, heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        label.layout(0, paddingTop, label.measuredWidth, height - paddingBottom)
+        if (changed) restart()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -86,38 +100,26 @@ class MarqueeStrip @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        restart()
-    }
-
     private fun restart() {
         animator?.cancel()
-        val textWidth = label.paint.measureText(label.text.toString())
+        animator = null
+        val textWidth = label.measuredWidth.takeIf { it > 0 }?.toFloat()
+            ?: label.paint.measureText(label.text.toString())
         if (width <= 0 || textWidth <= 0f) {
             label.translationX = 0f
             return
         }
-        val travel = width + textWidth
-        // A steady pace whatever the string is, and brisk enough to read at a glance.
-        val duration = (travel / 320f * 1000f).toLong().coerceIn(5000L, 24000L)
-        offset = width.toFloat()
-        label.translationX = offset
+        label.translationX = width.toFloat()
         animator = ValueAnimator.ofFloat(width.toFloat(), -textWidth).apply {
-            this.duration = duration
+            duration = travelMillis(width + textWidth).toLong().coerceIn(5000L, 26000L)
             repeatCount = ValueAnimator.INFINITE
-            addUpdateListener {
-                offset = it.animatedValue as Float
-                label.translationX = offset
-            }
+            addUpdateListener { label.translationX = it.animatedValue as Float }
             start()
         }
     }
 
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
-        if (changed) restart()
-    }
+    /** A steady pace whatever the string is, a touch slower than a crawl and quick enough to read. */
+    private fun travelMillis(distance: Float): Float = distance / 260f * 1000f
 
     @Suppress("unused")
     private fun stop() {
