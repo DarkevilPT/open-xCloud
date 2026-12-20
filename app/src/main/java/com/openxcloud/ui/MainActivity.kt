@@ -1217,11 +1217,11 @@ class MainActivity : AppCompatActivity() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = cardBackground(focused = false, fill = "#0D141D")
-        setPadding(dp(16), dp(14), dp(16), dp(6))
+        setPadding(dp(18), dp(15), dp(18), dp(6))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(6) }
+        ).apply { bottomMargin = dp(8) }
         addView(
             LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1318,6 +1318,7 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
+        column.addView(sectionHeader(t("settings.system")))
         column.addView(
             settingsRow(
                 t("settings.system"),
@@ -1369,6 +1370,7 @@ class MainActivity : AppCompatActivity() {
 
         // On-screen controls: the category stays closed until it is asked for, so the handful of
         // rows a session never needs stays out of the way.
+        column.addView(sectionHeader(t("settings.controls")))
         column.addView(
             settingsRow(
                 t("settings.controls"),
@@ -1488,6 +1490,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        column.addView(sectionHeader(t("settings.stream")))
         column.addView(
             settingsRow(
                 t("settings.stream"),
@@ -1814,9 +1817,10 @@ class MainActivity : AppCompatActivity() {
     private fun sectionHeader(label: String): TextView = TextView(this).apply {
         text = label.uppercase()
         textSize = 11f
-        letterSpacing = 0.12f
+        letterSpacing = 0.14f
+        setTypeface(null, Typeface.BOLD)
         setTextColor(Skin.color("#5F7188"))
-        setPadding(dp(4), dp(16), 0, dp(6))
+        setPadding(dp(6), dp(22), 0, dp(8))
     }
 
     private fun settingsRow(
@@ -1829,11 +1833,11 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = cardBackground(focused = false, fill = "#0D141D")
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(18), dp(15), dp(18), dp(15))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(6) }
+            ).apply { bottomMargin = dp(8) }
             if (iconRes != 0) {
                 addView(
                     android.widget.ImageView(this@MainActivity).apply {
