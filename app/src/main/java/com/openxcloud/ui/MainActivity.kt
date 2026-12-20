@@ -135,6 +135,19 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val REQ_AUDIO = 4101
+
+        /** GSSV region prefixes, in the order the stepper walks them. */
+        val FORCE_REGIONS = listOf(
+            "", "uks", "eus", "wus", "cus", "weu", "neu", "brz", "jpe", "krs",
+            "aus", "can", "scl", "seasia", "ind", "za",
+        )
+
+        val FORCE_REGION_NAMES = listOf(
+            "", "region.ukSouth", "region.eastUs", "region.westUs", "region.centralUs",
+            "region.westEurope", "region.northEurope", "region.brazil", "region.japan",
+            "region.korea", "region.australia", "region.canada", "region.southCentralUs",
+            "region.southeastAsia", "region.india", "region.southAfrica",
+        )
     }
 
     private val titleAdapter = TitleAdapter(
@@ -1494,26 +1507,14 @@ class MainActivity : AppCompatActivity() {
             ) { baseUri -> selectRegion(baseUri) },
         )
         column.addView(
-            settingsRow(
-                t("settings.forceRegion"),
-                settings.forceRegion.ifBlank { t("settings.region.auto") }.uppercase(),
-            ) {
-                val options = listOf(
-                    "", "uks", "eus", "wus", "cus", "weu", "neu", "brz", "jpe", "krs",
-                    "aus", "can", "scl", "seasia", "ind", "za",
-                )
-                val index = options.indexOf(settings.forceRegion).coerceAtLeast(0)
-                settings.forceRegion = options[(index + 1) % options.size]
-                api.forcedRegion = settings.forceRegion
-                if (sessionAuth != null) {
-                    Toast.makeText(
-                        this,
-                        t("settings.forceRegionHint"),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-                toggleSettings(true)
-            },
+            settingsStepper(
+                label = t("settings.forceRegion"),
+                caption = t("settings.regionLabel"),
+                value = forceRegionLabel(),
+                index = FORCE_REGIONS.indexOf(settings.forceRegion).coerceAtLeast(0),
+                count = FORCE_REGIONS.size,
+                onStep = { delta -> stepForceRegion(delta) },
+            ),
         )
         column.addView(
             settingsToggle(t("settings.hud"), settings.hudEnabled) {
@@ -1790,6 +1791,127 @@ class MainActivity : AppCompatActivity() {
             )
             setOnClickListener { onClick() }
         }
+
+    /** One setting shown as a page: arrows either side, the value in between, dots underneath. */
+    private fun settingsStepper(
+        label: String,
+        caption: String,
+        value: String,
+        index: Int,
+        count: Int,
+        onStep: (Int) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = cardBackground(focused = false, fill = "#0D141D")
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(6) }
+
+        addView(
+            TextView(this@MainActivity).apply {
+                text = label
+                textSize = 14.5f
+                setTextColor(Skin.color("#E6ECF5"))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+            },
+        )
+        addView(stepArrow("\u2039") { onStep(-1) })
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Skin.color("#121A2B"))
+                    setStroke(dp(1), Skin.color("#334155"))
+                }
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f)
+                    .apply { leftMargin = dp(6); rightMargin = dp(6) }
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = caption
+                        textSize = 9.5f
+                        setTextColor(Skin.color("#7C8BA1"))
+                        gravity = Gravity.CENTER
+                    },
+                )
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = value
+                        textSize = 14f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Skin.color("#F1F5F9"))
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    },
+                )
+                addView(dots(index, count))
+            },
+        )
+        addView(stepArrow("\u203a") { onStep(1) })
+    }
+
+    private fun stepArrow(glyph: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = glyph
+        textSize = 20f
+        gravity = Gravity.CENTER
+        setTextColor(Skin.color("#C6D0DC"))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(Skin.color("#1A2233"))
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(34), dp(44))
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    /** The page indicator under a stepped value. */
+    private fun dots(index: Int, count: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(0, dp(4), 0, 0)
+        for (i in 0 until count.coerceAtMost(12)) {
+            addView(
+                View(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(2).toFloat()
+                        setColor(Skin.color(if (i == index) "#7BE33A" else "#334155"))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(8), dp(3)).apply {
+                        leftMargin = dp(2)
+                        rightMargin = dp(2)
+                    }
+                },
+            )
+        }
+    }
+
+    private fun stepForceRegion(delta: Int) {
+        val index = FORCE_REGIONS.indexOf(settings.forceRegion).coerceAtLeast(0)
+        val next = (index + delta).mod(FORCE_REGIONS.size)
+        settings.forceRegion = FORCE_REGIONS[next]
+        api.forcedRegion = settings.forceRegion
+        if (sessionAuth != null) {
+            Toast.makeText(this, t("settings.forceRegionHint"), Toast.LENGTH_LONG).show()
+        }
+        toggleSettings(true)
+    }
+
+    private fun forceRegionLabel(): String {
+        if (settings.forceRegion.isBlank()) return t("settings.region.auto")
+        return FORCE_REGIONS.indexOf(settings.forceRegion).let { index ->
+            if (index in 1 until FORCE_REGION_NAMES.size) {
+                t(FORCE_REGION_NAMES[index])
+            } else {
+                settings.forceRegion.uppercase()
+            }
+        }
+    }
 
     private fun settingsToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout =
         LinearLayout(this).apply {
