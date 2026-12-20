@@ -1295,6 +1295,7 @@ class MainActivity : AppCompatActivity() {
                 )
             },
         )
+        column.addView(sectionHeader(t("settings.account")))
         column.addView(
             settingsRow(
                 t("settings.account"),
