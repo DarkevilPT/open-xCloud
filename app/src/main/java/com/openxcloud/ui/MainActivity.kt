@@ -429,8 +429,12 @@ class MainActivity : AppCompatActivity() {
         bottomLeft.addView(statusRow)
         bottomBar.addView(bottomLeft)
 
+        // The corner reports the link, so tapping it goes where the answer belongs: sign in when
+        // the session is not started, settings once it is.
         bottomLeft.isClickable = true
-        bottomLeft.setOnClickListener { toggleSettings(true) }
+        bottomLeft.setOnClickListener {
+            if (sessionAuth == null) startSignIn() else toggleSettings(true)
+        }
 
         // The legend doubles as touch controls: on a phone the glyph is the shortcut.
         bottomBar.addView(glyphHint("A", t("play")) { playFocusedTile() })
