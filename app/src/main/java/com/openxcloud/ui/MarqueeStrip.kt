@@ -5,37 +5,28 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.util.AttributeSet
-import android.view.Gravity
-import android.widget.FrameLayout
-import android.widget.TextView
+import android.view.View
 
 /**
  * A slim strip that walks a line of text across itself, right to left, and keeps going.
  *
- * Android's own marquee scrolls once and then gives up, so the movement here is an animator on the
- * label's offset instead: the text enters from the right edge and restarts as soon as it has left
- * the left one, and the animator stops while the view is off screen.
- *
- * The label is measured without a width limit on purpose. Left inside a FrameLayout it would be
- * measured at most as wide as the strip and the end of a long line would never be drawn at all.
+ * The line is drawn straight onto the canvas rather than laid out as a child view: that is the only
+ * way the text is centred on the strip's own middle line exactly, whatever the emoji and odd glyphs
+ * in it do to a view's measured height. Android's own marquee also stops after one pass, so the
+ * offset is animated here and restarts when the text leaves the left edge.
  */
 class MarqueeStrip @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-) : FrameLayout(context, attrs) {
+) : View(context, attrs) {
 
-    private val label = TextView(context).apply {
-        setSingleLine(true)
-        textSize = 12.5f
-        setTextColor(Skin.color("#9FB0C6"))
-        gravity = Gravity.CENTER_VERTICAL
-        isHorizontalScrollBarEnabled = false
-        // Emoji and odd characters keep their own metrics: no extra font padding, no broken
-        // ligatures from the text being squeezed into a narrow line.
-        includeFontPadding = false
-        fontFeatureSettings = "\"liga\" 0, \"kern\" 1"
-        setTextIsSelectable(false)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Skin.color("#9FB0C6")
+        textSize = 12.5f * resources.displayMetrics.scaledDensity
+        typeface = Typeface.DEFAULT
+        // No letter stretching: emoji and ligatures keep their own shapes.
     }
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -51,35 +42,19 @@ class MarqueeStrip @JvmOverloads constructor(
 
     private val box = RectF()
     private var animator: ValueAnimator? = null
+    private var text = ""
+    private var offsetX = 0f
 
-    init {
-        addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        setWillNotDraw(false)
-        clipChildren = true
-    }
-
-    fun setText(text: String) {
+    fun setText(value: String) {
         // Plain text on purpose: the string carries arrows, ellipses and emoji, and any of them
-        // would be eaten if this went through HTML.
-        label.text = text
-        requestLayout()
+        // would be eaten if this went through markup.
+        text = value
         restart()
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        label.measure(
-            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-        )
-        val desiredHeight = label.measuredHeight + paddingTop + paddingBottom
-        setMeasuredDimension(width, resolveSize(desiredHeight, heightMeasureSpec))
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        // Full height so the label's own centred gravity puts the line in the middle of the strip.
-        label.layout(0, 0, label.measuredWidth, height)
-        if (changed) restart()
+    fun setTextColor(color: Int) {
+        textPaint.color = color
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -87,7 +62,15 @@ class MarqueeStrip @JvmOverloads constructor(
         box.set(0f, 0f, width.toFloat(), height.toFloat())
         canvas.drawRoundRect(box, radius, radius, backgroundPaint)
         canvas.drawRoundRect(box, radius, radius, edgePaint)
-        super.onDraw(canvas)
+        if (text.isEmpty()) return
+
+        // Centre on the font's own metrics, which is the middle of the glyphs rather than the
+        // middle of the view the text would have been measured into.
+        val baseline = height / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
+        canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawText(text, offsetX, baseline, textPaint)
+        canvas.restore()
     }
 
     override fun onAttachedToWindow() {
@@ -101,31 +84,30 @@ class MarqueeStrip @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        restart()
+    }
+
     private fun restart() {
         animator?.cancel()
         animator = null
-        val textWidth = label.measuredWidth.takeIf { it > 0 }?.toFloat()
-            ?: label.paint.measureText(label.text.toString())
+        val textWidth = textPaint.measureText(text)
         if (width <= 0 || textWidth <= 0f) {
-            label.translationX = 0f
+            offsetX = 0f
+            invalidate()
             return
         }
-        label.translationX = width.toFloat()
+        offsetX = width.toFloat()
+        invalidate()
         animator = ValueAnimator.ofFloat(width.toFloat(), -textWidth).apply {
-            duration = travelMillis(width + textWidth).toLong().coerceIn(5000L, 26000L)
+            duration = ((width + textWidth) / 170f * 1000f).toLong().coerceIn(8000L, 40000L)
             repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { label.translationX = it.animatedValue as Float }
+            addUpdateListener {
+                offsetX = it.animatedValue as Float
+                invalidate()
+            }
             start()
         }
-    }
-
-    /** A steady pace whatever the string is, a touch slower than a crawl and quick enough to read. */
-    private fun travelMillis(distance: Float): Float = distance / 260f * 1000f
-
-    @Suppress("unused")
-    private fun stop() {
-        animator?.cancel()
-        animator = null
-        label.translationX = 0f
     }
 }
