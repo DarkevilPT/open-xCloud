@@ -1031,7 +1031,10 @@ class MainActivity : AppCompatActivity() {
             updateBusy = false
             result.onSuccess { file ->
                 updateStatus = ""
-                if (!AppUpdater.signatureMatches(this@MainActivity, file)) {
+                if (!AppUpdater.isOurPackage(this@MainActivity, file)) {
+                    updateStatus = t("update.failed") + ": not a package"
+                    Diagnostics.event("update rejected: unreadable package for " + release.tag)
+                } else if (!AppUpdater.signatureMatches(this@MainActivity, file)) {
                     updateMismatch = true
                     updateStatus = t("update.mismatch")
                     Diagnostics.event("update blocked: signing key differs for " + release.tag)

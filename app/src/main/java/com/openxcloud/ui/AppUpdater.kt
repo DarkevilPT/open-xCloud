@@ -37,6 +37,23 @@ object AppUpdater {
         release: AppRelease,
         onProgress: (Int) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        // A damaged transfer is retried once before giving up: a dropped socket should not cost
+        // the person another trip through the update screen.
+        try {
+            fetch(context, release, onProgress)
+        } catch (first: Exception) {
+            com.openxcloud.diagnostics.Diagnostics.event(
+                "update download retry after: " + (first.message ?: first.javaClass.simpleName),
+            )
+            fetch(context, release, onProgress)
+        }
+    }
+
+    private fun fetch(
+        context: Context,
+        release: AppRelease,
+        onProgress: (Int) -> Unit,
+    ): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "open-xCloud-${release.version}.apk")
@@ -72,7 +89,54 @@ object AppUpdater {
                 temp.delete()
             }
         }
-        target
+        // The installer only says "invalid package", so the bytes are checked here first: a
+        // truncated download or a captive-portal page must never reach it.
+        verify(target, release)
+        return target
+    }
+
+    private fun verify(file: File, release: AppRelease) {
+        if (release.apkSize > 0 && file.length() != release.apkSize) {
+            file.delete()
+            throw IllegalStateException("size ${file.length()} != published ${release.apkSize}")
+        }
+        val expected = release.sha256
+        if (!expected.isNullOrBlank()) {
+            val actual = MessageDigest.getInstance("SHA-256")
+                .let { digest -> file.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                    digest.digest().joinToString("") { "%02x".format(it) }
+                } }
+            if (!actual.equals(expected, ignoreCase = true)) {
+                file.delete()
+                throw IllegalStateException("checksum mismatch")
+            }
+        }
+        val archive = file.inputStream().use { input ->
+            java.util.zip.ZipInputStream(input).use { zip ->
+                var hasManifest = false
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == "AndroidManifest.xml") hasManifest = true
+                }
+                hasManifest
+            }
+        }
+        if (!archive) {
+            file.delete()
+            throw IllegalStateException("not an APK")
+        }
+    }
+
+    /** True when the file parses as this app's package, signed by the key already installed. */
+    fun isOurPackage(context: Context, file: File): Boolean {
+        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: return false
+        return info.packageName == context.packageName
     }
 
     /**

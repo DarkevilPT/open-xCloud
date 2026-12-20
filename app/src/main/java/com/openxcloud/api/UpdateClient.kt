@@ -18,6 +18,8 @@ data class AppRelease(
     val apkUrl: String,
     val apkSize: Long,
     val prerelease: Boolean,
+    /** `sha256:…` for the asset, when GitHub publishes one. */
+    val sha256: String? = null,
 )
 
 class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
@@ -48,12 +50,14 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
         val assets = json.optJSONArray("assets") ?: JSONArray()
         var apkUrl = ""
         var apkSize = 0L
+        var digest: String? = null
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name")
             if (!name.endsWith(".apk", ignoreCase = true)) continue
             apkUrl = asset.optString("browser_download_url")
             apkSize = asset.optLong("size")
+            digest = asset.optString("digest", "").removePrefix("sha256:").takeIf { it.isNotBlank() }
             break
         }
         if (apkUrl.isBlank()) return null
@@ -66,6 +70,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
             apkUrl = apkUrl,
             apkSize = apkSize,
             prerelease = json.optBoolean("prerelease", false),
+            sha256 = digest,
         )
     }
 }
