@@ -21,7 +21,7 @@ hardware decoder, and sends controller input straight down xCloud's binary input
 once with a Microsoft code, browse your cloud library, press Play, and play with a real controller, a
 keyboard and mouse, or the touch screen.
 
-<p align="center"><img src="docs/media/session-menu.png" alt="In-session menu over a running game" width="820"></p>
+<p align="center"><img src="docs/media/hero.png" alt="The library and a live session" width="1080"></p>
 
 ## The short story
 
@@ -44,6 +44,7 @@ always will be**, and the subscription, if you choose to have one, is between yo
 - [Install](#install)
 - [Features](#features)
 - [Screens](#screens)
+- [Credits](#credits)
 - [Disclaimer](#disclaimer)
 - [Requirements](#requirements)
 - [Build](#build)
@@ -128,18 +129,36 @@ old package.
 
 ## Screens
 
-<p align="center"><img src="docs/media/hero.png" alt="open-xCloud on a phone and in a session" width="1100"></p>
-
 <table>
 <tr>
-<td width="34%" align="center"><img src="docs/media/library.png" alt="The library"><br><b>The wall</b><br>Square covers, your tabs, a connection dot.</td>
-<td width="66%" align="center"><img src="docs/media/session-gameplay.png" alt="A running session"><br><b>The session</b><br>Immersive, with the pad and live telemetry.</td>
+<td width="60%" align="center"><img src="docs/media/library-landscape.jpg" alt="The library on a tablet"><br><b>The wall</b> — every title, with Game Pass and Buy badges.</td>
+<td width="40%" align="center"><img src="docs/media/library-portrait.jpg" alt="The library on a phone"><br><b>On a phone</b> — tabs become glyphs.</td>
 </tr>
 <tr>
-<td width="34%" align="center"><img src="docs/media/session-menu.png" alt="The session menu"><br><b>The menu</b><br>Fit, controls, stats, exit.</td>
-<td width="66%" align="center"><img src="docs/media/screen-fit.gif" alt="A recorded session"><br><b>Recorded on a phone</b><br>Not a mockup: a real session, pad, stats and fit menu.</td>
+<td align="center"><img src="docs/media/session-icons.jpg" alt="A session with the fit icons"><br><b>The session</b> — fit as four glyphs, live telemetry, the on-screen pad.</td>
+<td align="center"><img src="docs/media/session-portrait.jpg" alt="A session on a phone"><br><b>Inside a game</b> — immersive, no system bars.</td>
 </tr>
 </table>
+
+<div align="center"><img src="docs/media/session.gif" alt="A recorded session" width="840"><br><i>Recorded on a phone, not a mockup.</i></div>
+
+## Credits
+
+This project exists because other people shared their work first.
+
+**People** — I learned to rebuild this experience from them:
+
+- [zortos293](https://github.com/zortos293)
+- [Kief5555](https://github.com/Kief5555)
+- [kazar-root](https://github.com/kazar-root)
+
+**Projects**:
+
+- [OpenCloudGaming/OpenNOW](https://github.com/OpenCloudGaming/OpenNOW) — the project I studied to
+  understand native streaming on Android. Its authors are welcome to merge or build on this work,
+  with my full permission and my thanks.
+- [kazar-root/LunaONE](https://github.com/kazar-root/LunaONE) — the inspiration that pushed me to
+  aim for this in the first place.
 
 ## Disclaimer
 
@@ -218,4 +237,4 @@ but breaks updates.
 | `app/src/main/java/com/openxcloud/input` | Controller/keyboard input encoding and rumble |
 | `app/src/main/java/com/openxcloud/diagnostics` | Event log and the shareable diagnostics report |
 | `app/src/main/java/com/openxcloud/ui` | Library, sign-in, stream screen, covers, favourites, settings, updater |
-| `docs/media` | Screenshots and the screen-fit clip used above |
+| `docs/media` | Screenshots and the recorded clip used above |

@@ -22,7 +22,7 @@ descodificador de hardware do dispositivo e envia o input do comando pelo canal 
 Inicias sessão uma vez com um código da Microsoft, navegas na tua biblioteca na nuvem, carregas em
 Jogar e jogas com um comando, teclado e rato, ou com os controlos no ecrã.
 
-<p align="center"><img src="docs/media/hero.png" alt="O open-xCloud num telemóvel e em sessão" width="1100"></p>
+<p align="center"><img src="docs/media/hero.png" alt="A biblioteca e uma sessão ao vivo" width="1080"></p>
 
 ## A história breve
 
@@ -119,14 +119,34 @@ pacote antigo.
 
 <table>
 <tr>
-<td width="34%" align="center"><img src="docs/media/library.png" alt="A biblioteca"><br><b>A parede</b><br>Capas quadradas, as tuas tabs, o ponto de ligação.</td>
-<td width="66%" align="center"><img src="docs/media/session-gameplay.png" alt="Uma sessão a correr"><br><b>A sessão</b><br>Imersiva, com o painel e telemetria ao vivo.</td>
+<td width="60%" align="center"><img src="docs/media/library-landscape.jpg" alt="A biblioteca num tablet"><br><b>A parede</b> — todos os títulos, com selos Game Pass e Comprar.</td>
+<td width="40%" align="center"><img src="docs/media/library-portrait.jpg" alt="A biblioteca num telemóvel"><br><b>Num telemóvel</b> — as tabs em ícones.</td>
 </tr>
 <tr>
-<td width="34%" align="center"><img src="docs/media/session-menu.png" alt="O menu da sessão"><br><b>O menu</b><br>Ajuste, controlos, estatísticas, sair.</td>
-<td width="66%" align="center"><img src="docs/media/screen-fit.gif" alt="Uma sessão gravada"><br><b>Gravado num telemóvel</b><br>Não é maquete: uma sessão real, com painel, estatísticas e menu.</td>
+<td align="center"><img src="docs/media/session-icons.jpg" alt="Uma sessão com os ícones de ajuste"><br><b>A sessão</b> — ajuste em quatro glifos, telemetria ao vivo, painel no ecrã.</td>
+<td align="center"><img src="docs/media/session-portrait.jpg" alt="Uma sessão num telemóvel"><br><b>Dentro do jogo</b> — imersivo, sem barras do sistema.</td>
 </tr>
 </table>
+
+<div align="center"><img src="docs/media/session.gif" alt="Uma sessão gravada" width="840"><br><i>Gravado num telemóvel, não é maquete.</i></div>
+
+## Créditos
+
+Este projeto existe porque outras pessoas partilharam o seu trabalho primeiro.
+
+**Pessoas** — com eles aprendi a recriar esta experiência:
+
+- [zortos293](https://github.com/zortos293)
+- [Kief5555](https://github.com/Kief5555)
+- [kazar-root](https://github.com/kazar-root)
+
+**Projetos**:
+
+- [OpenCloudGaming/OpenNOW](https://github.com/OpenCloudGaming/OpenNOW) — o projeto que estudei para
+  perceber streaming nativo no Android. Os autores têm autorização total minha para fazer uma junção
+  deste trabalho ao deles, com o meu agradecimento.
+- [kazar-root/LunaONE](https://github.com/kazar-root/LunaONE) — a inspiração que me levou a perseguir
+  estes objetivos.
 
 ## Aviso
 
