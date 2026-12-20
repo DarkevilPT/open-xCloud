@@ -161,7 +161,10 @@ class StreamActivity : AppCompatActivity() {
             maxBitrateKbps = bitrateKbps,
             rumbleEnabled = intent?.getBooleanExtra(EXTRA_RUMBLE, true) ?: true,
             isHudEnabled = { hudVisible || menuOverlay.visibility == View.VISIBLE },
-            onStatus = { msg -> runOnUiThread { updateStatus(msg) } },
+            // The transport reports keys now; anything else is already display text.
+            onStatus = { msg ->
+                runOnUiThread { updateStatus(if (msg.startsWith("status.")) t(msg) else msg) }
+            },
             onStats = { stats -> runOnUiThread { renderHud(stats) } },
             onSessionEnded = { reason, graceful ->
                 runOnUiThread {
@@ -652,7 +655,7 @@ class StreamActivity : AppCompatActivity() {
         menuOverlay.addView(menuTitle)
 
         menuStatsView = TextView(this).apply {
-            text = "View + Menu to toggle overlay"
+            text = t("stream.overlayHint")
             textSize = 12f
             typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER

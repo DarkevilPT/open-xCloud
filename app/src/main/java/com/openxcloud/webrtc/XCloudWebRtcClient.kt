@@ -227,17 +227,17 @@ class XCloudWebRtcClient(
             protocol = "messageV1"
         })?.let { chCoordinator.attachMessageChannel(it) }
 
-        onStatus("Creating WebRTC offer...")
+        onStatus("status.offer")
         val offer = createOfferSuspend(pc)
         val mungedOffer = SdpMunger.preferH264AndSetBitrate(offer.description, maxBitrateKbps)
         setLocalDescriptionSuspend(pc, SessionDescription(SessionDescription.Type.OFFER, mungedOffer))
 
-        onStatus("Negotiating SDP with xCloud...")
+        onStatus("status.sdp")
         val remoteAnswerSdp = api.exchangeSdp(host, gsToken, sessionPath, mungedOffer)
         videoCodec = VideoCodec.fromSdp(remoteAnswerSdp)
         setRemoteDescriptionSuspend(pc, SessionDescription(SessionDescription.Type.ANSWER, remoteAnswerSdp))
         sdpReady.set(true)
-        onStatus("Connecting ICE media path...")
+        onStatus("status.ice")
 
         // Flush first buffered ICE candidate now that SDP answer is applied
         pendingLocalCandidates.firstOrNull()?.let { sendIceCandidateOnce(it) }

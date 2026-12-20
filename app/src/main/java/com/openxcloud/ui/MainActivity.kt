@@ -1791,11 +1791,7 @@ class MainActivity : AppCompatActivity() {
         if (launchTitleId.isNullOrBlank()) {
             Toast.makeText(
                 this,
-                if (title.cloudPlayable) {
-                    "This game is not in your cloud library. Sign in with the account that owns it."
-                } else {
-                    "This title does not stream on cloud."
-                },
+                if (title.cloudPlayable) t("library.notOwnedBody") else t("library.notCloud"),
                 Toast.LENGTH_LONG,
             ).show()
             return
@@ -1959,7 +1955,7 @@ class MainActivity : AppCompatActivity() {
         val uri = pendingDeviceCode?.verificationUri?.takeIf { it.isNotBlank() }
             ?: "https://www.microsoft.com/link"
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
-            .onFailure { Toast.makeText(this, "No browser could open $uri", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, t("signin.nobrowser"), Toast.LENGTH_SHORT).show() }
     }
 
     private fun copyCode() {
