@@ -25,6 +25,15 @@ class SantaView @JvmOverloads constructor(
         /** Frames per sprite sheet, and how fast they run: the source clip is 8 fps. */
         private const val FRAMES = 20
         private const val FRAME_MS = 125L
+
+        /** How tall the sleigh is drawn, in pixels. */
+        private const val SPRITE_HEIGHT_PX = 70f
+
+        /** The art is drawn mirrored: it faces left, and the flip below keeps it facing travel. */
+        private const val MIRRORED = true
+
+        /** How long after the shell appears the first sleigh crosses. */
+        private const val FIRST_CROSSING_MS = 7_000L
     }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -59,7 +68,10 @@ class SantaView @JvmOverloads constructor(
             frameWidth = bitmap.width / FRAMES
             frameHeight = bitmap.height
         }
-        schedule(now())
+        waitingUntil = now() + FIRST_CROSSING_MS
+        crossingMs = Random.nextLong(7_000L, 12_000L)
+        yFraction = 0.12f + Random.nextFloat() * 0.35f
+        rightToLeft = Random.nextBoolean()
     }
 
     private fun now(): Long = SystemClock.uptimeMillis()
@@ -88,8 +100,8 @@ class SantaView @JvmOverloads constructor(
         }
 
         val progress = ((time - startMs).toFloat() / crossingMs).coerceIn(0f, 1f)
-        // On screen the sleigh takes a fifth of the panel's height, whatever the sheet's size.
-        val drawnHeight = height * 0.18f
+        // Pixels, not dp: the height is a literal figure.
+        val drawnHeight = SPRITE_HEIGHT_PX
         val drawnWidth = drawnHeight * frameWidth / frameHeight
         val travel = width + drawnWidth
         val x = if (rightToLeft) {
@@ -105,8 +117,8 @@ class SantaView @JvmOverloads constructor(
         target.set(x, y - drawnHeight, x + drawnWidth, y)
 
         canvas.save()
-        if (rightToLeft) {
-            // The art faces right; flipping about the sprite's own centre turns it around.
+        // Mirrored art faces left, so a sleigh heading right is the one that gets flipped.
+        if (rightToLeft != MIRRORED) {
             canvas.scale(-1f, 1f, x + drawnWidth / 2f, y - drawnHeight / 2f)
         }
         canvas.drawBitmap(sprite, source, target, paint)
