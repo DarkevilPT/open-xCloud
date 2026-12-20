@@ -775,6 +775,7 @@ class StreamActivity : AppCompatActivity() {
             gridPercent = settings.padGrid,
             tint = settings.padTint,
             ornate = settings.padSkin == "RUNE",
+            classic = settings.padSkin == "XBOX",
             finish = settings.padFinish,
             idleHideSeconds = if (settings.padShow == "AUTO") settings.padHideSeconds else 0,
             onDone = {
@@ -936,10 +937,20 @@ class StreamActivity : AppCompatActivity() {
                     },
                     Triple(
                         R.drawable.ic_pad_tint,
-                        if (settings.padSkin == "RUNE") t("stream.skinRune") else t("stream.skinGlass"),
-                        settings.padSkin == "RUNE",
+                        t(
+                            when (settings.padSkin) {
+                                "GLASS" -> "stream.skinGlass"
+                                "XBOX" -> "stream.skinXbox"
+                                else -> "stream.skinRune"
+                            },
+                        ),
+                        settings.padSkin != "GLASS",
                     ) to {
-                        settings.padSkin = if (settings.padSkin == "RUNE") "GLASS" else "RUNE"
+                        settings.padSkin = when (settings.padSkin) {
+                            "RUNE" -> "GLASS"
+                            "GLASS" -> "XBOX"
+                            else -> "RUNE"
+                        }
                         redrawPad()
                         rebuildSessionMenu()
                     },

@@ -807,10 +807,22 @@ class MainActivity : AppCompatActivity() {
             )
         }
         column.addView(sectionHeader(t("stream.padSection")))
-        val rune = settings.padSkin == "RUNE"
         column.addView(
-            settingsRow(t("stream.skin"), if (rune) t("stream.skinRune") else t("stream.skinGlass")) {
-                settings.padSkin = if (rune) "GLASS" else "RUNE"
+            settingsRow(
+                t("stream.skin"),
+                t(
+                    when (settings.padSkin) {
+                        "GLASS" -> "stream.skinGlass"
+                        "XBOX" -> "stream.skinXbox"
+                        else -> "stream.skinRune"
+                    },
+                ),
+            ) {
+                settings.padSkin = when (settings.padSkin) {
+                    "RUNE" -> "GLASS"
+                    "GLASS" -> "XBOX"
+                    else -> "RUNE"
+                }
                 togglePadPicker(true)
             },
         )

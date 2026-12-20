@@ -45,12 +45,15 @@ class TouchControlsView(
     private val gridPercent: Int = 0,
     private val tint: Int = 0xFF7BE33A.toInt(),
     private val ornate: Boolean = false,
+    private val classic: Boolean = false,
     finish: String = "DEFAULT",
     private val idleHideSeconds: Int = 0,
 ) : View(context) {
 
     private val scale = scalePercent.coerceIn(20, 140) / 100f
-    private val alpha = (opacityPercent.coerceIn(5, 100) * 255 / 100)
+    /** Ink is authored at full strength; the opacity setting is the view's alpha. */
+    private val alpha = 255
+    private val opacityFraction = opacityPercent.coerceIn(5, 100) / 100f
     private val elements = LinkedHashMap(layout)
 
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -167,16 +170,21 @@ class TouchControlsView(
         animate().alpha(0f).setDuration(220).start()
     }
 
+    /** The opacity setting is the ceiling; going idle takes the pad the rest of the way down. */
+    private fun applyOpacity() {
+        setAlpha(opacityFraction)
+    }
+
     private fun revealIfHidden(): Boolean {
         val wasHidden = hiddenByIdle
         hiddenByIdle = false
-        animate().alpha(1f).setDuration(140).start()
+        animate().alpha(opacityFraction).setDuration(140).start()
         return wasHidden
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        setAlpha(1f)
+        applyOpacity()
         hiddenByIdle = false
         scheduleIdleHide()
     }
@@ -184,6 +192,32 @@ class TouchControlsView(
     override fun onDetachedFromWindow() {
         idleHandler.removeCallbacks(idleFade)
         super.onDetachedFromWindow()
+    }
+
+    private val classicPlate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(150, 24, 28, 36)
+    }
+    private val classicEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1.2f)
+        color = Color.argb(120, 235, 242, 250)
+    }
+    private val classicInk = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(230, 238, 243, 250)
+    }
+    private val facePaints = mapOf(
+        "A" to Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(235, 84, 178, 74) },
+        "B" to Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(235, 226, 74, 63) },
+        "X" to Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(235, 42, 132, 214) },
+        "Y" to Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(235, 240, 178, 40) },
+    )
+    private val faceInk = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        textSize = dp(14f)
+        isFakeBoldText = true
     }
 
     private var padWidth = 0
@@ -358,6 +392,10 @@ class TouchControlsView(
     }
 
     private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        if (classic) {
+            drawClassicPill(canvas, box, text, pressed, id)
+            return
+        }
         if (ornate) {
             drawRunePill(canvas, box, text, pressed, id)
             return
@@ -369,6 +407,10 @@ class TouchControlsView(
     }
 
     private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        if (classic) {
+            drawClassicPad(canvas, cx, cy, radius, text, pressed, id)
+            return
+        }
         if (ornate) {
             drawRunePad(canvas, cx, cy, radius, text, pressed, id)
             return
@@ -382,6 +424,10 @@ class TouchControlsView(
     private fun drawStick(canvas: Canvas, id: String, x: Float, y: Float) {
         val (cx, cy) = centre(id)
         val radius = stickRadius(id)
+        if (classic) {
+            drawClassicStick(canvas, id, cx, cy, radius, x, y)
+            return
+        }
         if (ornate) {
             drawRuneStick(canvas, id, cx, cy, radius, x, y)
             return
@@ -390,6 +436,68 @@ class TouchControlsView(
         canvas.drawCircle(cx, cy, radius, plate)
         canvas.drawCircle(cx, cy, radius, if (editing && selected == id) selectedRing else ring)
         canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
+    }
+
+    // -------------------------------------------------------------- classic skin
+
+    private fun drawClassicPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, box.centerX(), box.centerY(), maxOf(box.width(), box.height()) * 0.62f)
+        val radius = box.height() / 2f
+        if (pressed) {
+            val lit = Paint(classicPlate).apply { color = Color.argb(190, 60, 68, 82) }
+            canvas.drawRoundRect(box, radius, radius, lit)
+        } else {
+            canvas.drawRoundRect(box, radius, radius, classicPlate)
+        }
+        canvas.drawRoundRect(box, radius, radius, ring)
+        if (text.isNotEmpty()) {
+            canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
+        }
+    }
+
+    private fun drawClassicPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, cx, cy, radius)
+        val face = facePaints[text]
+        if (face != null) {
+            // Face buttons keep their colours, the way the console pad reads at a glance.
+            canvas.drawCircle(cx, cy, radius * 1.02f, face)
+            if (pressed) {
+                val lit = Paint(face).apply { alpha = 255 }
+                canvas.drawCircle(cx, cy, radius * 1.02f, lit)
+            }
+            canvas.drawText(text, cx, cy - (faceInk.descent() + faceInk.ascent()) / 2f, faceInk)
+            return
+        }
+        canvas.drawCircle(cx, cy, radius, if (pressed) active else classicPlate)
+        canvas.drawCircle(cx, cy, radius, ring)
+        canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
+    }
+
+    private fun drawClassicStick(canvas: Canvas, id: String, cx: Float, cy: Float, radius: Float, x: Float, y: Float) {
+        drawBloom(canvas, id, cx, cy, radius)
+        canvas.drawCircle(cx, cy, radius, classicPlate)
+        canvas.drawCircle(cx, cy, radius, ring)
+        val kx = cx + x * radius * 0.45f
+        val ky = cy + y * radius * 0.45f
+        canvas.drawCircle(kx, ky, radius * 0.44f, classicInk)
+        canvas.drawCircle(kx, ky, radius * 0.44f, classicEdge)
+    }
+
+    private fun drawClassicDpad(canvas: Canvas) {
+        val (cx, cy) = centre("DPAD")
+        val arm = dpadArm("DPAD")
+        val half = unit() * 0.033f * element("DPAD").size
+        val spots = listOf(cx to cy - arm, cx to cy + arm, cx - arm to cy, cx + arm to cy)
+        spots.forEach { (x, y) ->
+            val box = RectF(x - half, y - half, x + half, y + half)
+            canvas.drawRoundRect(box, dp(7f), dp(7f), classicPlate)
+            canvas.drawRoundRect(box, dp(7f), dp(7f), ring)
+        }
+        val glyph = Paint(faceInk).apply { textSize = dp(12f) }
+        val arrows = listOf("▲" to (cx to cy - arm), "▼" to (cx to cy + arm), "◀" to (cx - arm to cy), "▶" to (cx + arm to cy))
+        arrows.forEach { (mark, at) ->
+            canvas.drawText(mark, at.first, at.second - (glyph.descent() + glyph.ascent()) / 2f, glyph)
+        }
     }
 
     // ---------------------------------------------------------------- rune skin
@@ -502,6 +610,10 @@ class TouchControlsView(
     }
 
     private fun drawDpad(canvas: Canvas) {
+        if (classic) {
+            drawClassicDpad(canvas)
+            return
+        }
         val (cx, cy) = centre("DPAD")
         val arm = dpadArm("DPAD")
         val r = unit() * 0.030f * element("DPAD").size
