@@ -2638,6 +2638,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Frame generation",
+            "stream.rendererNextSession" to "Vulkan from the next session",
             ),
             "pt-BR" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2715,6 +2716,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Padrão (GL)",
             "stream.frameGen" to "Geração de frames",
+            "stream.rendererNextSession" to "Vulkan na próxima sessão",
             ),
             "pt-PT" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2792,6 +2794,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Padrão (GL)",
             "stream.frameGen" to "Geração de frames",
+            "stream.rendererNextSession" to "Vulkan na próxima sessão",
             ),
             "es-ES" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2869,6 +2872,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Estándar (GL)",
             "stream.frameGen" to "Generación de fotogramas",
+            "stream.rendererNextSession" to "Vulkan en la próxima sesión",
             ),
             "es-MX" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2946,6 +2950,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Estándar (GL)",
             "stream.frameGen" to "Generación de fotogramas",
+            "stream.rendererNextSession" to "Vulkan en la próxima sesión",
             ),
             "fr" to mapOf(
                 "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -3023,6 +3028,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Génération d\'images",
+            "stream.rendererNextSession" to "Vulkan à la prochaine session",
             ),
             "de" to mapOf(
                 "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -3100,6 +3106,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Frame-Generierung",
+            "stream.rendererNextSession" to "Vulkan ab der nächsten Sitzung",
             ),
             "it" to mapOf(
                 "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -3177,6 +3184,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Generazione frame",
+            "stream.rendererNextSession" to "Vulkan dalla prossima sessione",
             ),
             "nl" to mapOf(
                 "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -3254,6 +3262,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standaard (GL)",
             "stream.frameGen" to "Framegeneratie",
+            "stream.rendererNextSession" to "Vulkan vanaf de volgende sessie",
             ),
             "da" to mapOf(
                 "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -3331,6 +3340,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Framegenerering",
+            "stream.rendererNextSession" to "Vulkan fra næste session",
             ),
             "nb" to mapOf(
                 "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -3408,6 +3418,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Framegenerering",
+            "stream.rendererNextSession" to "Vulkan fra neste økt",
             ),
             "sv" to mapOf(
                 "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -3485,6 +3496,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Framegenerering",
+            "stream.rendererNextSession" to "Vulkan från nästa session",
             ),
             "fi" to mapOf(
                 "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -3562,6 +3574,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Vakio (GL)",
             "stream.frameGen" to "Kehysten luonti",
+            "stream.rendererNextSession" to "Vulkan seuraavassa istunnossa",
             ),
             "pl" to mapOf(
                 "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -3639,6 +3652,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standardowy (GL)",
             "stream.frameGen" to "Generowanie klatek",
+            "stream.rendererNextSession" to "Vulkan od następnej sesji",
             ),
             "cs" to mapOf(
                 "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3716,6 +3730,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standardní (GL)",
             "stream.frameGen" to "Generování snímků",
+            "stream.rendererNextSession" to "Vulkan od příštího sezení",
             ),
             "sk" to mapOf(
                 "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3793,6 +3808,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Štandardné (GL)",
             "stream.frameGen" to "Generovanie snímok",
+            "stream.rendererNextSession" to "Vulkan od ďalšieho sedenia",
             ),
             "hu" to mapOf(
                 "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -3870,6 +3886,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Normál (GL)",
             "stream.frameGen" to "Képkockagenerálás",
+            "stream.rendererNextSession" to "Vulkan a következő munkamenettől",
             ),
             "ro" to mapOf(
                 "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -3947,6 +3964,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standard (GL)",
             "stream.frameGen" to "Generare cadre",
+            "stream.rendererNextSession" to "Vulkan de la următoarea sesiune",
             ),
             "bg" to mapOf(
                 "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -4024,6 +4042,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Стандартен (GL)",
             "stream.frameGen" to "Генериране на кадри",
+            "stream.rendererNextSession" to "Vulkan от следващата сесия",
             ),
             "hr" to mapOf(
                 "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -4101,6 +4120,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standardno (GL)",
             "stream.frameGen" to "Generiranje kadrova",
+            "stream.rendererNextSession" to "Vulkan od sljedeće sesije",
             ),
             "el" to mapOf(
                 "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -4178,6 +4198,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Τυπικό (GL)",
             "stream.frameGen" to "Δημιουργία καρέ",
+            "stream.rendererNextSession" to "Vulkan από την επόμενη συνεδρία",
             ),
             "ru" to mapOf(
                 "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -4255,6 +4276,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Обычный (GL)",
             "stream.frameGen" to "Генерация кадров",
+            "stream.rendererNextSession" to "Vulkan со следующей сессии",
             ),
             "uk" to mapOf(
                 "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -4332,6 +4354,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Звичайний (GL)",
             "stream.frameGen" to "Генерація кадрів",
+            "stream.rendererNextSession" to "Vulkan з наступного сеансу",
             ),
             "tr" to mapOf(
                 "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -4409,6 +4432,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "Standart (GL)",
             "stream.frameGen" to "Kare üretimi",
+            "stream.rendererNextSession" to "Vulkan sonraki oturumda",
             ),
             "ja" to mapOf(
                 "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -4486,6 +4510,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "標準 (GL)",
             "stream.frameGen" to "フレーム生成",
+            "stream.rendererNextSession" to "次回のセッションから Vulkan",
             ),
             "ko" to mapOf(
                 "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -4563,6 +4588,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "표준 (GL)",
             "stream.frameGen" to "프레임 생성",
+            "stream.rendererNextSession" to "다음 세션부터 Vulkan",
             ),
             "zh-Hans" to mapOf(
                 "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -4640,6 +4666,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "标准 (GL)",
             "stream.frameGen" to "帧生成",
+            "stream.rendererNextSession" to "下次会话起使用 Vulkan",
             ),
             "zh-Hant" to mapOf(
                 "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -4717,6 +4744,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "標準 (GL)",
             "stream.frameGen" to "幀生成",
+            "stream.rendererNextSession" to "下次工作階段起使用 Vulkan",
             ),
             "ar" to mapOf(
                 "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -4794,6 +4822,7 @@ object Strings {
             "stream.rendererVulkan" to "Vulkan",
             "stream.rendererGl" to "قياسي (GL)",
             "stream.frameGen" to "توليد الإطارات",
+            "stream.rendererNextSession" to "Vulkan من الجلسة التالية",
             ),
         )
     }

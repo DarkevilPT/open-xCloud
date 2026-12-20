@@ -94,6 +94,9 @@ class VulkanVideoSink(
     @Volatile var failed = false
         private set
 
+    /** Called once, on the frame thread, if the driver refuses to build a compositor. */
+    @Volatile var onUnavailable: (() -> Unit)? = null
+
     fun setSurface(target: Surface?, width: Int, height: Int, displayRefreshHz: Float) = synchronized(lock) {
         refreshHz = displayRefreshHz
         if (target == null) {
@@ -178,6 +181,10 @@ class VulkanVideoSink(
         if (handle == 0L) {
             failed = true
             log("vulkan renderer could not start")
+            onUnavailable?.let { callback ->
+                onUnavailable = null
+                readerHandler.post(callback)
+            }
             return
         }
         videoW = w

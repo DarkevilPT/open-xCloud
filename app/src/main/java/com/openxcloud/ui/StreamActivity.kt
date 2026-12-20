@@ -204,17 +204,19 @@ class StreamActivity : AppCompatActivity() {
         webrtcClient = client
         val sink = vulkanSink
         if (sink != null) {
-            // A driver that refuses the compositor must not leave a black picture: after a few
-            // seconds without a single presented frame, fall back to WebRTC's own renderer.
+            // A driver that refuses the compositor must not leave a black picture: hand the track
+            // back to WebRTC's renderer as soon as the compositor says it cannot start.
+            sink.onUnavailable = { runOnUiThread { if (!exiting) fallBackToGlRenderer() } }
+            // Belt and braces: if frames are arriving but nothing has been presented a few seconds
+            // later, the same fallback. The clock only starts once the stream actually delivers.
             scope.launch {
-                delay(5000)
-                if (!exiting && !sink.isActive()) {
-                    Diagnostics.event("vulkan renderer unavailable, falling back to GL")
-                    vulkanView?.visibility = View.GONE
-                    surfaceView.visibility = View.VISIBLE
-                    applyVideoFit()
-                    client.attachStandardRenderer(fit == StreamFit.FILL)
+                var waited = 0L
+                while (waited < 12000L && sink.frames == 0L && !exiting) {
+                    delay(200)
+                    waited += 200
                 }
+                delay(2500)
+                if (!exiting && !sink.isActive()) fallBackToGlRenderer()
             }
         }
 
@@ -850,6 +852,19 @@ class StreamActivity : AppCompatActivity() {
         rootView.addView(touchControls)
     }
 
+    /** Back to the GL renderer, with its window shown again, if the compositor cannot present. */
+    private fun fallBackToGlRenderer() {
+        if (vulkanSink == null) return
+        Diagnostics.event("vulkan renderer unavailable, falling back to GL")
+        vulkanView?.visibility = View.GONE
+        surfaceView.visibility = View.VISIBLE
+        // The saved preference is left alone: a driver that failed this once may still work when
+        // the user tries again, and the next session deserves the same chance.
+        webrtcClient?.attachStandardRenderer(fit == StreamFit.FILL)
+        applyVideoFit()
+        rebuildSessionMenu()
+    }
+
     /** Hands the window's surface to the compositor once it exists and is laid out. */
     private fun attachVulkanSurface() {
         val view = vulkanView ?: return
@@ -942,6 +957,40 @@ class StreamActivity : AppCompatActivity() {
         sessionMenuList.addView(menuHeader(t("stream.fit")))
 
         sessionMenuList.addView(buildFitRow())
+
+        sessionMenuList.addView(menuHeader(t("stream.rendererSection")))
+        sessionMenuList.addView(
+            iconGrid(
+                listOf(
+                    Triple(
+                        R.drawable.ic_fit,
+                        if (vulkanSink != null) t("stream.rendererVulkan") else t("stream.rendererGl"),
+                        vulkanSink != null,
+                    ) to {
+                        if (vulkanSink != null) {
+                            settings.renderer = "STANDARD"
+                            fallBackToGlRenderer()
+                        } else {
+                            // The compositor needs its window from the start, so the other
+                            // direction waits for the next session.
+                            settings.renderer = "VULKAN"
+                            if (::sessionPill.isInitialized) sessionPill.text = t("stream.rendererNextSession")
+                            rebuildSessionMenu()
+                        }
+                    },
+                    Triple(
+                        R.drawable.ic_pad_tint,
+                        t("stream.frameGen") + ": " + if (settings.frameGen == "X2") "2x" else t("off"),
+                        settings.frameGen == "X2",
+                    ) to {
+                        settings.frameGen = if (settings.frameGen == "X2") "OFF" else "X2"
+                        vulkanSink?.setFrameGeneration(settings.frameGen)
+                        Diagnostics.event("frame generation " + settings.frameGen.lowercase())
+                        rebuildSessionMenu()
+                    },
+                ),
+            ),
+        )
 
         sessionMenuList.addView(menuHeader(t("stream.padSection")))
         sessionMenuList.addView(
