@@ -12,11 +12,11 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 /**
- * A slim strip that walks a line of text across itself, left to right, and keeps going.
+ * A slim strip that walks a line of text across itself, right to left, and keeps going.
  *
- * Android's own marquee only scrolls right to left and only once, so the movement here is an
- * animator on the label's offset instead: it restarts off the left edge every time the text has
- * left the right one, and it stops while the view is off screen.
+ * Android's own marquee scrolls once and then gives up, so the movement here is an animator on the
+ * label's offset instead: the text enters from the right edge and restarts as soon as it has left
+ * the left one, and the animator stops while the view is off screen.
  */
 class MarqueeStrip @JvmOverloads constructor(
     context: Context,
@@ -93,9 +93,9 @@ class MarqueeStrip @JvmOverloads constructor(
         val travel = width + textWidth
         // A steady pace whatever the string is: roughly a hundredth of the screen per frame.
         val duration = (travel / 90f * 1000f).toLong().coerceIn(6000L, 40000L)
-        offset = -textWidth
+        offset = width.toFloat()
         label.translationX = offset
-        animator = ValueAnimator.ofFloat(-textWidth, width.toFloat()).apply {
+        animator = ValueAnimator.ofFloat(width.toFloat(), -textWidth).apply {
             this.duration = duration
             repeatCount = ValueAnimator.INFINITE
             addUpdateListener {

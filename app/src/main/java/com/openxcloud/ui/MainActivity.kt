@@ -1313,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
                 t("settings.account"),
                 if (sessionAuth != null) t("signout") else t("settings.notsigned"),
                 iconRes = if (sessionAuth != null) R.drawable.ic_logo else R.drawable.ic_account,
+                iconUrl = if (sessionAuth != null) authRepo.gamerpic() else null,
             ) {
                 if (sessionAuth != null) {
                     authRepo.clearAuth()
@@ -1840,6 +1841,7 @@ class MainActivity : AppCompatActivity() {
         label: String,
         value: String,
         iconRes: Int = 0,
+        iconUrl: String? = null,
         onClick: () -> Unit,
     ): LinearLayout =
         LinearLayout(this).apply {
@@ -1851,7 +1853,21 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(8) }
-            if (iconRes != 0) {
+            if (!iconUrl.isNullOrBlank()) {
+                val avatar = android.widget.ImageView(this@MainActivity).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Skin.color("#14203A"))
+                    }
+                    clipToOutline = true
+                    layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+                        marginEnd = dp(10)
+                    }
+                }
+                CoverImageLoader.load(scope, avatar, iconUrl)
+                addView(avatar)
+            } else if (iconRes != 0) {
                 addView(
                     android.widget.ImageView(this@MainActivity).apply {
                         setImageResource(iconRes)

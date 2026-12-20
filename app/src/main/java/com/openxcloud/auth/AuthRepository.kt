@@ -51,6 +51,21 @@ class AuthRepository(private val context: Context) {
         private const val KEY_GAMERTAG = "gamertag"
         private const val KEY_GAMERPIC = "gamerpic"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    /** Reads the gamertag and gamerpic out of a profile settings payload. */
+    internal fun parseProfile(body: String): Pair<String, String> {
+        val users = runCatching { JSONObject(body).optJSONArray("profileUsers") }.getOrNull()
+            ?: return "" to ""
+        val settings = users.optJSONObject(0)?.optJSONArray("settings") ?: return "" to ""
+        val values = HashMap<String, String>()
+        for (i in 0 until settings.length()) {
+            val entry = settings.optJSONObject(i) ?: continue
+            values[entry.optString("id")] = entry.optString("value")
+        }
+        val tag = values["Gamertag"].orEmpty()
+        val pic = values["GameDisplayPicRaw"].orEmpty().ifBlank { values["DisplayPicRaw"].orEmpty() }
+        return tag to pic
+    }
+
     }
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -414,55 +429,59 @@ class AuthRepository(private val context: Context) {
      * accepts the same Xbox Live user token we just minted.
      */
     /**
-     * The account's own profile: its gamertag and the gamerpic Xbox serves for it. The picture URL
-     * is a CDN link, so it is cached and shown as-is.
+     * The account's own profile: its gamertag and the gamerpic Xbox serves for it.
      *
-     * Two passes, because the profile service has been picky about the contract version: the whole
-     * failure is written to the diagnostics so a wrong answer is never mistaken for a missing one.
+     * The picture URL is what the Xbox apps use, and the service is fussy about how the request is
+     * shaped, so it is tried a few ways and the answer is always written to the diagnostics.
      */
-    private fun fetchProfile(userToken: String, userHash: String) {
-        val url = "https://profile.xboxlive.com/users/me/profile/settings" +
-            "?settings=Gamertag,GameDisplayPicRaw,DisplayPicRaw"
-        for (contract in listOf("2", "3")) {
-            val req = Request.Builder()
-                .url(url)
-                .header("Authorization", "XBL3.0 x=$userHash;$userToken")
-                .header("x-xbl-contract-version", contract)
-                .header("Accept", "application/json")
-                .header("User-Agent", "open-xCloud")
-                .get()
-                .build()
-            val done = runCatching {
-                http.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        com.openxcloud.diagnostics.Diagnostics.event(
-                            "profile http ${resp.code} (contract $contract)",
-                        )
-                        return@use false
-                    }
-                    val settings = JSONObject(resp.body?.string().orEmpty())
-                        .optJSONArray("profileUsers")
-                        ?.optJSONObject(0)
-                        ?.optJSONArray("settings") ?: return@use false
-                    val values = HashMap<String, String>()
-                    for (i in 0 until settings.length()) {
-                        val entry = settings.optJSONObject(i) ?: continue
-                        values[entry.optString("id")] = entry.optString("value")
-                    }
-                    val tag = values["Gamertag"].orEmpty()
-                    val pic = values["GameDisplayPicRaw"].orEmpty()
-                        .ifBlank { values["DisplayPicRaw"].orEmpty() }
-                    prefs.edit().apply {
-                        if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
-                        if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
-                    }.apply()
-                    com.openxcloud.diagnostics.Diagnostics.event(
-                        "profile ok (contract $contract) pic=" + if (pic.isBlank()) "none" else pic.take(60),
-                    )
-                    true
-                }
-            }.getOrDefault(false)
-            if (done) return
+    fun fetchProfile(userToken: String, userHash: String) {
+        val attempts = listOf(
+            "https://profile.xboxlive.com/users/me/profile/settings" +
+                "?settings=Gamertag,GameDisplayPicRaw" to "2",
+            "https://profile.xboxlive.com/users/me/profile/settings" +
+                "?settings=Gamertag,GameDisplayPicRaw" to "3",
+            "https://profile.xboxlive.com/users/me/profile/settings" +
+                "?settings=GameDisplayPicRaw" to "2",
+        )
+        for ((url, contract) in attempts) {
+            val body = runCatching { requestProfile(url, userToken, userHash, contract) }.getOrNull()
+            if (body == null) {
+                com.openxcloud.diagnostics.Diagnostics.event("profile: contract $contract failed")
+                continue
+            }
+            val profile = parseProfile(body)
+            val tag = profile.first
+            val pic = profile.second
+            prefs.edit().apply {
+                if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
+                if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
+            }.apply()
+            com.openxcloud.diagnostics.Diagnostics.event(
+                "profile ok (contract $contract) pic=" + if (pic.isBlank()) "none" else pic.take(70),
+            )
+            if (pic.isNotBlank()) return
+            com.openxcloud.diagnostics.Diagnostics.event("profile body: " + body.take(400))
+        }
+    }
+
+    private fun requestProfile(url: String, userToken: String, userHash: String, contract: String): String? {
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "XBL3.0 x=$userHash;$userToken")
+            .header("x-xbl-contract-version", contract)
+            .header("Accept", "application/json")
+            .header("User-Agent", "open-xCloud")
+            .get()
+            .build()
+        return http.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                com.openxcloud.diagnostics.Diagnostics.event(
+                    "profile http ${resp.code} (contract $contract)" + if (resp.code == 401) " " + text.take(160) else "",
+                )
+                return@use null
+            }
+            text.takeIf { it.isNotBlank() }
         }
     }
 
