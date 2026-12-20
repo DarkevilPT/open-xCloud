@@ -17,9 +17,10 @@ class UpdateTest {
     )
 
     private val published = listOf(
-        release("v0.8.0-beta", true),
+        release("v0.8.0-beta.2", true),
+        release("v0.8.0-beta.10", true),
         release("v0.7.0", false),
-        release("v0.6.9", true),
+        release("v0.6.9-beta.1", true),
     )
 
     @Test
@@ -29,7 +30,15 @@ class UpdateTest {
 
     @Test
     fun betaChannelTakesTheNewestBuildOfAnyKind() {
-        assertEquals("v0.8.0-beta", UpdateClient().beta(published)?.tag)
+        assertEquals("v0.8.0-beta.10", UpdateClient().beta(published)?.tag)
+    }
+
+    @Test
+    fun aLaterBetaNumberIsANewerBuild() {
+        assertTrue(isNewer("v0.14.0-beta.6", "0.14.0-beta.5"))
+        assertFalse(isNewer("v0.14.0-beta.4", "0.14.0-beta.5"))
+        assertFalse(sameVersion("v0.14.0-beta.4", "0.14.0-beta.5"))
+        assertTrue(sameVersion("v0.14.0-beta.5", "0.14.0-beta.5"))
     }
 
     @Test
@@ -41,7 +50,7 @@ class UpdateTest {
     @Test
     fun aChannelOffersAnyDifferentBuildSoBothDirectionsWork() {
         assertTrue(sameVersion("v0.10.3", "0.10.3"))
-        assertTrue(sameVersion("v0.10.3-beta", "0.10.3"))
+        assertFalse(sameVersion("v0.10.3-beta", "0.10.3"))
         assertFalse(sameVersion("v0.9.1", "0.10.3"))
         assertFalse(sameVersion("v0.10.4-beta", "0.10.3"))
     }

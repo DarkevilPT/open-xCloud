@@ -38,8 +38,10 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
     /** The newest released build the tag says is stable. */
     fun stable(list: List<AppRelease>): AppRelease? = list.firstOrNull { !it.prerelease }
 
-    /** The newest published build of any kind, which is the debug channel. */
-    fun beta(list: List<AppRelease>): AppRelease? = list.firstOrNull()
+    /** The newest beta build, which is the debug channel. */
+    fun beta(list: List<AppRelease>): AppRelease? =
+        list.filter { it.prerelease }.maxWithOrNull(compareVersionsComparator)
+            ?: list.maxWithOrNull(compareVersionsComparator)
 
     private fun parse(json: JSONObject?): AppRelease? {
         if (json == null) return null
@@ -68,37 +70,61 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
     }
 }
 
-/** True when [tag] and [installed] are the same build, ignoring a `-beta` suffix. */
-fun sameVersion(tag: String, installed: String): Boolean {
-    fun core(raw: String): String = raw.trim()
-        .removePrefix("v")
-        .removePrefix("V")
-        .substringBefore('-')
-        .substringBefore('+')
-    return core(tag) == core(installed)
-}
+/**
+ * True when [tag] and [installed] are the same build, down to the beta number: `beta.5` and
+ * `beta.6` are different builds and the update channel must not treat them as one.
+ */
+fun sameVersion(tag: String, installed: String): Boolean = compareVersions(tag, installed) == 0
 
 /** True when [candidate] is a later build than [installed]. */
 fun isNewer(candidate: String, installed: String): Boolean = compareVersions(candidate, installed) > 0
 
-/** Orders `1.10.0` after `1.9.2`, and a beta before the plain release of the same number. */
+/**
+ * Orders `1.10.0` after `1.9.2`, a beta before the plain release of the same number, and
+ * `0.14.0-beta.6` after `0.14.0-beta.5`.
+ */
 fun compareVersions(left: String, right: String): Int {
-    fun parts(raw: String): Pair<List<Int>, Boolean> {
+    fun parts(raw: String): Pair<List<Int>, List<String>> {
         val cleaned = raw.trim().removePrefix("v").removePrefix("V")
         val core = cleaned.substringBefore('-').substringBefore('+')
-        val numbers = core.split('.').map { it.toIntOrNull() ?: 0 }
-        return numbers to cleaned.contains('-')
+        val pre = if ('-' in cleaned) cleaned.substringAfter('-').substringBefore('+') else ""
+        return core.split('.').map { it.toIntOrNull() ?: 0 } to
+            pre.split('.', '-').filter { it.isNotBlank() }
     }
-    val (leftNumbers, leftBeta) = parts(left)
-    val (rightNumbers, rightBeta) = parts(right)
+
+    val (leftNumbers, leftPre) = parts(left)
+    val (rightNumbers, rightPre) = parts(right)
     for (index in 0 until maxOf(leftNumbers.size, rightNumbers.size)) {
         val a = leftNumbers.getOrElse(index) { 0 }
         val b = rightNumbers.getOrElse(index) { 0 }
         if (a != b) return a.compareTo(b)
     }
-    return when {
-        leftBeta == rightBeta -> 0
-        leftBeta -> -1
-        else -> 1
+    // A release always beats a pre-release of the same number.
+    if (leftPre.isEmpty() || rightPre.isEmpty()) {
+        return when {
+            leftPre.isEmpty() && rightPre.isEmpty() -> 0
+            leftPre.isEmpty() -> 1
+            else -> -1
+        }
     }
+    for (index in 0 until maxOf(leftPre.size, rightPre.size)) {
+        val a = leftPre.getOrNull(index)
+        val b = rightPre.getOrNull(index)
+        if (a == null) return -1
+        if (b == null) return 1
+        val numberA = a.toIntOrNull()
+        val numberB = b.toIntOrNull()
+        val order = when {
+            numberA != null && numberB != null -> numberA.compareTo(numberB)
+            numberA != null -> 1
+            numberB != null -> -1
+            else -> a.compareTo(b)
+        }
+        if (order != 0) return order
+    }
+    return 0
+}
+
+private val compareVersionsComparator = Comparator<AppRelease> { left, right ->
+    compareVersions(left.version, right.version)
 }
