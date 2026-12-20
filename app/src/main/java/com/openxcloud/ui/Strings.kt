@@ -2737,7 +2737,7 @@ object Strings {
             "stream.saturation" to "Saturação",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Estamos a levar os hobbits a Isengard !! ✨ Com Vulkan nativo e Frame Gen x2 Huauayuua 30 -> 60 FPS de diversão! E... 😭O Boromir morre sempre no fim. 😓 oh Oh Oh feliz natal a propósito 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s já saiu — actualiza em Definições",
             ),
             "pt-PT" to mapOf(
@@ -2826,7 +2826,7 @@ object Strings {
             "stream.saturation" to "Saturação",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Estamos a levar os hobbits a Isengard !! ✨ Com Vulkan nativo e Frame Gen x2 Huauayuua 30 -> 60 FPS de diversão! E... 😭O Boromir morre sempre no fim. 😓 oh Oh Oh feliz natal a propósito 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s já saiu — actualiza em Definições",
             ),
             "es-ES" to mapOf(
@@ -2915,7 +2915,7 @@ object Strings {
             "stream.saturation" to "Saturación",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 ¡¡Llevamos a los hobbits a Isengard!! ✨ ¡Con Vulkan nativo y Frame Gen x2 Huauayuua 30 -> 60 FPS de diversión! Y... 😭Boromir siempre muere al final. 😓 oh Oh Oh feliz navidad por cierto 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s ya está disponible — actualízalo en Ajustes",
             ),
             "es-MX" to mapOf(
@@ -3004,7 +3004,7 @@ object Strings {
             "stream.saturation" to "Saturación",
             "stream.contrast" to "Contraste",
             "settings.system" to "Sistema",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 ¡¡Llevamos a los hobbits a Isengard!! ✨ ¡Con Vulkan nativo y Frame Gen x2 Huauayuua 30 -> 60 FPS de diversión! Y... 😭Boromir siempre muere al final. 😓 oh Oh Oh feliz navidad por cierto 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s ya está disponible — actualízalo en Ajustes",
             ),
             "fr" to mapOf(
@@ -3093,7 +3093,7 @@ object Strings {
             "stream.saturation" to "Saturation",
             "stream.contrast" to "Contraste",
             "settings.system" to "Système",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Nous emmenons les hobbits à l'Isengard !! ✨ Avec Vulkan natif et Frame Gen x2 Huauayuua 30 -> 60 images/s de plaisir ! Et... 😭Boromir meurt toujours à la fin. 😓 oh Oh Oh joyeux Noël au passage 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s est disponible — mets-le à jour dans Réglages",
             ),
             "de" to mapOf(
@@ -3182,7 +3182,7 @@ object Strings {
             "stream.saturation" to "Sättigung",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Wir bringen die Hobbits nach Isengard !! ✨ Mit nativem Vulkan und Frame Gen x2 Huauayuua 30 -> 60 FPS Spaß! Und... 😭Boromir stirbt am Ende immer. 😓 oh Oh Oh übrigens frohe Weihnachten 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s ist da — aktualisiere in Einstellungen",
             ),
             "it" to mapOf(
@@ -3271,7 +3271,7 @@ object Strings {
             "stream.saturation" to "Saturazione",
             "stream.contrast" to "Contrasto",
             "settings.system" to "Sistema",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Portiamo gli hobbit a Isengard !! ✨ Con Vulkan nativo e Frame Gen x2 Huauayuua 30 -> 60 FPS di divertimento! E... 😭Boromir muore sempre alla fine. 😓 oh Oh Oh buon Natale comunque 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s è disponibile — aggiorna dalle Impostazioni",
             ),
             "nl" to mapOf(
@@ -3360,7 +3360,7 @@ object Strings {
             "stream.saturation" to "Verzadiging",
             "stream.contrast" to "Contrast",
             "settings.system" to "Systeem",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 We brengen de hobbits naar Isengard !! ✨ Met native Vulkan en Frame Gen x2 Huauayuua 30 -> 60 fps plezier! En... 😭Boromir gaat altijd dood aan het eind. 😓 oh Oh Oh fijne kerst trouwens 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s is er — werk bij in Instellingen",
             ),
             "da" to mapOf(
@@ -3449,7 +3449,7 @@ object Strings {
             "stream.saturation" to "Mætning",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Vi tager hobbitterne til Isengard !! ✨ Med native Vulkan og Frame Gen x2 Huauayuua 30 -> 60 FPS sjov! Og... 😭Boromir dør altid til sidst. 😓 oh Oh Oh god jul i øvrigt 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s er ude — opdater i Indstillinger",
             ),
             "nb" to mapOf(
@@ -3538,7 +3538,7 @@ object Strings {
             "stream.saturation" to "Metning",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Vi tar hobbitene til Isengard !! ✨ Med innebygd Vulkan og Frame Gen x2 Huauayuua 30 -> 60 FPS moro! Og... 😭Boromir dør alltid til slutt. 😓 oh Oh Oh god jul forresten 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s er ute — oppdater i Innstillinger",
             ),
             "sv" to mapOf(
@@ -3627,7 +3627,7 @@ object Strings {
             "stream.saturation" to "Mättnad",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Vi tar hoberna till Isengard !! ✨ Med inbyggd Vulkan och Frame Gen x2 Huauayuua 30 -> 60 fps kul! Och... 😭Boromir dör alltid på slutet. 😓 oh Oh Oh god jul förresten 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s finns nu — uppdatera i Inställningar",
             ),
             "fi" to mapOf(
@@ -3716,7 +3716,7 @@ object Strings {
             "stream.saturation" to "Kylläisyys",
             "stream.contrast" to "Kontrasti",
             "settings.system" to "Järjestelmä",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Viemme hobitit Isengardiin !! ✨ Natiivilla Vulkanilla ja Frame Gen x2 Huauayuua 30 -> 60 fps hauskaa! Ja... 😭Boromir kuolee aina lopussa. 😓 oh Oh Oh hyvää joulua muuten 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s on julkaistu — päivitä Asetuksista",
             ),
             "pl" to mapOf(
@@ -3805,7 +3805,7 @@ object Strings {
             "stream.saturation" to "Nasycenie",
             "stream.contrast" to "Kontrast",
             "settings.system" to "System",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Wieziemy hobbitów do Isengardu !! ✨ Z natywnym Vulkanem i Frame Gen x2 Huauayuua 30 -> 60 FPS zabawy! I... 😭Boromir zawsze ginie na końcu. 😓 oh Oh Oh wesołych świąt przy okazji 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s jest dostępny — zaktualizuj w Ustawieniach",
             ),
             "cs" to mapOf(
@@ -3894,7 +3894,7 @@ object Strings {
             "stream.saturation" to "Sytost",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Systém",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Bereme hobity do Isengardu !! ✨ S nativním Vulkanem a Frame Gen x2 Huauayuua 30 -> 60 FPS zábavy! A... 😭Boromir vždycky zemře na konci. 😓 oh Oh Oh mimochodem veselé Vánoce 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s je venku — aktualizuj v Nastavení",
             ),
             "sk" to mapOf(
@@ -3983,7 +3983,7 @@ object Strings {
             "stream.saturation" to "Sýtosť",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Systém",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Berieme hobbitov do Isengardu !! ✨ S natívnym Vulkanom a Frame Gen x2 Huauayuua 30 -> 60 FPS zábavy! A... 😭Boromir vždy zomrie na konci. 😓 oh Oh Oh mimochodom veselé Vianoce 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s je vonku — aktualizuj v Nastaveniach",
             ),
             "hu" to mapOf(
@@ -4072,7 +4072,7 @@ object Strings {
             "stream.saturation" to "Telítettség",
             "stream.contrast" to "Kontraszt",
             "settings.system" to "Rendszer",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Isengardba visszük a hobbitokat !! ✨ Natív Vulkannel és Frame Gen x2-vel Huauayuua 30 -> 60 FPS szórakozás! És... 😭Boromir mindig meghal a végén. 😓 oh Oh Oh egyébként boldog karácsonyt 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s megjelent — frissítsd a Beállításokban",
             ),
             "ro" to mapOf(
@@ -4161,7 +4161,7 @@ object Strings {
             "stream.saturation" to "Saturație",
             "stream.contrast" to "Contrast",
             "settings.system" to "Sistem",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Ducem hobbiții la Isengard !! ✨ Cu Vulkan nativ și Frame Gen x2 Huauayuua 30 -> 60 FPS de distracție! Și... 😭Boromir moare mereu la final. 😓 oh Oh Oh apropo, Crăciun fericit 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s este disponibil — actualizează din Setări",
             ),
             "bg" to mapOf(
@@ -4250,7 +4250,7 @@ object Strings {
             "stream.saturation" to "Наситеност",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Караме хобитите към Исенгард !! ✨ С нативен Vulkan и Frame Gen x2 Huauayuua 30 -> 60 FPS забавление! И... 😭Боромир винаги умира накрая. 😓 oh Oh Oh между другото весела Коледа 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s е налично — обнови от Настройки",
             ),
             "hr" to mapOf(
@@ -4339,7 +4339,7 @@ object Strings {
             "stream.saturation" to "Zasićenje",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Sustav",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Vodimo hobite u Isengard !! ✨ S nativnim Vulkanom i Frame Gen x2 Huauayuua 30 -> 60 FPS zabave! I... 😭Boromir uvijek umre na kraju. 😓 oh Oh Oh usput, sretan Božić 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s je dostupan — ažuriraj u Postavkama",
             ),
             "el" to mapOf(
@@ -4428,7 +4428,7 @@ object Strings {
             "stream.saturation" to "Κορεσμός",
             "stream.contrast" to "Αντίθεση",
             "settings.system" to "Σύστημα",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Πάμε τα χόμπιτ στο Άιζενγκαρντ !! ✨ Με native Vulkan και Frame Gen x2 Huauayuua 30 -> 60 FPS διασκέδαση! Και... 😭Ο Μπόρομιρ πεθαίνει πάντα στο τέλος. 😓 oh Oh Oh καλά Χριστούγεννα παρεμπιπτόντως 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s είναι διαθέσιμο — ενημέρωσε από τις Ρυθμίσεις",
             ),
             "ru" to mapOf(
@@ -4517,7 +4517,7 @@ object Strings {
             "stream.saturation" to "Насыщенность",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Мы ведём хоббитов в Изенгард !! ✨ С нативным Vulkan и Frame Gen x2 Huauayuua 30 -> 60 FPS веселья! И... 😭Боромир всегда погибает в конце. 😓 oh Oh Oh кстати, с Рождеством 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s вышел — обновите в Настройках",
             ),
             "uk" to mapOf(
@@ -4606,7 +4606,7 @@ object Strings {
             "stream.saturation" to "Насиченість",
             "stream.contrast" to "Контраст",
             "settings.system" to "Система",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Ми ведемо хобітів до Ізенгарда !! ✨ З нативним Vulkan і Frame Gen x2 Huauayuua 30 -> 60 FPS веселощів! І... 😭Боромир завжди гине в кінці. 😓 oh Oh Oh до речі, з Різдвом 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s вийшов — оновіть у Налаштуваннях",
             ),
             "tr" to mapOf(
@@ -4695,7 +4695,7 @@ object Strings {
             "stream.saturation" to "Doygunluk",
             "stream.contrast" to "Kontrast",
             "settings.system" to "Sistem",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 Hobbitleri Isengard'a götürüyoruz !! ✨ Yerleşik Vulkan ve Frame Gen x2 ile Huauayuua 30 -> 60 FPS eğlence! Ve... 😭Boromir sonunda hep ölür. 😓 oh Oh Oh bu arada mutlu Noeller 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s çıktı — Ayarlardan güncelle",
             ),
             "ja" to mapOf(
@@ -4784,7 +4784,7 @@ object Strings {
             "stream.saturation" to "彩度",
             "stream.contrast" to "コントラスト",
             "settings.system" to "システム",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 ホビットたちをアイゼンガルドへ連れて行くぞ !! ✨ ネイティブ Vulkan と Frame Gen x2 で Huauayuua 30 -> 60 FPS の楽しさ！そして… 😭ボロミアは最後に必ず死ぬ。😓 oh Oh Oh ちなみにメリークリスマス 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s が公開されました — 設定から更新してください",
             ),
             "ko" to mapOf(
@@ -4873,7 +4873,7 @@ object Strings {
             "stream.saturation" to "채도",
             "stream.contrast" to "대비",
             "settings.system" to "시스템",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 호빗들을 아이센가드로 데려간다 !! ✨ 네이티브 Vulkan과 Frame Gen x2로 Huauayuua 30 -> 60 FPS의 재미! 그리고... 😭보로미르는 결국 항상 죽는다. 😓 oh Oh Oh 참고로 메리 크리스마스 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s 출시 — 설정에서 업데이트하세요",
             ),
             "zh-Hans" to mapOf(
@@ -4962,7 +4962,7 @@ object Strings {
             "stream.saturation" to "饱和度",
             "stream.contrast" to "对比度",
             "settings.system" to "系统",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 我们要把霍比特人带去艾辛格 !! ✨ 原生 Vulkan 加 Frame Gen x2，Huauayuua 30 -> 60 FPS 的快乐！而且…… 😭波罗莫最后总会死。😓 哦哦哦 顺便圣诞快乐 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s 已发布 — 请在设置中更新",
             ),
             "zh-Hant" to mapOf(
@@ -5051,7 +5051,7 @@ object Strings {
             "stream.saturation" to "飽和度",
             "stream.contrast" to "對比度",
             "settings.system" to "系統",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 我們要把哈比人帶去艾辛格 !! ✨ 原生 Vulkan 加 Frame Gen x2，Huauayuua 30 -> 60 FPS 的樂趣！而且…… 😭波羅莫最後總會死。😓 哦哦哦 順便聖誕快樂 🎅🏻",
             "update.ticker" to "🎮 open-xCloud %s 已推出 — 請在設定中更新",
             ),
             "ar" to mapOf(
@@ -5140,7 +5140,7 @@ object Strings {
             "stream.saturation" to "التشبع",
             "stream.contrast" to "التباين",
             "settings.system" to "النظام",
-            "home.ticker" to "> 🤩 We are taking the hobbits to Isengard !! ✨ With Native Vulkan Built in with Frame Gen x2 Huauayuua 30 -> 60 FPS of fun! And... 😭Boromir always dies in the end. 😓 oh Oh Oh merry xmas by the way 🎅🏻",
+            "home.ticker" to "> 🤩 نأخذ الهوبيت إلى إيسنغارد !! ✨ مع Vulkan الأصلي وFrame Gen x2 هووايووا 30 -> 60 إطارًا من المتعة! و... 😭بورومير يموت دائمًا في النهاية. 😓 oh Oh Oh وبالمناسبة عيد ميلاد مجيد 🎅🏻",
             "update.ticker" to "🎮 صدر open-xCloud %s — حدّثه من الإعدادات",
             ),
         )
