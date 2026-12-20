@@ -60,9 +60,17 @@ class XCloudApiClient {
         private set
 
     /** Cloud hosts worth trying when the region host does not answer the title list. */
+    /** Set by the app so a forced region is tried before the account's own host. */
+    @Volatile
+    var forcedRegion: String = ""
+
     internal fun libraryHostCandidates(host: String): List<String> {
         val region = host.substringBefore('.')
-        val candidates = linkedSetOf(host)
+        val candidates = linkedSetOf<String>()
+        if (forcedRegion.isNotBlank()) {
+            candidates.add("$forcedRegion.core.gssv-play-prod.xboxlive.com")
+        }
+        candidates.add(host)
         candidates.add("xgpuwebf2p.gssv-play-prod.xboxlive.com")
         candidates.add("xgpuweb.gssv-play-prod.xboxlive.com")
         candidates.add("$region.core.gssv-play-prod.xboxlive.com")

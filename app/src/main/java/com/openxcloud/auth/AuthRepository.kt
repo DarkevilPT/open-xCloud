@@ -1,5 +1,7 @@
 package com.openxcloud.auth
 
+import com.openxcloud.ui.SettingsStore
+
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +39,7 @@ data class XCloudSessionAuth(
     val expiresAtMs: Long,
 )
 
-class AuthRepository(context: Context) {
+class AuthRepository(private val context: Context) {
     companion object {
         private const val TAG = "XCloudAuth"
         private const val CLIENT_ID = "1f907974-e22b-4810-a9de-d9647380c97e"
@@ -442,8 +444,13 @@ class AuthRepository(context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
+        // A forced region is the bypass: sign in straight at that region's GSSV host instead of
+        // the global one, which is what a blocked country cannot reach.
+        val forced = SettingsStore(context).forceRegion.trim().lowercase()
+        val host = if (forced.isNotEmpty()) "$forced.core.gssv-play-prod.xboxlive.com"
+        else "$offering.gssv-play-prod.xboxlive.com"
         val req = Request.Builder()
-            .url("https://$offering.gssv-play-prod.xboxlive.com/v2/login/user")
+            .url("https://$host/v2/login/user")
             .header("x-gssv-client", "XboxComBrowser")
             .header("Cache-Control", "no-store, must-revalidate, no-cache")
             .post(payload.toString().toRequestBody(JSON_MEDIA))

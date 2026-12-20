@@ -156,6 +156,7 @@ class MainActivity : AppCompatActivity() {
         favoritesStore = FavoritesStore(this)
         settings = SettingsStore(this)
         Skin.apply(settings.theme, this)
+        api.forcedRegion = settings.forceRegion
         libraryCache = LibraryCache(this)
         entitlements = EntitlementStore(this)
         favoriteIds = favoritesStore.getAll()
@@ -1491,6 +1492,28 @@ class MainActivity : AppCompatActivity() {
                 options = sessionAuth?.regions?.map { it.baseUri to it.name }.orEmpty(),
                 selected = sessionAuth?.host.orEmpty(),
             ) { baseUri -> selectRegion(baseUri) },
+        )
+        column.addView(
+            settingsRow(
+                t("settings.forceRegion"),
+                settings.forceRegion.ifBlank { t("settings.region.auto") }.uppercase(),
+            ) {
+                val options = listOf(
+                    "", "uks", "eus", "wus", "cus", "weu", "neu", "brz", "jpe", "krs",
+                    "aus", "can", "scl", "seasia", "ind", "za",
+                )
+                val index = options.indexOf(settings.forceRegion).coerceAtLeast(0)
+                settings.forceRegion = options[(index + 1) % options.size]
+                api.forcedRegion = settings.forceRegion
+                if (sessionAuth != null) {
+                    Toast.makeText(
+                        this,
+                        t("settings.forceRegionHint"),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                toggleSettings(true)
+            },
         )
         column.addView(
             settingsToggle(t("settings.hud"), settings.hudEnabled) {

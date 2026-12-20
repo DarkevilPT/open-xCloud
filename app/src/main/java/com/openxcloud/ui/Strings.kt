@@ -2540,6 +2540,9 @@ object Strings {
             "pad.preset.rune" to "Rune pad",
             "settings.controls" to "On-screen controls",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Force region",
+            "settings.forceRegionHint" to "Sign in again to apply a new region.",
+            "settings.regionLabel" to "Region",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2579,6 +2582,9 @@ object Strings {
             "pad.preset.rune" to "Pad runa",
             "settings.controls" to "Controles no ecrã",
             "stream.skin" to "Pele",
+            "settings.forceRegion" to "Forçar região",
+            "settings.forceRegionHint" to "Entre novamente para aplicar a nova região.",
+            "settings.regionLabel" to "Região",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2618,6 +2624,9 @@ object Strings {
             "pad.preset.rune" to "Pad runa",
             "settings.controls" to "Controlos no ecrã",
             "stream.skin" to "Pele",
+            "settings.forceRegion" to "Forçar região",
+            "settings.forceRegionHint" to "Inicia sessão novamente para aplicar a nova região.",
+            "settings.regionLabel" to "Região",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2657,6 +2666,9 @@ object Strings {
             "pad.preset.rune" to "Mando runa",
             "settings.controls" to "Controles en pantalla",
             "stream.skin" to "Aspecto",
+            "settings.forceRegion" to "Forzar región",
+            "settings.forceRegionHint" to "Vuelve a iniciar sesión para aplicar la nueva región.",
+            "settings.regionLabel" to "Región",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2696,6 +2708,9 @@ object Strings {
             "pad.preset.rune" to "Mando runa",
             "settings.controls" to "Controles en pantalla",
             "stream.skin" to "Aspecto",
+            "settings.forceRegion" to "Forzar región",
+            "settings.forceRegionHint" to "Vuelve a iniciar sesión para aplicar la nueva región.",
+            "settings.regionLabel" to "Región",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2735,6 +2750,9 @@ object Strings {
             "pad.preset.rune" to "Manette rune",
             "settings.controls" to "Commandes à l'écran",
             "stream.skin" to "Habillage",
+            "settings.forceRegion" to "Forcer la région",
+            "settings.forceRegionHint" to "Reconnectez-vous pour appliquer la nouvelle région.",
+            "settings.regionLabel" to "Région",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2774,6 +2792,9 @@ object Strings {
             "pad.preset.rune" to "Runen-Pad",
             "settings.controls" to "Bildschirmsteuerung",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Region erzwingen",
+            "settings.forceRegionHint" to "Melde dich erneut an, um die neue Region zu übernehmen.",
+            "settings.regionLabel" to "Region",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2813,6 +2834,9 @@ object Strings {
             "pad.preset.rune" to "Pad runa",
             "settings.controls" to "Controlli a schermo",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Forza regione",
+            "settings.forceRegionHint" to "Accedi di nuovo per applicare la nuova regione.",
+            "settings.regionLabel" to "Regione",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -2852,6 +2876,9 @@ object Strings {
             "pad.preset.rune" to "Rune-pad",
             "settings.controls" to "Besturing op scherm",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Regio forceren",
+            "settings.forceRegionHint" to "Log opnieuw in om de nieuwe regio toe te passen.",
+            "settings.regionLabel" to "Regio",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -2891,6 +2918,9 @@ object Strings {
             "pad.preset.rune" to "Rune-pad",
             "settings.controls" to "Styring på skærm",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Gennemtving region",
+            "settings.forceRegionHint" to "Log ind igen for at anvende den nye region.",
+            "settings.regionLabel" to "Region",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -2930,6 +2960,9 @@ object Strings {
             "pad.preset.rune" to "Rune-pad",
             "settings.controls" to "Kontroller på skjerm",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Tving region",
+            "settings.forceRegionHint" to "Logg inn på nytt for å bruke den nye regionen.",
+            "settings.regionLabel" to "Region",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -2969,6 +3002,9 @@ object Strings {
             "pad.preset.rune" to "Runa-pad",
             "settings.controls" to "Kontroller på skärmen",
             "stream.skin" to "Skin",
+            "settings.forceRegion" to "Tvinga region",
+            "settings.forceRegionHint" to "Logga in igen för att använda den nya regionen.",
+            "settings.regionLabel" to "Region",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -3008,6 +3044,9 @@ object Strings {
             "pad.preset.rune" to "Riimuohjain",
             "settings.controls" to "Ohjaimet ruudulla",
             "stream.skin" to "Ulkoasu",
+            "settings.forceRegion" to "Pakota alue",
+            "settings.forceRegionHint" to "Kirjaudu uudelleen ottaaksesi uuden alueen käyttöön.",
+            "settings.regionLabel" to "Alue",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -3047,6 +3086,9 @@ object Strings {
             "pad.preset.rune" to "Pad run",
             "settings.controls" to "Sterowanie na ekranie",
             "stream.skin" to "Skórka",
+            "settings.forceRegion" to "Wymuś region",
+            "settings.forceRegionHint" to "Zaloguj się ponownie, aby zastosować nowy region.",
+            "settings.regionLabel" to "Region",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3086,6 +3128,9 @@ object Strings {
             "pad.preset.rune" to "Runový pad",
             "settings.controls" to "Ovládání na obrazovce",
             "stream.skin" to "Vzhled",
+            "settings.forceRegion" to "Vynutit oblast",
+            "settings.forceRegionHint" to "Přihlaste se znovu pro použití nové oblasti.",
+            "settings.regionLabel" to "Oblast",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3125,6 +3170,9 @@ object Strings {
             "pad.preset.rune" to "Runový pad",
             "settings.controls" to "Ovládanie na obrazovke",
             "stream.skin" to "Vzhľad",
+            "settings.forceRegion" to "Vynútiť oblasť",
+            "settings.forceRegionHint" to "Prihláste sa znova na použitie novej oblasti.",
+            "settings.regionLabel" to "Oblasť",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -3164,6 +3212,9 @@ object Strings {
             "pad.preset.rune" to "Rúna pad",
             "settings.controls" to "Képernyő-vezérlés",
             "stream.skin" to "Kinézet",
+            "settings.forceRegion" to "Régió kényszerítése",
+            "settings.forceRegionHint" to "Jelentkezzen be újra az új régió érvényesítéséhez.",
+            "settings.regionLabel" to "Régió",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -3203,6 +3254,9 @@ object Strings {
             "pad.preset.rune" to "Pad runic",
             "settings.controls" to "Comenzi pe ecran",
             "stream.skin" to "Aspect",
+            "settings.forceRegion" to "Forțează regiunea",
+            "settings.forceRegionHint" to "Conectează-te din nou pentru a aplica noua regiune.",
+            "settings.regionLabel" to "Regiune",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -3242,6 +3296,9 @@ object Strings {
             "pad.preset.rune" to "Руни контролер",
             "settings.controls" to "Контроли на екрана",
             "stream.skin" to "Скин",
+            "settings.forceRegion" to "Принудителен регион",
+            "settings.forceRegionHint" to "Влез отново, за да се приложи новият регион.",
+            "settings.regionLabel" to "Регион",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -3281,6 +3338,9 @@ object Strings {
             "pad.preset.rune" to "Runski pad",
             "settings.controls" to "Kontrole na zaslonu",
             "stream.skin" to "Izgled",
+            "settings.forceRegion" to "Prisili regiju",
+            "settings.forceRegionHint" to "Prijavi se ponovno da bi se primijenila nova regija.",
+            "settings.regionLabel" to "Regija",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -3320,6 +3380,9 @@ object Strings {
             "pad.preset.rune" to "Pad ρούνων",
             "settings.controls" to "Χειριστήρια οθόνης",
             "stream.skin" to "Θέμα",
+            "settings.forceRegion" to "Εξαναγκασμός περιοχής",
+            "settings.forceRegionHint" to "Συνδεθείτε ξανά για να εφαρμοστεί η νέα περιοχή.",
+            "settings.regionLabel" to "Περιοχή",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -3359,6 +3422,9 @@ object Strings {
             "pad.preset.rune" to "Рунный пад",
             "settings.controls" to "Управление на экране",
             "stream.skin" to "Оформление",
+            "settings.forceRegion" to "Принудительный регион",
+            "settings.forceRegionHint" to "Войдите снова, чтобы применить новый регион.",
+            "settings.regionLabel" to "Регион",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -3398,6 +3464,9 @@ object Strings {
             "pad.preset.rune" to "Рунний пад",
             "settings.controls" to "Керування на екрані",
             "stream.skin" to "Оформлення",
+            "settings.forceRegion" to "Примусовий регіон",
+            "settings.forceRegionHint" to "Увійдіть знову, щоб застосувати новий регіон.",
+            "settings.regionLabel" to "Регіон",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -3437,6 +3506,9 @@ object Strings {
             "pad.preset.rune" to "Rün pad",
             "settings.controls" to "Ekran kontrolleri",
             "stream.skin" to "Görünüm",
+            "settings.forceRegion" to "Bölgeyi zorla",
+            "settings.forceRegionHint" to "Yeni bölgeyi uygulamak için tekrar giriş yapın.",
+            "settings.regionLabel" to "Bölge",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -3476,6 +3548,9 @@ object Strings {
             "pad.preset.rune" to "ルーンパッド",
             "settings.controls" to "画面コントロール",
             "stream.skin" to "スキン",
+            "settings.forceRegion" to "リージョンを強制",
+            "settings.forceRegionHint" to "新しいリージョンを適用するには、もう一度サインインしてください。",
+            "settings.regionLabel" to "リージョン",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -3515,6 +3590,9 @@ object Strings {
             "pad.preset.rune" to "룬 패드",
             "settings.controls" to "화면 컨트롤",
             "stream.skin" to "스킨",
+            "settings.forceRegion" to "지역 강제",
+            "settings.forceRegionHint" to "새 지역을 적용하려면 다시 로그인하세요.",
+            "settings.regionLabel" to "지역",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -3554,6 +3632,9 @@ object Strings {
             "pad.preset.rune" to "符文手柄",
             "settings.controls" to "屏幕控件",
             "stream.skin" to "皮肤",
+            "settings.forceRegion" to "强制区域",
+            "settings.forceRegionHint" to "请重新登录以应用新区域。",
+            "settings.regionLabel" to "区域",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -3593,6 +3674,9 @@ object Strings {
             "pad.preset.rune" to "符文手把",
             "settings.controls" to "螢幕控制",
             "stream.skin" to "面板",
+            "settings.forceRegion" to "強制區域",
+            "settings.forceRegionHint" to "請重新登入以套用新區域。",
+            "settings.regionLabel" to "區域",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -3632,6 +3716,9 @@ object Strings {
             "pad.preset.rune" to "لوحة الرون",
             "settings.controls" to "عناصر الشاشة",
             "stream.skin" to "المظهر",
+            "settings.forceRegion" to "فرض المنطقة",
+            "settings.forceRegionHint" to "سجّل الدخول مرة أخرى لتطبيق المنطقة الجديدة.",
+            "settings.regionLabel" to "المنطقة",
         ),
     )
 
