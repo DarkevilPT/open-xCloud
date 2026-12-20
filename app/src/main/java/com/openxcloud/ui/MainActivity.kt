@@ -222,8 +222,7 @@ class MainActivity : AppCompatActivity() {
                 hideGameMenu()
             }
             ::signInOverlay.isInitialized && signInOverlay.visibility == View.VISIBLE -> {
-                signInOverlay.visibility = View.GONE
-                refreshBackdropBlur()
+                setOverlayShown(signInOverlay, false)
             }
             ::searchRow.isInitialized && searchRow.visibility == View.VISIBLE -> {
                 toggleSearch()
@@ -238,6 +237,11 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         scope.cancel()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshBackdropBlur()
     }
 
     override fun onResume() {
@@ -690,8 +694,7 @@ class MainActivity : AppCompatActivity() {
         card.addView(buttons)
         card.addView(
             makePill(t("back")) {
-                signInOverlay.visibility = View.GONE
-                refreshBackdropBlur()
+                setOverlayShown(signInOverlay, false)
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -763,8 +766,7 @@ class MainActivity : AppCompatActivity() {
             padOverlay.removeAllViews()
             padOverlay.addView(buildPadPicker())
         }
-        padOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(padOverlay, open)
     }
 
     private fun buildPadPicker(): View {
@@ -864,8 +866,7 @@ class MainActivity : AppCompatActivity() {
             fitOverlay.removeAllViews()
             fitOverlay.addView(buildFitPicker())
         }
-        fitOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(fitOverlay, open)
     }
 
     private fun buildFitPicker(): View {
@@ -916,8 +917,7 @@ class MainActivity : AppCompatActivity() {
             languageOverlay.removeAllViews()
             languageOverlay.addView(buildLanguagePicker())
         }
-        languageOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(languageOverlay, open)
     }
 
     private fun buildLanguagePicker(): View {
@@ -983,8 +983,7 @@ class MainActivity : AppCompatActivity() {
             updateOverlay.removeAllViews()
             updateOverlay.addView(buildUpdateContent())
         }
-        updateOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(updateOverlay, open)
         if (open && updateReleases.isEmpty() && !updateLoading) loadReleases()
     }
 
@@ -1151,8 +1150,7 @@ class MainActivity : AppCompatActivity() {
             settingsOverlay.removeAllViews()
             settingsOverlay.addView(buildSettingsOverlayContent())
         }
-        settingsOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(settingsOverlay, open)
     }
 
     // ---------------------------------------------------------------- app menu
@@ -1176,8 +1174,7 @@ class MainActivity : AppCompatActivity() {
             appMenuOverlay.removeAllViews()
             appMenuOverlay.addView(buildAppMenuCard())
         }
-        appMenuOverlay.visibility = if (open) View.VISIBLE else View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(appMenuOverlay, open)
     }
 
     private fun buildAppMenuCard(): View {
@@ -1279,8 +1276,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hideGameMenu() {
-        gameMenuOverlay.visibility = View.GONE
-        refreshBackdropBlur()
+        setOverlayShown(gameMenuOverlay, false)
         gameMenuOverlay.removeAllViews()
     }
 
@@ -1315,8 +1311,7 @@ class MainActivity : AppCompatActivity() {
         card.addView(menuRow(t("back")) { hideGameMenu() })
         gameMenuOverlay.removeAllViews()
         gameMenuOverlay.addView(card)
-        gameMenuOverlay.visibility = View.VISIBLE
-        refreshBackdropBlur()
+        setOverlayShown(gameMenuOverlay, true)
     }
 
     // ---------------------------------------------------------------- settings dropdown
@@ -1717,6 +1712,12 @@ class MainActivity : AppCompatActivity() {
      * In the glass skin the library sits behind a frosted pane whenever a surface is open: the
      * overlay itself is a thin film, and everything under it is blurred by the render pipeline.
      */
+    /** Every show or hide goes through here, so the frosted backdrop can never be left on. */
+    private fun setOverlayShown(overlay: View, visible: Boolean) {
+        overlay.visibility = if (visible) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
+    }
+
     private fun refreshBackdropBlur() {
         if (!::content.isInitialized || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val overlays = listOfNotNull(
@@ -2182,8 +2183,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startSignIn() {
         authJob?.cancel()
-        signInOverlay.visibility = View.VISIBLE
-        refreshBackdropBlur()
+        setOverlayShown(signInOverlay, true)
         authCodeText.text = "········"
         authStatusText.text = t("signin.contacting")
         authRetryBtn.visibility = View.GONE
@@ -2196,7 +2196,7 @@ class MainActivity : AppCompatActivity() {
                 authStatusText.text = t("signin.waiting")
                 val auth = authRepo.pollDeviceCodeAndLogin(dc)
                 authStatusText.text = t("signin.approved")
-                signInOverlay.visibility = View.GONE
+                setOverlayShown(signInOverlay, false)
                 Diagnostics.event("device code approved, session on ${auth.host}")
                 onAuthenticated(auth)
             } catch (e: Exception) {
