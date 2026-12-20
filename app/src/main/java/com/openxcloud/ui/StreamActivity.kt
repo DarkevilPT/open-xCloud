@@ -1044,24 +1044,8 @@ class StreamActivity : AppCompatActivity() {
                         redrawPad()
                         rebuildSessionMenu()
                     },
-                    Triple(R.drawable.ic_snap, t("stream.padSnap"), settings.padSnap) to {
-                        settings.padSnap = !settings.padSnap
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
-                    Triple(
-                        R.drawable.ic_grid,
-                        if (settings.padGrid == 0) t("off") else "${settings.padGrid}%",
-                        settings.padGrid != 0,
-                    ) to {
-                        settings.padGrid = when (settings.padGrid) {
-                            0 -> 50
-                            50 -> 25
-                            else -> 0
-                        }
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
+
+
                     Triple(
                         R.drawable.ic_pad_tint,
                         t(
@@ -1081,15 +1065,7 @@ class StreamActivity : AppCompatActivity() {
                         redrawPad()
                         rebuildSessionMenu()
                     },
-                    Triple(R.drawable.ic_finish, t("stream.padFinish"), settings.padFinish != "DEFAULT") to {
-                        settings.padFinish = when (settings.padFinish) {
-                            "DEFAULT" -> "WHITE"
-                            "WHITE" -> "MUTED"
-                            else -> "DEFAULT"
-                        }
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
+
                     Triple(R.drawable.ic_preset, t("stream.padPreset"), false) to {
                         val current = runCatching {
                             TouchPad.Preset.valueOf(settings.padPreset)

@@ -116,7 +116,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
-    private lateinit var padOverlay: FrameLayout
+    /** Collapsed by default: the settings page shows categories, not every row. */
+    private var controlsVisible = false
+    private var streamingVisible = false
     private lateinit var appMenuOverlay: FrameLayout
     private lateinit var gameMenuOverlay: FrameLayout
     private lateinit var updateOverlay: FrameLayout
@@ -199,10 +201,6 @@ class MainActivity : AppCompatActivity() {
         when {
             ::languageOverlay.isInitialized && languageOverlay.visibility == View.VISIBLE -> {
                 toggleLanguagePicker(false)
-                toggleSettings(true)
-            }
-            ::padOverlay.isInitialized && padOverlay.visibility == View.VISIBLE -> {
-                togglePadPicker(false)
                 toggleSettings(true)
             }
             ::fitOverlay.isInitialized && fitOverlay.visibility == View.VISIBLE -> {
@@ -474,7 +472,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
         root.addView(buildFitOverlay())
-        root.addView(buildPadOverlay())
         root.addView(buildUpdateOverlay())
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
@@ -749,178 +746,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
         return fitOverlay
-    }
-
-    private fun buildPadOverlay(): FrameLayout {
-        padOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Skin.color("#F504070C"))
-            visibility = View.GONE
-            isClickable = true
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        }
-        return padOverlay
-    }
-
-    private fun togglePadPicker(open: Boolean) {
-        if (open) {
-            padOverlay.removeAllViews()
-            padOverlay.addView(buildPadPicker())
-        }
-        setOverlayShown(padOverlay, open)
-    }
-
-    private fun buildPadPicker(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
-        }
-        column.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(overlayBackButton { togglePadPicker(false); toggleSettings(true) })
-                addView(
-                    TextView(this@MainActivity).apply {
-                        text = t("settings.controls")
-                        textSize = 22f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Skin.color("#F1F5F9"))
-                        setPadding(dp(12), 0, 0, dp(4))
-                    },
-                )
-            },
-        )
-        column.addView(sectionHeader(t("stream.padPreset")))
-        val current = runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
-            .getOrDefault(TouchPad.Preset.RUNE)
-        TouchPad.Preset.entries.forEach { option ->
-            column.addView(
-                settingsRow(t(option.labelKey), if (option == current) "✓" else "") {
-                    settings.padPreset = option.name
-                    settings.touchPadLayout = ""
-                    togglePadPicker(true)
-                },
-            )
-        }
-        column.addView(sectionHeader(t("stream.padSection")))
-        column.addView(
-            settingsRow(
-                t("stream.skin"),
-                t(
-                    when (settings.padSkin) {
-                        "GLASS" -> "stream.skinGlass"
-                        "XBOX" -> "stream.skinXbox"
-                        else -> "stream.skinRune"
-                    },
-                ),
-            ) {
-                settings.padSkin = when (settings.padSkin) {
-                    "RUNE" -> "GLASS"
-                    "GLASS" -> "XBOX"
-                    else -> "RUNE"
-                }
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padOpacity"), "${settings.touchPadOpacity}%") {
-                val steps = listOf(10, 20, 30, 45, 60, 80, 100)
-                val index = steps.indexOfFirst { it == settings.touchPadOpacity }.coerceAtLeast(0)
-                settings.touchPadOpacity = steps[(index + 1) % steps.size]
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padSize"), "${settings.touchPadScale}%") {
-                val steps = listOf(60, 70, 80, 90, 100, 110, 120, 140)
-                val index = steps.indexOfFirst { it == settings.touchPadScale }.coerceAtLeast(0)
-                settings.touchPadScale = steps[(index + 1) % steps.size]
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padTint"), "") {
-                settings.padTint = PadTints.next(settings.padTint)
-                togglePadPicker(true)
-            },
-        )
-        column.addView(sectionHeader(t("stream.padBehaviour")))
-        column.addView(
-            settingsRow(
-                t("stream.padShow"),
-                t(
-                    when (settings.padShow) {
-                        "AUTO" -> "stream.padShowAuto"
-                        "OFF" -> "stream.padShowOff"
-                        else -> "stream.padShowAlways"
-                    },
-                ),
-            ) {
-                settings.padShow = when (settings.padShow) {
-                    "ALWAYS" -> "AUTO"
-                    "AUTO" -> "OFF"
-                    else -> "ALWAYS"
-                }
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padHideAfter"), "${settings.padHideSeconds}s") {
-                val steps = listOf(2, 3, 5, 8, 12, 20)
-                val index = steps.indexOfFirst { it == settings.padHideSeconds }.coerceAtLeast(0)
-                settings.padHideSeconds = steps[(index + 1) % steps.size]
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(
-                t("stream.padFinish"),
-                t(
-                    when (settings.padFinish) {
-                        "WHITE" -> "stream.padFinishWhite"
-                        "MUTED" -> "stream.padFinishMuted"
-                        else -> "stream.padFinishDefault"
-                    },
-                ),
-            ) {
-                settings.padFinish = when (settings.padFinish) {
-                    "DEFAULT" -> "WHITE"
-                    "WHITE" -> "MUTED"
-                    else -> "DEFAULT"
-                }
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padSnap"), if (settings.padSnap) t("on") else t("off")) {
-                settings.padSnap = !settings.padSnap
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("stream.padGrid"), if (settings.padGrid == 0) t("off") else "${settings.padGrid}%") {
-                settings.padGrid = when (settings.padGrid) {
-                    0 -> 50
-                    50 -> 25
-                    else -> 0
-                }
-                togglePadPicker(true)
-            },
-        )
-        column.addView(
-            makePill(t("back")) { togglePadPicker(false); toggleSettings(true) }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(10) }
-            },
-        )
-        scroll.addView(column)
-        return scroll
     }
 
     private fun toggleFitPicker(open: Boolean) {
@@ -1485,11 +1310,11 @@ class MainActivity : AppCompatActivity() {
                 )
             },
         )
-        column.addView(sectionHeader(t("settings.account")))
         column.addView(
             settingsRow(
                 t("settings.account"),
                 if (sessionAuth != null) t("signout") else t("settings.notsigned"),
+                iconRes = if (sessionAuth != null) R.drawable.ic_account else 0,
             ) {
                 if (sessionAuth != null) {
                     authRepo.clearAuth()
@@ -1508,19 +1333,6 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-        column.addView(
-            settingsRow(
-                t("settings.controls"),
-                t(
-                    runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
-                        .getOrDefault(TouchPad.Preset.RUNE).labelKey,
-                ),
-            ) {
-                toggleSettings(false)
-                togglePadPicker(true)
-            },
-        )
-        column.addView(sectionHeader(t("settings.app")))
         column.addView(
             settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
                 toggleSettings(false)
@@ -1558,63 +1370,210 @@ class MainActivity : AppCompatActivity() {
                 loadCatalogue()
             },
         )
-        column.addView(sectionHeader(t("settings.stream")))
+
+        // On-screen controls: the category stays closed until it is asked for, so the handful of
+        // rows a session never needs stays out of the way.
         column.addView(
-            settingsDropdown(
-                key = "quality",
-                label = t("settings.quality"),
-                value = settings.quality.label,
-                options = StreamQuality.entries.map { it.name to it.label },
-                selected = settings.quality.name,
-            ) { name ->
-                settings.quality = StreamQuality.entries.first { it.name == name }
-            },
-        )
-        column.addView(
-            settingsDropdown(
-                key = "region",
-                label = t("settings.region"),
-                value = regionLabel(),
-                options = sessionAuth?.regions?.map { it.baseUri to it.name }.orEmpty(),
-                selected = sessionAuth?.host.orEmpty(),
-            ) { baseUri -> selectRegion(baseUri) },
-        )
-        column.addView(
-            settingsStepper(
-                label = t("settings.serverRegion"),
-                caption = t("settings.regionLabel"),
-                value = serverRegionLabel(),
-                index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0),
-                count = SERVER_REGIONS.size,
-                onStep = { delta -> stepServerRegion(delta) },
-            ),
-        )
-        column.addView(
-            settingsToggle(t("settings.hud"), settings.hudEnabled) {
-                settings.hudEnabled = it
+            categoryRow(t("settings.controls"), controlsVisible) {
+                controlsVisible = !controlsVisible
                 toggleSettings(true)
             },
         )
+        if (controlsVisible) {
+            val preset = runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+                .getOrDefault(TouchPad.Preset.XBOX)
+            column.addView(
+                settingsDropdown(
+                    key = "padPreset",
+                    label = t("stream.padPreset"),
+                    value = t(preset.labelKey),
+                    options = TouchPad.Preset.entries.map { it.name to t(it.labelKey) },
+                    selected = preset.name,
+                ) { name ->
+                    settings.padPreset = name
+                    settings.touchPadLayout = ""
+                },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "padSkin",
+                    label = t("stream.skin"),
+                    value = t(
+                        when (settings.padSkin) {
+                            "RUNE" -> "stream.skinRune"
+                            "GLASS" -> "stream.skinGlass"
+                            else -> "stream.skinXbox"
+                        },
+                    ),
+                    options = listOf(
+                        "XBOX" to t("stream.skinXbox"),
+                        "RUNE" to t("stream.skinRune"),
+                        "GLASS" to t("stream.skinGlass"),
+                    ),
+                    selected = settings.padSkin,
+                ) { name -> settings.padSkin = name },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "padShow",
+                    label = t("stream.padShow"),
+                    value = t(
+                        when (settings.padShow) {
+                            "AUTO" -> "stream.padShowAuto"
+                            "OFF" -> "stream.padShowOff"
+                            else -> "stream.padShowAlways"
+                        },
+                    ),
+                    options = listOf(
+                        "ALWAYS" to t("stream.padShowAlways"),
+                        "AUTO" to t("stream.padShowAuto"),
+                        "OFF" to t("stream.padShowOff"),
+                    ),
+                    selected = settings.padShow,
+                ) { mode -> settings.padShow = mode },
+            )
+            if (settings.padShow == "AUTO") {
+                column.addView(
+                    settingsRow(t("stream.padHideAfter"), "${settings.padHideSeconds}s") {
+                        val steps = listOf(2, 3, 5, 8, 12, 20)
+                        val index = steps.indexOfFirst { it == settings.padHideSeconds }.coerceAtLeast(0)
+                        settings.padHideSeconds = steps[(index + 1) % steps.size]
+                        toggleSettings(true)
+                    },
+                )
+            }
+            column.addView(
+                settingsRow(t("stream.padOpacity"), "${settings.touchPadOpacity}%") {
+                    val steps = listOf(10, 20, 30, 45, 60, 80, 90, 100)
+                    val index = steps.indexOfFirst { it == settings.touchPadOpacity }.coerceAtLeast(0)
+                    settings.touchPadOpacity = steps[(index + 1) % steps.size]
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsRow(t("stream.padSize"), "${settings.touchPadScale}%") {
+                    val steps = listOf(60, 70, 80, 90, 100, 110, 120, 140)
+                    val index = steps.indexOfFirst { it == settings.touchPadScale }.coerceAtLeast(0)
+                    settings.touchPadScale = steps[(index + 1) % steps.size]
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "padTint",
+                    label = t("stream.padTint"),
+                    value = "",
+                    options = listOf(
+                        "green" to t("stream.tintGreen"),
+                        "blue" to t("stream.tintBlue"),
+                        "amber" to t("stream.tintAmber"),
+                        "violet" to t("stream.tintViolet"),
+                        "white" to t("stream.tintWhite"),
+                    ),
+                    selected = when (settings.padTint) {
+                        0xFF7BE33A.toInt() -> "green"
+                        0xFF4CC2FF.toInt() -> "blue"
+                        0xFFF0BE5A.toInt() -> "amber"
+                        0xFFC9A6FF.toInt() -> "violet"
+                        else -> "white"
+                    },
+                ) { name ->
+                    settings.padTint = when (name) {
+                        "green" -> 0xFF7BE33A.toInt()
+                        "blue" -> 0xFF4CC2FF.toInt()
+                        "amber" -> 0xFFF0BE5A.toInt()
+                        "violet" -> 0xFFC9A6FF.toInt()
+                        else -> 0xFFF2F6FC.toInt()
+                    }
+                },
+            )
+        }
+
         column.addView(
-            settingsToggle(t("settings.rumble"), settings.rumbleEnabled) {
-                settings.rumbleEnabled = it
+            categoryRow(t("settings.stream"), streamingVisible) {
+                streamingVisible = !streamingVisible
                 toggleSettings(true)
             },
         )
-        column.addView(
-            settingsRow(t("settings.deadzone"), String.format("%.2f", settings.deadzone)) {
-                val options = listOf(0.04f, 0.06f, 0.10f, 0.14f)
-                val index = options.indexOfFirst { it == settings.deadzone }.coerceAtLeast(0)
-                settings.deadzone = options[(index + 1) % options.size]
-                toggleSettings(true)
-            },
-        )
-        column.addView(
-            settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
-                toggleSettings(false)
-                toggleFitPicker(true)
-            },
-        )
+        if (streamingVisible) {
+            column.addView(
+                settingsDropdown(
+                    key = "quality",
+                    label = t("settings.quality"),
+                    value = settings.quality.label,
+                    options = StreamQuality.entries.map { it.name to it.label },
+                    selected = settings.quality.name,
+                ) { name ->
+                    settings.quality = StreamQuality.entries.first { it.name == name }
+                },
+            )
+            column.addView(
+                settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
+                    toggleSettings(false)
+                    toggleFitPicker(true)
+                },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "renderer",
+                    label = t("stream.renderer"),
+                    value = if (settings.renderer == "VULKAN") t("stream.rendererVulkan") else t("stream.rendererGl"),
+                    options = listOf(
+                        "VULKAN" to t("stream.rendererVulkan"),
+                        "STANDARD" to t("stream.rendererGl"),
+                    ),
+                    selected = settings.renderer,
+                ) { mode -> settings.renderer = mode },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "frameGen",
+                    label = t("stream.frameGen"),
+                    value = if (settings.frameGen == "X2") "2x" else t("off"),
+                    options = listOf("OFF" to t("off"), "X2" to "2x"),
+                    selected = settings.frameGen,
+                ) { mode -> settings.frameGen = mode },
+            )
+            column.addView(
+                settingsDropdown(
+                    key = "region",
+                    label = t("settings.region"),
+                    value = regionLabel(),
+                    options = sessionAuth?.regions?.map { it.baseUri to it.name }.orEmpty(),
+                    selected = sessionAuth?.host.orEmpty(),
+                ) { baseUri -> selectRegion(baseUri) },
+            )
+            column.addView(
+                settingsStepper(
+                    label = t("settings.serverRegion"),
+                    caption = t("settings.regionLabel"),
+                    value = serverRegionLabel(),
+                    index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0),
+                    count = SERVER_REGIONS.size,
+                    onStep = { delta -> stepServerRegion(delta) },
+                ),
+            )
+            column.addView(
+                settingsToggle(t("settings.hud"), settings.hudEnabled) {
+                    settings.hudEnabled = it
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsToggle(t("settings.rumble"), settings.rumbleEnabled) {
+                    settings.rumbleEnabled = it
+                    toggleSettings(true)
+                },
+            )
+            column.addView(
+                settingsRow(t("settings.deadzone"), String.format("%.2f", settings.deadzone)) {
+                    val options = listOf(0.04f, 0.06f, 0.10f, 0.14f)
+                    val index = options.indexOfFirst { it == settings.deadzone }.coerceAtLeast(0)
+                    settings.deadzone = options[(index + 1) % options.size]
+                    toggleSettings(true)
+                },
+            )
+        }
         column.addView(sectionHeader(t("settings.diagnostics")))
         column.addView(
             settingsRow(
@@ -1806,7 +1765,7 @@ class MainActivity : AppCompatActivity() {
             if (::updateOverlay.isInitialized) updateOverlay else null,
             if (::languageOverlay.isInitialized) languageOverlay else null,
             if (::fitOverlay.isInitialized) fitOverlay else null,
-            if (::padOverlay.isInitialized) padOverlay else null,
+            null,
             if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
             if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
             if (::signInOverlay.isInitialized) signInOverlay else null,
@@ -1843,7 +1802,12 @@ class MainActivity : AppCompatActivity() {
         setPadding(dp(4), dp(16), 0, dp(6))
     }
 
-    private fun settingsRow(label: String, value: String, onClick: () -> Unit): LinearLayout =
+    private fun settingsRow(
+        label: String,
+        value: String,
+        iconRes: Int = 0,
+        onClick: () -> Unit,
+    ): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1853,6 +1817,17 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) }
+            if (iconRes != 0) {
+                addView(
+                    android.widget.ImageView(this@MainActivity).apply {
+                        setImageResource(iconRes)
+                        setColorFilter(Skin.color("#7BE33A"))
+                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                            marginEnd = dp(10)
+                        }
+                    },
+                )
+            }
             addView(
                 TextView(this@MainActivity).apply {
                     text = label
@@ -1868,6 +1843,33 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(Skin.color("#7BE33A"))
                 },
             )
+            setOnClickListener { onClick() }
+        }
+
+    /** A settings category: closed shows only its name, open shows the rows under it. */
+    private fun categoryRow(label: String, open: Boolean, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(16), dp(4), dp(8))
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = (if (open) "\u25be  " else "\u25b8  ") + label.uppercase()
+                    textSize = 12.5f
+                    letterSpacing = 0.08f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Skin.color(if (open) "#7BE33A" else "#8B99AD"))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                },
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = if (open) t("settings.hide") else t("settings.show")
+                    textSize = 11.5f
+                    setTextColor(Skin.color("#57647A"))
+                },
+            )
+            isClickable = true
             setOnClickListener { onClick() }
         }
 

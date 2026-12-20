@@ -137,7 +137,7 @@ class SettingsStore(context: Context) {
 
     /** On-screen pad opacity, in percent: from barely visible to solid. */
     var touchPadOpacity: Int
-        get() = prefs.getInt("pad_opacity", 45)
+        get() = prefs.getInt("pad_opacity", 80)
         set(value) = prefs.edit().putInt("pad_opacity", value).apply()
 
     /** Snap a control to the nearest edge while it is dragged in the editor. */
@@ -152,12 +152,12 @@ class SettingsStore(context: Context) {
 
     /** Accent the pad draws with, as an ARGB value; the classic Xbox green by default. */
     var padTint: Int
-        get() = prefs.getInt("pad_tint", 0xFF7BE33A.toInt())
+        get() = prefs.getInt("pad_tint", 0xFFF2F6FC.toInt())
         set(value) = prefs.edit().putInt("pad_tint", value).apply()
 
     /** How the pad is drawn: the flat Xbox glass, or the ornate rune skin. */
     var padSkin: String
-        get() = prefs.getString("pad_skin", "RUNE").orEmpty()
+        get() = prefs.getString("pad_skin", "XBOX").orEmpty()
         set(value) = prefs.edit().putString("pad_skin", value).apply()
 
     /** Which layout the on-screen pad starts from. */
