@@ -50,5 +50,9 @@
                 android:resource="@xml/diagnostics_paths" />
         </provider>
 
+        <receiver
+            android:name=".ui.InstallResultReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

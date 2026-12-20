@@ -1,13 +1,16 @@
 package com.openxcloud.ui
 
 import android.content.Context
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.openxcloud.api.AppRelease
+import com.openxcloud.diagnostics.Diagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -42,7 +45,7 @@ object AppUpdater {
         try {
             fetch(context, release, onProgress)
         } catch (first: Exception) {
-            com.openxcloud.diagnostics.Diagnostics.event(
+            Diagnostics.event(
                 "update download retry after: " + (first.message ?: first.javaClass.simpleName),
             )
             fetch(context, release, onProgress)
@@ -178,12 +181,45 @@ object AppUpdater {
             }
             return false
         }
+        // The session API is what the system expects for a downloaded APK. Handing a content URI to
+        // ACTION_VIEW works on most builds but some OEM installers answer "invalid package" for a
+        // file in another app's cache, and give no reason at all.
+        val bySession = runCatching { installWithSession(context, file) }.getOrDefault(false)
+        if (bySession) return true
+
         val uri = FileProvider.getUriForFile(context, context.packageName + ".diagnostics", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        Diagnostics.event("install falling back to the viewer")
         return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    private fun installWithSession(context: Context, file: File): Boolean {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            .apply { setAppPackageName(context.packageName) }
+        val sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            file.inputStream().use { input ->
+                session.openWrite("base.apk", 0, file.length()).use { output ->
+                    input.copyTo(output, 256 * 1024)
+                    session.fsync(output)
+                }
+            }
+            val result = Intent(context, InstallResultReceiver::class.java)
+                .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
+            val pending = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                result,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            session.commit(pending.intentSender)
+        }
+        Diagnostics.event("install session $sessionId committed")
+        return true
     }
 }
