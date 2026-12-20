@@ -40,15 +40,30 @@ class MarqueeStrip @JvmOverloads constructor(
         color = Skin.color("#1B2431")
     }
 
+    /** Told which line is on show, so the caller can react to an update line being reached. */
+    var onLineChanged: ((String) -> Unit)? = null
+
     private val box = RectF()
     private var animator: ValueAnimator? = null
     private var text = ""
+    private var lines: List<String> = emptyList()
+    private var lineIndex = 0
     private var offsetX = 0f
 
     fun setText(value: String) {
         // Plain text on purpose: the string carries arrows, ellipses and emoji, and any of them
         // would be eaten if this went through markup.
+        lines = listOf(value)
+        lineIndex = 0
         text = value
+        restart()
+    }
+
+    /** Several lines take turns, one per pass: the standing message, then an update, and so on. */
+    fun setLines(values: List<String>) {
+        lines = values.filter { it.isNotBlank() }.ifEmpty { listOf("") }
+        lineIndex = 0
+        text = lines.first()
         restart()
     }
 
@@ -89,6 +104,17 @@ class MarqueeStrip @JvmOverloads constructor(
         restart()
     }
 
+    /** Moves to the next line, if the strip was given more than one. */
+    private fun advance() {
+        if (lines.size <= 1) return
+        lineIndex = (lineIndex + 1) % lines.size
+        text = lines[lineIndex]
+        onLineChanged?.invoke(text)
+        // Restarting from inside the animator's own repeat callback would cancel the animation
+        // that is currently running; the next frame is soon enough.
+        post { restart() }
+    }
+
     private fun restart() {
         animator?.cancel()
         animator = null
@@ -107,6 +133,11 @@ class MarqueeStrip @JvmOverloads constructor(
                 offsetX = it.animatedValue as Float
                 invalidate()
             }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationRepeat(animation: android.animation.Animator) {
+                    advance()
+                }
+            })
             start()
         }
     }

@@ -124,6 +124,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gameMenuOverlay: FrameLayout
     private lateinit var updateOverlay: FrameLayout
 
+    private lateinit var ticker: MarqueeStrip
+    private var updateCheckedSilently = false
     private val updateClient = UpdateClient()
     private var updateReleases: List<AppRelease> = emptyList()
     private var updateLoading = false
@@ -325,7 +327,7 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(circularButton(R.drawable.ic_settings) { toggleSettings(true) })
         content.addView(topBar)
         content.addView(
-            MarqueeStrip(this).apply {
+            MarqueeStrip(this).also { ticker = it }.apply {
                 setText(t("home.ticker"))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -989,6 +991,36 @@ class MainActivity : AppCompatActivity() {
         if (sameVersion(release.version, installed)) return settingsRow(detail, "✓") {}
         return settingsRow(detail, t("update.install")) {
             installRelease(release)
+        }
+    }
+
+    /**
+     * One quiet check at launch, so the ticker can say an update exists without the person having
+     * to open the update screen first.
+     */
+    private fun checkForUpdatesSilently() {
+        if (updateCheckedSilently) return
+        updateCheckedSilently = true
+        scope.launch {
+            val result = runCatching { updateClient.releases() }
+            result.onSuccess { releases ->
+                updateReleases = releases
+                val installed = AppUpdater.installedVersion(this@MainActivity)
+                val newer = releases
+                    .filter { com.openxcloud.api.isNewer(it.version, installed) }
+                    .maxWithOrNull(Comparator { left, right ->
+                        com.openxcloud.api.compareVersions(left.version, right.version)
+                    })
+                if (newer != null && ::ticker.isInitialized) {
+                    ticker.setLines(
+                        listOf(
+                            t("home.ticker"),
+                            t("update.ticker").replace("%s", newer.tag),
+                        ),
+                    )
+                    Diagnostics.event("update available: " + newer.tag)
+                }
+            }
         }
     }
 
