@@ -44,6 +44,7 @@ object TouchPad {
         FPS("pad.preset.fps"),
         RACING("pad.preset.racing"),
         RUNE("pad.preset.rune"),
+        MODERN("pad.preset.modern"),
     }
 
     fun preset(preset: Preset): Map<String, PadElement> = when (preset) {
@@ -64,6 +65,22 @@ object TouchPad {
             "DPAD" to PadElement("DPAD", 0.130f, 0.330f, 0.85f),
             "L3" to PadElement("L3", 0.175f, 0.920f, 1f),
             "R3" to PadElement("R3", 0.825f, 0.920f, 1f),
+        )
+        // Wide, round and calm: big triggers high on both sides, a cross D-pad on the left, the
+        // face buttons spread on the right, sticks low and far apart, system buttons on the floor.
+        Preset.MODERN -> defaults + mapOf(
+            "LT" to PadElement("LT", 0.200f, 0.140f, 1.25f),
+            "LB" to PadElement("LB", 0.330f, 0.070f, 0.85f),
+            "RT" to PadElement("RT", 0.800f, 0.140f, 1.25f),
+            "RB" to PadElement("RB", 0.670f, 0.070f, 0.85f),
+            "DPAD" to PadElement("DPAD", 0.130f, 0.360f, 1.05f),
+            "ABXY" to PadElement("ABXY", 0.880f, 0.430f, 1.05f),
+            "LSTICK" to PadElement("LSTICK", 0.250f, 0.780f, 1.20f),
+            "RSTICK" to PadElement("RSTICK", 0.920f, 0.760f, 1.15f),
+            "L3" to PadElement("L3", 0.070f, 0.900f, 0.9f),
+            "R3" to PadElement("R3", 0.820f, 0.900f, 0.9f),
+            "VIEW" to PadElement("VIEW", 0.455f, 0.860f, 1.1f),
+            "MENU" to PadElement("MENU", 0.545f, 0.860f, 1.1f),
         )
         // The ornamented layout: shoulders tucked into the corners, sticks low and far apart,
         // face buttons high on the right, system buttons along the bottom edge.
