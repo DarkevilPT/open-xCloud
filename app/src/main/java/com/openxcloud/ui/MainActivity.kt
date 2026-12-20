@@ -2214,7 +2214,27 @@ class MainActivity : AppCompatActivity() {
     private fun updateAccountButton() {
         if (!::accountBtn.isInitialized) return
         val signedIn = sessionAuth != null
-        // Signed in, the button carries the Xbox mark; signed out it is just "who are you".
+        val pic = if (signedIn) authRepo.gamerpic() else null
+        if (signedIn && !pic.isNullOrBlank()) {
+            // Their own Xbox gamerpic, cropped into the button's circle.
+            accountBtn.clearColorFilter()
+            accountBtn.scaleType = ImageView.ScaleType.CENTER_CROP
+            accountBtn.setPadding(0, 0, 0, 0)
+            accountBtn.setImageDrawable(null)
+            accountBtn.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Skin.color("#14203A"))
+                setStroke(dp(1), Skin.color("#334155"))
+            }
+            accountBtn.clipToOutline = true
+            CoverImageLoader.load(scope, accountBtn, pic)
+            return
+        }
+        accountBtn.clipToOutline = false
+        accountBtn.background = cardBackground(focused = false, fill = "#14203A")
+        accountBtn.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        accountBtn.setPadding(dp(11), dp(11), dp(11), dp(11))
+        // Signed in without a picture yet: the Xbox mark. Signed out: who are you.
         accountBtn.setImageResource(if (signedIn) R.drawable.ic_logo else R.drawable.ic_account)
         accountBtn.setColorFilter(Skin.color(if (signedIn) "#7BE33A" else "#EEF3F5"))
     }

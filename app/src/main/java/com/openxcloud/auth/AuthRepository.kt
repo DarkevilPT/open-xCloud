@@ -49,6 +49,7 @@ class AuthRepository(private val context: Context) {
         private const val KEY_SELECTED_REGION = "selected_region_host"
         private const val KEY_SESSION = "gssv_session"
         private const val KEY_GAMERTAG = "gamertag"
+        private const val KEY_GAMERPIC = "gamerpic"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     }
 
@@ -71,6 +72,9 @@ class AuthRepository(private val context: Context) {
 
     /** The Xbox Live gamertag seen at the last login, for the account row in the app menu. */
     fun gamertag(): String? = prefs.getString(KEY_GAMERTAG, null)?.takeIf { it.isNotBlank() }
+
+    /** The account's own gamerpic, as Xbox serves it; null until it has been fetched once. */
+    fun gamerpic(): String? = prefs.getString(KEY_GAMERPIC, null)?.takeIf { it.isNotBlank() }
 
     /**
      * The GSSV session minted by the last login. The token lives about an hour, and refreshing it
@@ -302,10 +306,9 @@ class AuthRepository(private val context: Context) {
             return@withContext null
         }
         val (userToken, userHash) = xblUserToken(accessToken)
-        val tag = fetchGamertag(userToken, userHash)
-        if (tag != null) prefs.edit().putString(KEY_GAMERTAG, tag).apply()
-        com.openxcloud.diagnostics.Diagnostics.event("gamertag lookup: ${tag ?: "failed"}")
-        tag
+        fetchProfile(userToken, userHash)
+        com.openxcloud.diagnostics.Diagnostics.event("profile lookup: ${gamertag() ?: "failed"}")
+        gamertag()
     }
 
     /** Xbox Live user authenticate: the token and its user hash (uhs). */
@@ -371,10 +374,8 @@ class AuthRepository(private val context: Context) {
             .orEmpty()
         if (userHash.isNotBlank()) {
             com.openxcloud.diagnostics.Diagnostics.event("XBL user authenticated")
-            fetchGamertag(userToken, userHash)?.let { tag ->
-                prefs.edit().putString(KEY_GAMERTAG, tag).apply()
-                com.openxcloud.diagnostics.Diagnostics.event("gamertag resolved: $tag")
-            }
+            fetchProfile(userToken, userHash)
+            com.openxcloud.diagnostics.Diagnostics.event("profile resolved: ${gamertag() ?: "failed"}")
         }
 
         // 2. XSTS Authorize for GSSV
@@ -412,31 +413,47 @@ class AuthRepository(private val context: Context) {
      * The gamertag is the one account fact the GSSV token does not carry, and the profile endpoint
      * accepts the same Xbox Live user token we just minted.
      */
-    private fun fetchGamertag(userToken: String, userHash: String): String? {
+    /**
+     * The account's own profile: its gamertag and the gamerpic Xbox serves for it. The picture URL
+     * is a CDN link, so it is cached and shown as-is.
+     */
+    private fun fetchProfile(userToken: String, userHash: String) {
         val req = Request.Builder()
-            .url("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag")
+            .url(
+                "https://profile.xboxlive.com/users/me/profile/settings" +
+                    "?settings=Gamertag,GameDisplayPicRaw,DisplayPicRaw",
+            )
             .header("Authorization", "XBL3.0 x=$userHash;$userToken")
-            .header("x-xbl-contract-version", "2")
+            .header("x-xbl-contract-version", "3")
             .header("Accept", "application/json")
+            .header("User-Agent", "open-xCloud")
             .get()
             .build()
-        return runCatching {
+        runCatching {
             http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return null
+                if (!resp.isSuccessful) {
+                    com.openxcloud.diagnostics.Diagnostics.event("profile http ${resp.code}")
+                    return
+                }
                 val settings = JSONObject(resp.body?.string().orEmpty())
                     .optJSONArray("profileUsers")
                     ?.optJSONObject(0)
-                    ?.optJSONArray("settings")
-                if (settings == null) return null
+                    ?.optJSONArray("settings") ?: return
+                val values = HashMap<String, String>()
                 for (i in 0 until settings.length()) {
-                    val entry = settings.optJSONObject(i)
-                    if (entry != null && entry.optString("id") == "Gamertag") {
-                        return entry.optString("value")
-                    }
+                    val entry = settings.optJSONObject(i) ?: continue
+                    values[entry.optString("id")] = entry.optString("value")
                 }
-                return null
+                val tag = values["Gamertag"].orEmpty()
+                val pic = values["GameDisplayPicRaw"].orEmpty().ifBlank {
+                    values["DisplayPicRaw"].orEmpty()
+                }
+                prefs.edit().apply {
+                    if (tag.isNotBlank()) putString(KEY_GAMERTAG, tag)
+                    if (pic.isNotBlank()) putString(KEY_GAMERPIC, pic)
+                }.apply()
             }
-        }.getOrNull()
+        }
     }
 
     private fun requestGsToken(xstsToken: String, offering: String): XCloudSessionAuth {
