@@ -77,6 +77,9 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var hudView: TextView
     private var lastFrameWidth = 0
     private var lastFrameHeight = 0
+    /** The stats line, kept so tapping the pill away and back restores the latest numbers. */
+    private var hudLine = ""
+    private var hudCollapsed = false
     private lateinit var statusCard: LinearLayout
     private lateinit var statusSpinner: ProgressBar
     private lateinit var statusText: TextView
@@ -571,6 +574,8 @@ class StreamActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL,
             ).apply { topMargin = dp(34) }
+            isClickable = true
+            setOnClickListener { setHudCollapsed(!hudCollapsed) }
         }
         hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
         root.addView(hudView)
@@ -1000,6 +1005,20 @@ class StreamActivity : AppCompatActivity() {
         )
     }
 
+    /** Tap the pill to fold it into a small marker; tap the marker to bring the numbers back. */
+    private fun setHudCollapsed(collapsed: Boolean) {
+        hudCollapsed = collapsed
+        hudView.text = if (collapsed) "\u25a4" else hudLine.ifBlank { "NATIVE • " + t("stream.connecting") }
+        hudView.textSize = if (collapsed) 14f else 11.5f
+        hudView.setPadding(
+            dp(if (collapsed) 8 else 10),
+            dp(if (collapsed) 5 else 4),
+            dp(if (collapsed) 8 else 10),
+            dp(if (collapsed) 5 else 4),
+        )
+        Diagnostics.event("stats overlay " + if (collapsed) "collapsed" else "expanded")
+    }
+
     private fun renderHud(s: StreamStats) {
         lastFrameWidth = s.width
         lastFrameHeight = s.height
@@ -1021,7 +1040,8 @@ class StreamActivity : AppCompatActivity() {
             s.bitrateMbps,
             s.rollingDropPct,
         )
-        if (hudVisible) hudView.text = line
+        hudLine = line
+        if (hudVisible && !hudCollapsed) hudView.text = line
         menuStatsView.text = String.format(
             Locale.US,
             "DT %.1fms • JB %.1fms • %.0f FPS • PING %.0fms",
