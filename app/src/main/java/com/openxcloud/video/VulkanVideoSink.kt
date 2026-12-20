@@ -182,7 +182,7 @@ class VulkanVideoSink(
         handle = nativeCreate(target, w, h)
         if (handle == 0L) {
             failed = true
-            log("vulkan renderer could not start")
+            log("vulkan renderer could not start (${w}x$h on ${surfaceW}x$surfaceH)")
             onUnavailable?.let { callback ->
                 onUnavailable = null
                 readerHandler.post(callback)
@@ -238,7 +238,12 @@ class VulkanVideoSink(
      */
     fun summary(): String = synchronized(lock) {
         if (handle == 0L) {
-            return "vulkan: no compositor" + if (failed) " (driver refused)" else ""
+            return when {
+                failed -> "vulkan: driver refused the compositor"
+                surface == null -> "vulkan: no surface yet"
+                frames == 0L -> "vulkan: waiting for the first frame"
+                else -> "vulkan: frames but no compositor"
+            }
         }
         val stats = runCatching { nativeStats(handle) }.getOrNull()
             ?: return "vulkan: no stats"

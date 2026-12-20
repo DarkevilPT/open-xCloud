@@ -556,10 +556,13 @@ class StreamActivity : AppCompatActivity() {
             sink.setFit(vulkanFitName())
             vulkanSink = sink
             vk.holder.addCallback(object : SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: SurfaceHolder) = attachVulkanSurface()
+                // The surface's own size is what the compositor's swapchain must match; the window
+                // can be wider than the visible panel when there is a cutout.
+                override fun surfaceCreated(holder: SurfaceHolder) =
+                    attachVulkanSurface(holder.surfaceFrame.width(), holder.surfaceFrame.height())
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
-                    attachVulkanSurface()
+                    attachVulkanSurface(width, height)
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
                     vulkanSink?.setSurface(null, 0, 0, refreshRate())
@@ -895,19 +898,24 @@ class StreamActivity : AppCompatActivity() {
                 delay(5000)
                 val sink = vulkanSink
                 Diagnostics.event(
-                    if (sink != null) sink.summary() else "gl renderer presenting",
+                    when {
+                        fellBackToGl -> "opengl es renderer presenting"
+                        sink != null -> sink.summary()
+                        else -> "opengl es renderer presenting"
+                    },
                 )
             }
         }
     }
 
     /** Hands the window's surface to the compositor once it exists and is laid out. */
-    private fun attachVulkanSurface() {
+    private fun attachVulkanSurface(width: Int, height: Int) {
         val view = vulkanView ?: return
         val surface = view.holder.surface
         if (surface == null || !surface.isValid) return
-        val width = if (rootView.width > 0) rootView.width else resources.displayMetrics.widthPixels
-        val height = if (rootView.height > 0) rootView.height else resources.displayMetrics.heightPixels
+        // A surface that has not been measured yet would build a swapchain of the wrong size.
+        if (width <= 0 || height <= 0) return
+        Diagnostics.event("vulkan surface ${width}x$height")
         vulkanSink?.setSurface(surface, width, height, refreshRate())
         vulkanSink?.setFrameGeneration(settings.frameGen)
     }
@@ -1366,7 +1374,7 @@ class StreamActivity : AppCompatActivity() {
             // pretend otherwise.
             " | VULKAN no output"
         } else {
-            " | GL"
+            " | OPENGL"
         }
         line = line + vulkanLine
         hudLine = line
@@ -1377,7 +1385,7 @@ class StreamActivity : AppCompatActivity() {
                 "VULKAN " + (if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "x2 " else "") +
                     "@ ${presented.toInt()}fps"
             }
-            else -> "GL"
+            else -> "OPENGL"
         }
         menuStatsView.text = String.format(
             Locale.US,
