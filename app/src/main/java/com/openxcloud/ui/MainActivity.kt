@@ -1468,6 +1468,7 @@ class MainActivity : AppCompatActivity() {
         appendLine("authError=" + lastAuthError.ifBlank { "-" })
         appendLine("titlesError=" + lastAccountError.ifBlank { "-" })
         appendLine("entitlementSample=" + api.entitlementSample.ifBlank { "-" })
+        appendLine("ownershipSample=" + ownershipSample())
         val crash = com.openxcloud.OpenXCloudApp.last(this@MainActivity)
         appendLine("lastCrash=" + if (crash.isBlank()) "-" else crash.take(1200))
         appendLine("events:")
@@ -1518,6 +1519,23 @@ class MainActivity : AppCompatActivity() {
                 "touch"
             },
         )
+    }
+
+    /** A few titles with what the catalogue claimed, so a wrong badge can be traced to its field. */
+    private fun ownershipSample(): String {
+        if (allTitles.isEmpty()) return "-"
+        val blocked = entitlements.blocked()
+        val samples = allTitles.asSequence()
+            .filter { it.entitlement == false || isOwned(it, entitledKeys) }
+            .take(5)
+            .map { title ->
+                val id = title.productId.take(12)
+                "$id(ent=${title.entitlement ?: "?"},lib=${title.inLibrary ?: "?"}," +
+                    "launch=${title.productId in launchIds}," +
+                    "badged=${isBlocked(title, blocked)})"
+            }
+            .toList()
+        return samples.joinToString(" ")
     }
 
     private fun shareDiagnostics() {
@@ -1705,12 +1723,19 @@ class MainActivity : AppCompatActivity() {
         val signedIn = sessionAuth != null
         val owned = if (signedIn) entitledKeys + entitlements.owned() else emptySet()
         val blocked = if (signedIn) entitlements.blocked() else emptySet()
+        // The catalogue's own flags proved unreliable: plenty of owned titles carry none. So a
+        // badge needs positive evidence — the service refused this account before, or the account
+        // has no access to the title at all.
+        val notLaunchable = if (signedIn && launchIds.isNotEmpty()) {
+            filtered.filter { it.productId !in launchIds }.map { it.productId.lowercase() }.toSet()
+        } else {
+            emptySet()
+        }
         titleAdapter.submit(
             filtered,
             favoriteIds,
             signedIn = signedIn,
-            owned = owned,
-            blocked = blocked,
+            blocked = blocked + notLaunchable,
         )
         if (signedIn) {
             Diagnostics.event(
@@ -2067,7 +2092,6 @@ class MainActivity : AppCompatActivity() {
         private var items: List<CloudTitle> = emptyList()
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
-        private var owned: Set<String> = emptySet()
         private var blocked: Set<String> = emptySet()
 
         fun titleAt(position: Int): CloudTitle? =
@@ -2077,13 +2101,11 @@ class MainActivity : AppCompatActivity() {
             list: List<CloudTitle>,
             favorites: Set<String>,
             signedIn: Boolean,
-            owned: Set<String>,
             blocked: Set<String>,
         ) {
             items = list
             favs = favorites
             this.signedIn = signedIn
-            this.owned = owned
             this.blocked = blocked
             notifyDataSetChanged()
         }
@@ -2163,8 +2185,7 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
-            val startable = !signedIn || owned.isEmpty() ||
-                (isOwned(item, owned) && !isBlocked(item, blocked))
+            val startable = !signedIn || !isBlocked(item, blocked)
             holder.card.alpha = if (startable) 1f else 0.6f
             holder.badge.visibility = if (startable) View.GONE else View.VISIBLE
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
