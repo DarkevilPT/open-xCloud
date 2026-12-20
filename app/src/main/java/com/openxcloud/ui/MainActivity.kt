@@ -324,6 +324,18 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(searchToggleBtn)
         topBar.addView(circularButton(R.drawable.ic_settings) { toggleSettings(true) })
         content.addView(topBar)
+        content.addView(
+            MarqueeStrip(this).apply {
+                setText(t("home.ticker"))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(30),
+                ).apply {
+                    topMargin = dp(6)
+                    bottomMargin = dp(6)
+                }
+            },
+        )
 
         // ---- search row (hidden until asked for)
         searchRow = LinearLayout(this).apply {

@@ -1,0 +1,120 @@
+package com.openxcloud.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.util.AttributeSet
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+
+/**
+ * A slim strip that walks a line of text across itself, left to right, and keeps going.
+ *
+ * Android's own marquee only scrolls right to left and only once, so the movement here is an
+ * animator on the label's offset instead: it restarts off the left edge every time the text has
+ * left the right one, and it stops while the view is off screen.
+ */
+class MarqueeStrip @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : FrameLayout(context, attrs) {
+
+    private val label = TextView(context).apply {
+        setSingleLine(true)
+        textSize = 12f
+        setTextColor(Skin.color("#9FB0C6"))
+        gravity = Gravity.CENTER_VERTICAL
+        isHorizontalScrollBarEnabled = false
+    }
+
+    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Skin.color("#0D141D")
+    }
+
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = resources.displayMetrics.density
+        color = Skin.color("#1B2431")
+    }
+
+    private val box = RectF()
+    private var animator: ValueAnimator? = null
+    private var offset = 0f
+
+    init {
+        addView(
+            label,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT),
+        )
+        setWillNotDraw(false)
+    }
+
+    fun setText(text: String) {
+        label.text = text
+        restart()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val radius = height / 2f
+        box.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(box, radius, radius, backgroundPaint)
+        canvas.drawRoundRect(box, radius, radius, edgePaint)
+        super.onDraw(canvas)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        restart()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        animator = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        restart()
+    }
+
+    private fun restart() {
+        animator?.cancel()
+        val textWidth = label.paint.measureText(label.text.toString())
+        if (width <= 0 || textWidth <= 0f) {
+            label.translationX = 0f
+            return
+        }
+        val travel = width + textWidth
+        // A steady pace whatever the string is: roughly a hundredth of the screen per frame.
+        val duration = (travel / 90f * 1000f).toLong().coerceIn(6000L, 40000L)
+        offset = -textWidth
+        label.translationX = offset
+        animator = ValueAnimator.ofFloat(-textWidth, width.toFloat()).apply {
+            this.duration = duration
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener {
+                offset = it.animatedValue as Float
+                label.translationX = offset
+            }
+            start()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) restart()
+    }
+
+    @Suppress("unused")
+    private fun stop() {
+        animator?.cancel()
+        animator = null
+        label.translationX = 0f
+    }
+}
