@@ -28,16 +28,31 @@ val sharedKeystore: File? = sequenceOf(
 android {
     namespace = "com.openxcloud"
     compileSdk = 34
+    ndkVersion = "28.2.13676358"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         applicationId = "com.openxcloud"
         minSdk = 30
         targetSdk = 34
-        versionCode = 60
-        versionName = "0.13.0-beta.2"
+        versionCode = 61
+        versionName = "0.14.0-beta.1"
 
         ndk {
             abiFilters += requestedAbis
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_shared"
+                cppFlags += "-std=c++17"
+            }
         }
     }
 

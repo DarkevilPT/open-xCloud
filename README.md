@@ -8,7 +8,7 @@ element — just Xbox's own services, WebRTC, the device's hardware decoder and 
 <p align="center">
   <a href="https://github.com/DarkevilPT/open-xCloud/releases/latest"><img src="https://img.shields.io/github/v/release/DarkevilPT/open-xCloud?label=download&style=for-the-badge&color=107C10" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge" alt="Android 11+">
-  <img src="https://img.shields.io/badge/license-MIT-0F62FE?style=for-the-badge" alt="MIT license">
+  <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-0F62FE?style=for-the-badge" alt="GPL-3.0 license">
   <img src="https://img.shields.io/badge/status-work%20in%20progress-E8A33D?style=for-the-badge" alt="Work in progress">
 </p>
 
@@ -159,13 +159,20 @@ This project exists because other people shared their work first.
   with my full permission and my thanks.
 - [kazar-root/LunaONE](https://github.com/kazar-root/LunaONE) — the inspiration that pushed me to
   aim for this in the first place.
+- [The412Banner/BannerCloud](https://github.com/The412Banner/BannerCloud) — the native Vulkan
+  compositor behind the Vulkan picture path and its frame generation, itself grown out of Winlator
+  and Bannerlator.
 
 ## Disclaimer
 
-open-xCloud is **free and open source under the [MIT license](LICENSE)**. Anyone may use it, fork
-it, change it, strip it apart, ship their own build or abuse it however they like — that is what the
-license is for. If you fork it, keep `LICENSE` and `NOTICE` so the work that came before you is
-credited.
+open-xCloud is **free and open source under the [GNU GPL v3](LICENSE)**. Anyone may use it, fork it,
+change it, strip it apart or ship their own build, as long as the source of what they ship stays
+open under the same license. If you fork it, keep `LICENSE` and `NOTICE` so the work that came
+before you is credited.
+
+The native Vulkan renderer in `app/src/main/cpp/` is adapted from
+[The412Banner/BannerCloud](https://github.com/The412Banner/BannerCloud) and its Winlator-derived
+compositor, which is why the project as a whole is GPL-3.0.
 
 It is an **unofficial client**: not affiliated with, endorsed by, or sponsored by Microsoft or Xbox.
 You sign in with your own Microsoft account and play what your own subscription includes; nothing

@@ -165,6 +165,16 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("pad_preset", TouchPad.Preset.RUNE.name).orEmpty()
         set(value) = prefs.edit().putString("pad_preset", value).apply()
 
+    /** Which picture path the session uses: the Vulkan compositor, or WebRTC's GL renderer. */
+    var renderer: String
+        get() = prefs.getString("renderer", "VULKAN").orEmpty().ifBlank { "VULKAN" }
+        set(value) = prefs.edit().putString("renderer", value).apply()
+
+    /** Native frame generation on the Vulkan path: off, or every real frame doubled. */
+    var frameGen: String
+        get() = prefs.getString("frame_gen", "OFF").orEmpty().ifBlank { "OFF" }
+        set(value) = prefs.edit().putString("frame_gen", value).apply()
+
     /** When the on-screen pad is on: always, only until it goes idle, or never. */
     var padShow: String
         get() = prefs.getString("pad_show", "ALWAYS").orEmpty().ifBlank { "ALWAYS" }

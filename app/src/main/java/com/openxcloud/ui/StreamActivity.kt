@@ -75,6 +75,10 @@ class StreamActivity : AppCompatActivity() {
     private val api = XCloudApiClient()
 
     private lateinit var surfaceView: SurfaceViewRenderer
+    /** The Vulkan path's window and compositor; null while the GL renderer is the one in use. */
+    private var vulkanView: android.view.SurfaceView? = null
+    private var vulkanSink: com.openxcloud.video.VulkanVideoSink? = null
+    private var vulkanEgl: org.webrtc.EglBase? = null
     private lateinit var hudView: TextView
     private var lastFrameWidth = 0
     private var lastFrameHeight = 0
@@ -163,6 +167,7 @@ class StreamActivity : AppCompatActivity() {
             api = api,
             scope = scope,
             renderer = surfaceView,
+            alternateSink = vulkanSink,
             inputHandler = inputHandler,
             width = width,
             height = height,
@@ -195,8 +200,23 @@ class StreamActivity : AppCompatActivity() {
                 }
             },
         )
-        client.initRenderer(fillScreen = fit == StreamFit.FILL)
+        if (vulkanSink == null) client.initRenderer(fillScreen = fit == StreamFit.FILL)
         webrtcClient = client
+        val sink = vulkanSink
+        if (sink != null) {
+            // A driver that refuses the compositor must not leave a black picture: after a few
+            // seconds without a single presented frame, fall back to WebRTC's own renderer.
+            scope.launch {
+                delay(5000)
+                if (!exiting && !sink.isActive()) {
+                    Diagnostics.event("vulkan renderer unavailable, falling back to GL")
+                    vulkanView?.visibility = View.GONE
+                    surfaceView.visibility = View.VISIBLE
+                    applyVideoFit()
+                    client.attachStandardRenderer(fit == StreamFit.FILL)
+                }
+            }
+        }
 
         val authRepo = AuthRepository(this)
         scope.launch {
@@ -309,6 +329,10 @@ class StreamActivity : AppCompatActivity() {
         inputHandler.clearVirtualState()
         Diagnostics.event("stream activity destroyed")
         webrtcClient?.close()
+        runCatching { vulkanSink?.release() }
+        runCatching { vulkanEgl?.release() }
+        vulkanSink = null
+        vulkanEgl = null
         if (path != null) {
             CoroutineScope(Dispatchers.IO).launch {
                 api.stopSession(host, gsToken, path)
@@ -499,7 +523,39 @@ class StreamActivity : AppCompatActivity() {
                 override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
             })
         }
-        root.addView(surfaceView)
+        val useVulkan = settings.renderer == "VULKAN" &&
+            runCatching { com.openxcloud.video.VulkanVideoSink.isSupported() }.getOrDefault(false)
+        if (useVulkan) {
+            val vk = android.view.SurfaceView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
+                )
+            }
+            vulkanView = vk
+            surfaceView.visibility = View.GONE
+            root.addView(surfaceView)
+            root.addView(vk)
+            val sink = com.openxcloud.video.VulkanVideoSink(
+                org.webrtc.EglBase.create().also { vulkanEgl = it },
+            ) { line -> Diagnostics.event(line) }
+            sink.setFrameGeneration(settings.frameGen)
+            sink.setFit(vulkanFitName())
+            vulkanSink = sink
+            vk.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) = attachVulkanSurface()
+
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
+                    attachVulkanSurface()
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    vulkanSink?.setSurface(null, 0, 0, refreshRate())
+                }
+            })
+        } else {
+            root.addView(surfaceView)
+        }
         rootView = root
         // The panel's real size is only known once it is laid out, so fit is applied twice: now
         // with the display metrics, and again against the measured root for the exact edges.
@@ -792,6 +848,26 @@ class StreamActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         rootView.addView(touchControls)
+    }
+
+    /** Hands the window's surface to the compositor once it exists and is laid out. */
+    private fun attachVulkanSurface() {
+        val view = vulkanView ?: return
+        val surface = view.holder.surface
+        if (surface == null || !surface.isValid) return
+        val width = if (rootView.width > 0) rootView.width else resources.displayMetrics.widthPixels
+        val height = if (rootView.height > 0) rootView.height else resources.displayMetrics.heightPixels
+        vulkanSink?.setSurface(surface, width, height, refreshRate())
+        vulkanSink?.setFrameGeneration(settings.frameGen)
+    }
+
+    private fun refreshRate(): Float =
+        runCatching { display?.refreshRate ?: 60f }.getOrDefault(60f)
+
+    private fun vulkanFitName(): String = when (fit) {
+        StreamFit.STRETCH -> "stretch"
+        StreamFit.FILL -> "fill"
+        else -> "fit"
     }
 
     private fun heldNames(frame: GamepadFrame): String {
@@ -1182,6 +1258,7 @@ class StreamActivity : AppCompatActivity() {
             else -> FrameLayout.LayoutParams(fittedWidth, fittedHeight, Gravity.CENTER)
         }
         runCatching { surfaceView.requestLayout() }
+        vulkanSink?.setFit(vulkanFitName())
         runCatching { webrtcClient?.setScalingType(fill = fit == StreamFit.FILL) }
             .onFailure { Diagnostics.event("scaling failed: ${it.message}") }
         // The window stays inside the visible panel: claiming the cutout is what pushed the picture
@@ -1236,7 +1313,7 @@ class StreamActivity : AppCompatActivity() {
         val llTag = if (s.lowLatencyActive) "LL:ON" else "LL:OFF"
         val decShort = s.decoderName.ifBlank { "hw" }.take(22)
         val codec = webrtcClient?.videoCodec?.takeIf { it.isNotBlank() }
-        val line = String.format(
+        var line = String.format(
             Locale.US,
             "%s%s (%s) | %dx%d | DT %.1fms | JB %.1fms | FPS %.0f | PING %.0fms | %.1fM | FL %.1f%%",
             if (codec == null) "" else "$codec  ",
@@ -1251,6 +1328,16 @@ class StreamActivity : AppCompatActivity() {
             s.bitrateMbps,
             s.rollingDropPct,
         )
+        val vulkan = vulkanSink
+        val vulkanLine = if (vulkan != null && vulkan.isActive()) {
+            val stats = vulkan.stats()
+            val presented = stats?.getOrNull(3) ?: 0f
+            val gen = if (settings.frameGen == com.openxcloud.video.VulkanVideoSink.FG_X2) "FG 2x" else "FG off"
+            " | VULKAN $gen @ ${presented.toInt()}fps"
+        } else {
+            ""
+        }
+        line = line + vulkanLine
         hudLine = line
         if (hudVisible && !hudCollapsed) hudView.text = line
         menuStatsView.text = String.format(

@@ -962,6 +962,25 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         }
+        column.addView(sectionHeader(t("stream.rendererSection")))
+        column.addView(
+            settingsRow(
+                t("stream.renderer"),
+                if (settings.renderer == "VULKAN") t("stream.rendererVulkan") else t("stream.rendererGl"),
+            ) {
+                settings.renderer = if (settings.renderer == "VULKAN") "STANDARD" else "VULKAN"
+                toggleFitPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(
+                t("stream.frameGen"),
+                if (settings.frameGen == "X2") "2x" else t("off"),
+            ) {
+                settings.frameGen = if (settings.frameGen == "X2") "OFF" else "X2"
+                toggleFitPicker(true)
+            },
+        )
         column.addView(
             makePill(t("back")) { toggleFitPicker(false); toggleSettings(true) }.apply {
                 layoutParams = LinearLayout.LayoutParams(

@@ -9,7 +9,7 @@ dispositivo e um comando.</p>
 <p align="center">
   <a href="https://github.com/DarkevilPT/open-xCloud/releases/latest"><img src="https://img.shields.io/github/v/release/DarkevilPT/open-xCloud?label=download&style=for-the-badge&color=107C10" alt="Última versão"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge" alt="Android 11+">
-  <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-0F62FE?style=for-the-badge" alt="Licença MIT">
+  <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-0F62FE?style=for-the-badge" alt="Licença GPL-3.0">
   <img src="https://img.shields.io/badge/estado-em%20desenvolvimento-E8A33D?style=for-the-badge" alt="Em desenvolvimento">
 </p>
 
@@ -147,13 +147,20 @@ Este projeto existe porque outras pessoas partilharam o seu trabalho primeiro.
   deste trabalho ao deles, com o meu agradecimento.
 - [kazar-root/LunaONE](https://github.com/kazar-root/LunaONE) — a inspiração que me levou a perseguir
   estes objetivos.
+- [The412Banner/BannerCloud](https://github.com/The412Banner/BannerCloud) — o compositor Vulkan
+  nativo por trás do caminho Vulkan e da sua geração de frames, ele próprio nascido do Winlator e do
+  Bannerlator.
 
 ## Aviso
 
-O open-xCloud é **gratuito e open source sob a [licença MIT](LICENSE)**. Qualquer pessoa pode usá-lo,
-fazer fork, alterá-lo, desmontá-lo, lançar a sua própria versão ou abusar dele como quiser — é para
-isso que a licença serve. Se fizeres fork, mantém o `LICENSE` e o `NOTICE` para que o trabalho de quem
-veio antes de ti seja creditado.
+O open-xCloud é **gratuito e open source sob a [licença GPL v3](LICENSE)**. Qualquer pessoa pode
+usá-lo, fazer fork, alterá-lo, desmontá-lo ou lançar a sua própria versão, desde que o código-fonte do
+que distribuir continue aberto sob a mesma licença. Se fizeres fork, mantém o `LICENSE` e o `NOTICE`
+para que o trabalho de quem veio antes de ti seja creditado.
+
+O renderizador Vulkan nativo em `app/src/main/cpp/` é adaptado do
+[The412Banner/BannerCloud](https://github.com/The412Banner/BannerCloud) e do compositor que este
+herdou do Winlator, e é por isso que o projeto no seu todo é GPL-3.0.
 
 É um **cliente não oficial**: sem qualquer afiliação, aval ou patrocínio da Microsoft ou da Xbox.
 Inicias sessão com a tua própria conta Microsoft e jogas o que a tua própria subscrição inclui; nada

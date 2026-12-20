@@ -30,6 +30,7 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSink
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 import java.util.concurrent.atomic.AtomicBoolean
@@ -58,6 +59,8 @@ class XCloudWebRtcClient(
     private val api: XCloudApiClient,
     private val scope: CoroutineScope,
     private val renderer: SurfaceViewRenderer,
+    /** The Vulkan compositor's sink: when present it takes the frames instead of [renderer]. */
+    private val alternateSink: VideoSink? = null,
     private val inputHandler: GamepadInputHandler,
     private val width: Int,
     private val height: Int,
@@ -120,6 +123,14 @@ class XCloudWebRtcClient(
     private var prevBytesReceived = 0L
     private var prevStatsTsMs = 0L
     private var lastTelemetryMs = 0L
+
+    /** Back to WebRTC's own renderer, when the Vulkan compositor could not take the frames. */
+    fun attachStandardRenderer(fillScreen: Boolean = false) {
+        val track = activeVideoTrack ?: return
+        alternateSink?.let { runCatching { track.removeSink(it) } }
+        initRenderer(fillScreen)
+        track.addSink(renderer)
+    }
 
     fun initRenderer(fillScreen: Boolean = false) {
         renderer.init(eglBase.eglBaseContext, null)
@@ -323,10 +334,11 @@ class XCloudWebRtcClient(
         override fun onTrack(transceiver: RtpTransceiver?) {
             val track = transceiver?.receiver?.track()
             if (track is VideoTrack) {
-                Log.i(TAG, "Attached remote VideoTrack to hardware SurfaceViewRenderer")
+                val sink: VideoSink = alternateSink ?: renderer
+                Log.i(TAG, "Attached remote VideoTrack to " + if (alternateSink != null) "the Vulkan compositor" else "hardware SurfaceViewRenderer")
                 activeVideoTrack = track
                 track.setEnabled(true)
-                track.addSink(renderer)
+                track.addSink(sink)
             }
         }
 
@@ -335,7 +347,7 @@ class XCloudWebRtcClient(
             if (track is VideoTrack && activeVideoTrack == null) {
                 activeVideoTrack = track
                 track.setEnabled(true)
-                track.addSink(renderer)
+                track.addSink(alternateSink ?: renderer)
             }
         }
 
