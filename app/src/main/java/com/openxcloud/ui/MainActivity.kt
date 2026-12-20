@@ -80,6 +80,8 @@ class MainActivity : AppCompatActivity() {
     private var favoriteIds: Set<String> = emptySet()
     /** Everything the account is entitled to start, from the session service's own flags. */
     private var entitledKeys: Set<String> = emptySet()
+    /** Product ids on the Game Pass cloud shelf: everything else in the catalogue needs buying. */
+    private var gamePassKeys: Set<String> = emptySet()
     private var filterMode: LibraryFilterMode = LibraryFilterMode.ALL
     private var searchQuery: String = ""
     private var authJob: Job? = null
@@ -155,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         entitlements = EntitlementStore(this)
         favoriteIds = favoritesStore.getAll()
         allTitles = libraryCache.catalog(catalogueKey()).orEmpty()
+        gamePassKeys = allTitles.map { it.productId.lowercase() }.toSet()
         buildUi()
         if (allTitles.isNotEmpty()) showLibrary()
         loadCatalogue()
@@ -1682,6 +1685,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 allTitles = titles
+                gamePassKeys = titles.map { it.productId.lowercase() }.toSet()
                 libraryCache.saveCatalog(catalogueKey(), titles)
                 catalogueMillis = System.currentTimeMillis() - started
                 Diagnostics.event("catalogue loaded: ${titles.size} titles in ${catalogueMillis}ms")
@@ -1723,11 +1727,14 @@ class MainActivity : AppCompatActivity() {
         val signedIn = sessionAuth != null
         val owned = if (signedIn) entitledKeys + entitlements.owned() else emptySet()
         val blocked = if (signedIn) entitlements.blocked() else emptySet()
-        // The catalogue's own flags proved unreliable: plenty of owned titles carry none. So a
-        // badge needs positive evidence — the service refused this account before, or the account
-        // has no access to the title at all.
-        val notLaunchable = if (signedIn && launchIds.isNotEmpty()) {
-            filtered.filter { it.productId !in launchIds }.map { it.productId.lowercase() }.toSet()
+        // The shelf is the Game Pass catalogue: a title on it is covered by the subscription and
+        // needs no badge. One outside it, not owned and not on the account's launch list, has to be
+        // bought — that is the badge the wall shows.
+        val buyOnly = if (signedIn && gamePassKeys.isNotEmpty()) {
+            filtered.filter { title ->
+                val id = title.productId.lowercase()
+                id !in gamePassKeys && !isOwned(title, owned) && !isBlocked(title, blocked)
+            }.map { it.productId.lowercase() }.toSet()
         } else {
             emptySet()
         }
@@ -1735,12 +1742,13 @@ class MainActivity : AppCompatActivity() {
             filtered,
             favoriteIds,
             signedIn = signedIn,
-            blocked = blocked + notLaunchable,
+            blocked = blocked,
+            buyOnly = buyOnly,
         )
         if (signedIn) {
             Diagnostics.event(
-                "library ${filtered.size} titles, " +
-                    "${filtered.count { !isOwned(it, owned) }} not owned, ${blocked.size} refused before",
+                "library ${filtered.size} titles, ${buyOnly.size} buy-only, " +
+                    "${blocked.size} refused before, ${gamePassKeys.size} on Game Pass",
             )
         }
         headerStatus.text = if (sessionAuth == null) {
@@ -1767,6 +1775,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun isBlocked(title: CloudTitle, blocked: Set<String>): Boolean =
         title.productId.lowercase() in blocked || title.titleId.lowercase() in blocked
+
+    private fun isBuyOnly(title: CloudTitle, buyOnly: Set<String>): Boolean =
+        title.productId.lowercase() in buyOnly || title.titleId.lowercase() in buyOnly
 
     private fun paintLink(state: LinkState) {
         link = state
@@ -2093,6 +2104,7 @@ class MainActivity : AppCompatActivity() {
         private var favs: Set<String> = emptySet()
         private var signedIn: Boolean = false
         private var blocked: Set<String> = emptySet()
+        private var buyOnly: Set<String> = emptySet()
 
         fun titleAt(position: Int): CloudTitle? =
             if (position in 0 until items.size) items[position] else null
@@ -2102,11 +2114,13 @@ class MainActivity : AppCompatActivity() {
             favorites: Set<String>,
             signedIn: Boolean,
             blocked: Set<String>,
+            buyOnly: Set<String>,
         ) {
             items = list
             favs = favorites
             this.signedIn = signedIn
             this.blocked = blocked
+            this.buyOnly = buyOnly
             notifyDataSetChanged()
         }
 
@@ -2185,9 +2199,13 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = if (isFav) "★ ${item.name}" else item.name
             // Signed in, a tile with no session title id is a catalogue entry you cannot start on
             // this account: keep it visible but quiet.
-            val startable = !signedIn || !isBlocked(item, blocked)
-            holder.card.alpha = if (startable) 1f else 0.6f
-            holder.badge.visibility = if (startable) View.GONE else View.VISIBLE
+            val refused = signedIn && isBlocked(item, blocked)
+            val buy = signedIn && !refused && isBuyOnly(item, buyOnly)
+            // A Game Pass title and a title you own carry nothing; only what has to be bought, or
+            // what the service refused, says so.
+            holder.card.alpha = if (refused) 0.55f else 1f
+            holder.badge.visibility = if (refused || buy) View.VISIBLE else View.GONE
+            holder.badge.text = if (refused) t("library.notOwned") else t("library.buy")
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")

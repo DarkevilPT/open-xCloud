@@ -2518,6 +2518,7 @@ object Strings {
             "settings.none" to "No margins",
             "stream.screenInfo" to "Copy screen info",
             "library.notOwned" to "Not owned",
+            "library.buy" to "Buy",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2535,6 +2536,7 @@ object Strings {
             "settings.none" to "Sem margens",
             "stream.screenInfo" to "Copiar info do ecrã",
             "library.notOwned" to "Não possui",
+            "library.buy" to "Comprar",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2552,6 +2554,7 @@ object Strings {
             "settings.none" to "Sem margens",
             "stream.screenInfo" to "Copiar informação do ecrã",
             "library.notOwned" to "Não possui",
+            "library.buy" to "Comprar",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2569,6 +2572,7 @@ object Strings {
             "settings.none" to "Sin márgenes",
             "stream.screenInfo" to "Copiar datos de pantalla",
             "library.notOwned" to "No disponible",
+            "library.buy" to "Comprar",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2586,6 +2590,7 @@ object Strings {
             "settings.none" to "Sin márgenes",
             "stream.screenInfo" to "Copiar datos de pantalla",
             "library.notOwned" to "No disponible",
+            "library.buy" to "Comprar",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2603,6 +2608,7 @@ object Strings {
             "settings.none" to "Sans marges",
             "stream.screenInfo" to "Copier les infos d'écran",
             "library.notOwned" to "Non possédé",
+            "library.buy" to "Acheter",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2620,6 +2626,7 @@ object Strings {
             "settings.none" to "Ohne Ränder",
             "stream.screenInfo" to "Bildschirminfos kopieren",
             "library.notOwned" to "Nicht im Besitz",
+            "library.buy" to "Kaufen",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2637,6 +2644,7 @@ object Strings {
             "settings.none" to "Senza margini",
             "stream.screenInfo" to "Copia info schermo",
             "library.notOwned" to "Non posseduto",
+            "library.buy" to "Acquista",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -2654,6 +2662,7 @@ object Strings {
             "settings.none" to "Geen randen",
             "stream.screenInfo" to "Scherminfo kopiëren",
             "library.notOwned" to "Niet in bezit",
+            "library.buy" to "Kopen",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -2671,6 +2680,7 @@ object Strings {
             "settings.none" to "Ingen kanter",
             "stream.screenInfo" to "Kopiér skærminfo",
             "library.notOwned" to "Ikke ejet",
+            "library.buy" to "Køb",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -2688,6 +2698,7 @@ object Strings {
             "settings.none" to "Ingen kanter",
             "stream.screenInfo" to "Kopier skjerminfo",
             "library.notOwned" to "Ikke eid",
+            "library.buy" to "Kjøp",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -2705,6 +2716,7 @@ object Strings {
             "settings.none" to "Inga kanter",
             "stream.screenInfo" to "Kopiera skärminfo",
             "library.notOwned" to "Inte ägd",
+            "library.buy" to "Köp",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -2722,6 +2734,7 @@ object Strings {
             "settings.none" to "Ei reunoja",
             "stream.screenInfo" to "Kopioi näyttötiedot",
             "library.notOwned" to "Ei omistuksessa",
+            "library.buy" to "Osta",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -2739,6 +2752,7 @@ object Strings {
             "settings.none" to "Bez marginesów",
             "stream.screenInfo" to "Kopiuj info o ekranie",
             "library.notOwned" to "Nie posiadane",
+            "library.buy" to "Kup",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -2756,6 +2770,7 @@ object Strings {
             "settings.none" to "Bez okrajů",
             "stream.screenInfo" to "Kopírovat info o obrazovce",
             "library.notOwned" to "Nevlastněno",
+            "library.buy" to "Koupit",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -2773,6 +2788,7 @@ object Strings {
             "settings.none" to "Bez okrajov",
             "stream.screenInfo" to "Kopírovať info o obrazovke",
             "library.notOwned" to "Nevlastníte",
+            "library.buy" to "Kúpiť",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -2790,6 +2806,7 @@ object Strings {
             "settings.none" to "Margók nélkül",
             "stream.screenInfo" to "Képernyőinfó másolása",
             "library.notOwned" to "Nem a tiéd",
+            "library.buy" to "Megvétel",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -2807,6 +2824,7 @@ object Strings {
             "settings.none" to "Fără margini",
             "stream.screenInfo" to "Copiază info ecran",
             "library.notOwned" to "Nedeținut",
+            "library.buy" to "Cumpără",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -2824,6 +2842,7 @@ object Strings {
             "settings.none" to "Без полета",
             "stream.screenInfo" to "Копирай инфо за екрана",
             "library.notOwned" to "Не е ваше",
+            "library.buy" to "Купи",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -2841,6 +2860,7 @@ object Strings {
             "settings.none" to "Bez margina",
             "stream.screenInfo" to "Kopiraj info o zaslonu",
             "library.notOwned" to "Nije vaše",
+            "library.buy" to "Kupi",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -2858,6 +2878,7 @@ object Strings {
             "settings.none" to "Χωρίς περιθώρια",
             "stream.screenInfo" to "Αντιγραφή πληροφοριών οθόνης",
             "library.notOwned" to "Δεν σας ανήκει",
+            "library.buy" to "Αγορά",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -2875,6 +2896,7 @@ object Strings {
             "settings.none" to "Без полей",
             "stream.screenInfo" to "Копировать данные экрана",
             "library.notOwned" to "Не куплено",
+            "library.buy" to "Купить",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -2892,6 +2914,7 @@ object Strings {
             "settings.none" to "Без полів",
             "stream.screenInfo" to "Копіювати дані екрана",
             "library.notOwned" to "Не придбано",
+            "library.buy" to "Купити",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -2909,6 +2932,7 @@ object Strings {
             "settings.none" to "Kenarsız",
             "stream.screenInfo" to "Ekran bilgisini kopyala",
             "library.notOwned" to "Sahip değilsiniz",
+            "library.buy" to "Satın al",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -2926,6 +2950,7 @@ object Strings {
             "settings.none" to "余白なし",
             "stream.screenInfo" to "画面情報をコピー",
             "library.notOwned" to "未所有",
+            "library.buy" to "購入",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -2943,6 +2968,7 @@ object Strings {
             "settings.none" to "여백 없음",
             "stream.screenInfo" to "화면 정보 복사",
             "library.notOwned" to "미보유",
+            "library.buy" to "구매",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -2960,6 +2986,7 @@ object Strings {
             "settings.none" to "无边距",
             "stream.screenInfo" to "复制屏幕信息",
             "library.notOwned" to "未拥有",
+            "library.buy" to "购买",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -2977,6 +3004,7 @@ object Strings {
             "settings.none" to "無邊距",
             "stream.screenInfo" to "複製螢幕資訊",
             "library.notOwned" to "未擁有",
+            "library.buy" to "購買",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -2994,6 +3022,7 @@ object Strings {
             "settings.none" to "بلا هوامش",
             "stream.screenInfo" to "نسخ معلومات الشاشة",
             "library.notOwned" to "غير مملوك",
+            "library.buy" to "شراء",
         ),
     )
 
