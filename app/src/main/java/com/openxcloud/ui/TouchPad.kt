@@ -93,3 +93,20 @@ object TouchPad {
         return json.toString()
     }
 }
+
+/** The accents the pad can wear, cycled from Settings. */
+object PadTints {
+    val values: List<Int> = listOf(
+        0xFF7BE33A.toInt(), // Xbox green
+        0xFF4CC2FF.toInt(), // ice blue
+        0xFFF0BE5A.toInt(), // amber
+        0xFF8CF06A.toInt(), // lime
+        0xFFC9A6FF.toInt(), // violet
+        0xFFF2F6FC.toInt(), // white
+    )
+
+    fun next(current: Int): Int {
+        val index = values.indexOf(current)
+        return values[(index + 1).mod(values.size)]
+    }
+}

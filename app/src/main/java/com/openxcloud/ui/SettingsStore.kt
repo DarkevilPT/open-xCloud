@@ -135,6 +135,21 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt("pad_opacity", 100)
         set(value) = prefs.edit().putInt("pad_opacity", value).apply()
 
+    /** Snap a control to the nearest edge while it is dragged in the editor. */
+    var padSnap: Boolean
+        get() = prefs.getBoolean("pad_snap", true)
+        set(value) = prefs.edit().putBoolean("pad_snap", value).apply()
+
+    /** Editor guide grid, in percent of the panel: 0 draws none. */
+    var padGrid: Int
+        get() = prefs.getInt("pad_grid", 0)
+        set(value) = prefs.edit().putInt("pad_grid", value).apply()
+
+    /** Accent the pad draws with, as an ARGB value; the classic Xbox green by default. */
+    var padTint: Int
+        get() = prefs.getInt("pad_tint", 0xFF7BE33A.toInt())
+        set(value) = prefs.edit().putInt("pad_tint", value).apply()
+
     /** Where the on-screen controls sit, as [TouchPad.encode] writes it. */
     var touchPadLayout: String
         get() = prefs.getString("pad_layout", "").orEmpty()

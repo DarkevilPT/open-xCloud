@@ -754,6 +754,9 @@ class StreamActivity : AppCompatActivity() {
                 settings.touchPadLayout = TouchPad.encode(layout)
                 Diagnostics.event("on-screen pad layout saved")
             },
+            snapToEdges = settings.padSnap,
+            gridPercent = settings.padGrid,
+            tint = settings.padTint,
             onDone = {
                 editingPad = false
                 val visible = touchControls.visibility == View.VISIBLE
@@ -865,6 +868,37 @@ class StreamActivity : AppCompatActivity() {
                 val opacities = listOf(5, 10, 20, 40, 60, 80, 100)
                 val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
                 settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.padTint"), false) {
+                settings.padTint = PadTints.next(settings.padTint)
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption(t("stream.padSnap"), settings.padSnap) {
+                settings.padSnap = !settings.padSnap
+                val visible = touchControls.visibility == View.VISIBLE
+                buildTouchPad()
+                if (visible) touchControls.visibility = View.VISIBLE
+                rebuildSessionMenu()
+            },
+        )
+        sessionMenuOverlay.addView(
+            sessionOption("${t("stream.padGrid")}  " + if (settings.padGrid == 0) t("off") else "${settings.padGrid}%", false) {
+                settings.padGrid = when (settings.padGrid) {
+                    0 -> 50
+                    50 -> 25
+                    else -> 0
+                }
                 val visible = touchControls.visibility == View.VISIBLE
                 buildTouchPad()
                 if (visible) touchControls.visibility = View.VISIBLE

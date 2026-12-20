@@ -2520,6 +2520,9 @@ object Strings {
             "library.notOwned" to "Not owned",
             "library.buy" to "Buy",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Controls colour",
+            "stream.padSnap" to "Snap to edges",
+            "stream.padGrid" to "Editor grid",
         ),
         "pt-BR" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2539,6 +2542,9 @@ object Strings {
             "library.notOwned" to "Não possui",
             "library.buy" to "Comprar",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Cor dos controlos",
+            "stream.padSnap" to "Ajustar às margens",
+            "stream.padGrid" to "Grelha do editor",
         ),
         "pt-PT" to mapOf(
             "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2558,6 +2564,9 @@ object Strings {
             "library.notOwned" to "Não possui",
             "library.buy" to "Comprar",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Cor dos controlos",
+            "stream.padSnap" to "Encaixar nas margens",
+            "stream.padGrid" to "Grelha do editor",
         ),
         "es-ES" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2577,6 +2586,9 @@ object Strings {
             "library.notOwned" to "No disponible",
             "library.buy" to "Comprar",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Color de los controles",
+            "stream.padSnap" to "Ajustar a los bordes",
+            "stream.padGrid" to "Cuadrícula del editor",
         ),
         "es-MX" to mapOf(
             "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2596,6 +2608,9 @@ object Strings {
             "library.notOwned" to "No disponible",
             "library.buy" to "Comprar",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Color de los controles",
+            "stream.padSnap" to "Ajustar a los bordes",
+            "stream.padGrid" to "Cuadrícula del editor",
         ),
         "fr" to mapOf(
             "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -2615,6 +2630,9 @@ object Strings {
             "library.notOwned" to "Non possédé",
             "library.buy" to "Acheter",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Couleur des contrôles",
+            "stream.padSnap" to "Aligner sur les bords",
+            "stream.padGrid" to "Grille de l'éditeur",
         ),
         "de" to mapOf(
             "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -2634,6 +2652,9 @@ object Strings {
             "library.notOwned" to "Nicht im Besitz",
             "library.buy" to "Kaufen",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Farbe der Steuerung",
+            "stream.padSnap" to "An Rändern einrasten",
+            "stream.padGrid" to "Editor-Raster",
         ),
         "it" to mapOf(
             "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -2653,6 +2674,9 @@ object Strings {
             "library.notOwned" to "Non posseduto",
             "library.buy" to "Acquista",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Colore dei controlli",
+            "stream.padSnap" to "Aggancia ai bordi",
+            "stream.padGrid" to "Griglia dell'editor",
         ),
         "nl" to mapOf(
             "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -2672,6 +2696,9 @@ object Strings {
             "library.notOwned" to "Niet in bezit",
             "library.buy" to "Kopen",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Kleur van de besturing",
+            "stream.padSnap" to "Uitlijnen op randen",
+            "stream.padGrid" to "Raster in de editor",
         ),
         "da" to mapOf(
             "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -2691,6 +2718,9 @@ object Strings {
             "library.notOwned" to "Ikke ejet",
             "library.buy" to "Køb",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Farve på styringen",
+            "stream.padSnap" to "Fastgør til kanter",
+            "stream.padGrid" to "Editor-gitter",
         ),
         "nb" to mapOf(
             "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -2710,6 +2740,9 @@ object Strings {
             "library.notOwned" to "Ikke eid",
             "library.buy" to "Kjøp",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Farge på kontrollene",
+            "stream.padSnap" to "Fest til kanter",
+            "stream.padGrid" to "Rutenett i editoren",
         ),
         "sv" to mapOf(
             "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -2729,6 +2762,9 @@ object Strings {
             "library.notOwned" to "Inte ägd",
             "library.buy" to "Köp",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Färg på kontrollerna",
+            "stream.padSnap" to "Fäst vid kanterna",
+            "stream.padGrid" to "Rutnät i editorn",
         ),
         "fi" to mapOf(
             "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -2748,6 +2784,9 @@ object Strings {
             "library.notOwned" to "Ei omistuksessa",
             "library.buy" to "Osta",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Ohjainten väri",
+            "stream.padSnap" to "Kiinnitä reunoihin",
+            "stream.padGrid" to "Editorin ruudukko",
         ),
         "pl" to mapOf(
             "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -2767,6 +2806,9 @@ object Strings {
             "library.notOwned" to "Nie posiadane",
             "library.buy" to "Kup",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Kolor sterowania",
+            "stream.padSnap" to "Przyciągaj do krawędzi",
+            "stream.padGrid" to "Siatka edytora",
         ),
         "cs" to mapOf(
             "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -2786,6 +2828,9 @@ object Strings {
             "library.notOwned" to "Nevlastněno",
             "library.buy" to "Koupit",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Barva ovládání",
+            "stream.padSnap" to "Přichytit k okrajům",
+            "stream.padGrid" to "Mřížka editoru",
         ),
         "sk" to mapOf(
             "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -2805,6 +2850,9 @@ object Strings {
             "library.notOwned" to "Nevlastníte",
             "library.buy" to "Kúpiť",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Farba ovládania",
+            "stream.padSnap" to "Prichytiť k okrajom",
+            "stream.padGrid" to "Mriežka editora",
         ),
         "hu" to mapOf(
             "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -2824,6 +2872,9 @@ object Strings {
             "library.notOwned" to "Nem a tiéd",
             "library.buy" to "Megvétel",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Vezérlők színe",
+            "stream.padSnap" to "Ragadás a szélekhez",
+            "stream.padGrid" to "Szerkesztő rács",
         ),
         "ro" to mapOf(
             "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -2843,6 +2894,9 @@ object Strings {
             "library.notOwned" to "Nedeținut",
             "library.buy" to "Cumpără",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Culoarea comenzilor",
+            "stream.padSnap" to "Aliniere la margini",
+            "stream.padGrid" to "Grilă în editor",
         ),
         "bg" to mapOf(
             "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -2862,6 +2916,9 @@ object Strings {
             "library.notOwned" to "Не е ваше",
             "library.buy" to "Купи",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Цвят на контролите",
+            "stream.padSnap" to "Прилепване към ръбовете",
+            "stream.padGrid" to "Мрежа в редактора",
         ),
         "hr" to mapOf(
             "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -2881,6 +2938,9 @@ object Strings {
             "library.notOwned" to "Nije vaše",
             "library.buy" to "Kupi",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Boja kontrola",
+            "stream.padSnap" to "Poravnaj uz rubove",
+            "stream.padGrid" to "Mreža u editoru",
         ),
         "el" to mapOf(
             "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -2900,6 +2960,9 @@ object Strings {
             "library.notOwned" to "Δεν σας ανήκει",
             "library.buy" to "Αγορά",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Χρώμα χειριστηρίων",
+            "stream.padSnap" to "Προσκόλληση στα άκρα",
+            "stream.padGrid" to "Πλέγμα επεξεργαστή",
         ),
         "ru" to mapOf(
             "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -2919,6 +2982,9 @@ object Strings {
             "library.notOwned" to "Не куплено",
             "library.buy" to "Купить",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Цвет управления",
+            "stream.padSnap" to "Привязка к краям",
+            "stream.padGrid" to "Сетка редактора",
         ),
         "uk" to mapOf(
             "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -2938,6 +3004,9 @@ object Strings {
             "library.notOwned" to "Не придбано",
             "library.buy" to "Купити",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Колір керування",
+            "stream.padSnap" to "Прив'язка до країв",
+            "stream.padGrid" to "Сітка редактора",
         ),
         "tr" to mapOf(
             "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -2957,6 +3026,9 @@ object Strings {
             "library.notOwned" to "Sahip değilsiniz",
             "library.buy" to "Satın al",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "Kontrol rengi",
+            "stream.padSnap" to "Kenarlara yapıştır",
+            "stream.padGrid" to "Düzenleyici ızgarası",
         ),
         "ja" to mapOf(
             "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -2976,6 +3048,9 @@ object Strings {
             "library.notOwned" to "未所有",
             "library.buy" to "購入",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "コントロールの色",
+            "stream.padSnap" to "端に吸着",
+            "stream.padGrid" to "エディターのグリッド",
         ),
         "ko" to mapOf(
             "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -2995,6 +3070,9 @@ object Strings {
             "library.notOwned" to "미보유",
             "library.buy" to "구매",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "컨트롤 색상",
+            "stream.padSnap" to "가장자리에 맞춤",
+            "stream.padGrid" to "편집기 격자",
         ),
         "zh-Hans" to mapOf(
             "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -3014,6 +3092,9 @@ object Strings {
             "library.notOwned" to "未拥有",
             "library.buy" to "购买",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "控件颜色",
+            "stream.padSnap" to "吸附到边缘",
+            "stream.padGrid" to "编辑器网格",
         ),
         "zh-Hant" to mapOf(
             "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -3033,6 +3114,9 @@ object Strings {
             "library.notOwned" to "未擁有",
             "library.buy" to "購買",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "控制項顏色",
+            "stream.padSnap" to "吸附到邊緣",
+            "stream.padGrid" to "編輯器格線",
         ),
         "ar" to mapOf(
             "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -3052,6 +3136,9 @@ object Strings {
             "library.notOwned" to "غير مملوك",
             "library.buy" to "شراء",
             "library.gamePass" to "Game Pass",
+            "stream.padTint" to "لون عناصر التحكم",
+            "stream.padSnap" to "الالتصاق بالحواف",
+            "stream.padGrid" to "شبكة المحرر",
         ),
     )
 

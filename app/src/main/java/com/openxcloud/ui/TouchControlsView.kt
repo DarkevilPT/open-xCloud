@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import com.openxcloud.input.GamepadFrame
@@ -36,6 +38,9 @@ class TouchControlsView(
     private val onHide: () -> Unit,
     private val onEdited: (Map<String, PadElement>) -> Unit,
     private val onDone: () -> Unit,
+    private val snapToEdges: Boolean = true,
+    private val gridPercent: Int = 0,
+    private val tint: Int = 0xFF7BE33A.toInt(),
 ) : View(context) {
 
     private val scale = scalePercent.coerceIn(20, 140) / 100f
@@ -49,7 +54,22 @@ class TouchControlsView(
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1.6f)
-        color = Color.argb(alpha, 0x7B, 0xE3, 0x3A)
+        color = Color.argb(alpha, Color.red(tint), Color.green(tint), Color.blue(tint))
+    }
+    /** The soft halo that sits just outside a control, brighter while it is pressed. */
+    private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2.4f)
+        color = Color.argb(alpha / 2, Color.red(tint), Color.green(tint), Color.blue(tint))
+    }
+    private val guide = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
+        color = Color.argb(60, 255, 255, 255)
+    }
+    private val selectionGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Skin.color("#4CC2FF")
     }
     private val selectedRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -58,11 +78,11 @@ class TouchControlsView(
     }
     private val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(alpha * 2 / 5, 0x7B, 0xE3, 0x3A)
+        color = Color.argb(alpha * 2 / 5, Color.red(tint), Color.green(tint), Color.blue(tint))
     }
     private val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(alpha * 3 / 4, 0x7B, 0xE3, 0x3A)
+        color = Color.argb(alpha * 3 / 4, Color.red(tint), Color.green(tint), Color.blue(tint))
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(alpha, 233, 239, 247)
@@ -83,6 +103,8 @@ class TouchControlsView(
     private var rightStickY = 0f
     private val held = mutableSetOf<String>()
 
+    /** When each control was pressed, so its halo can bloom and fade. */
+    private val pressedAt = HashMap<String, Long>()
     private var dragging: String? = null
     private var lastDragX = 0f
     private var lastDragY = 0f
@@ -116,6 +138,7 @@ class TouchControlsView(
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (editing && gridPercent > 0) drawGuides(canvas)
         drawPill(canvas, pillRect("LT"), "LT", held.contains("LT"), "LT")
         drawPill(canvas, pillRect("LB"), "LB", held.contains("LB"), "LB")
         drawPill(canvas, pillRect("RT"), "RT", held.contains("RT"), "RT")
@@ -140,6 +163,31 @@ class TouchControlsView(
         drawPad(canvas, padWidth * 0.5f, padHeight * 0.048f, unit() * 0.030f, "◉", false, "HIDE")
 
         if (editing) drawEditorBar(canvas)
+
+        // Keep the frames coming only while something is actually moving: a pulsing selection or
+        // a halo still fading out.
+        val now = SystemClock.uptimeMillis()
+        pressedAt.entries.removeAll { now - it.value > PRESS_BLOOM_MS }
+        if (editing || pressedAt.isNotEmpty()) postInvalidateOnAnimation()
+    }
+
+    /** Guide lines for placing controls, so a layout can be kept symmetrical by hand. */
+    private fun drawGuides(canvas: Canvas) {
+        val step = gridPercent / 100f
+        var f = step
+        while (f < 1f) {
+            canvas.drawLine(padWidth * f, 0f, padWidth * f, padHeight.toFloat(), guide)
+            canvas.drawLine(0f, padHeight * f, padWidth.toFloat(), padHeight * f, guide)
+            f += step
+        }
+        // The safe edge band every control should stay inside.
+        val margin = dp(6f)
+        canvas.drawRoundRect(
+            RectF(margin, margin, padWidth - margin, padHeight - margin),
+            dp(14f),
+            dp(14f),
+            guide,
+        )
     }
 
     private fun drawEditorBar(canvas: Canvas) {
@@ -170,30 +218,62 @@ class TouchControlsView(
     }
 
     private fun outline(canvas: Canvas, id: String) {
+        // A slow breath on the selection keeps the edited control obvious under a thumb.
+        val pulse = 0.5f + 0.5f * kotlin.math.sin(SystemClock.uptimeMillis() / 420f)
+        selectionGlow.alpha = (70 + 90 * pulse).toInt()
+        selectionGlow.strokeWidth = dp(2f + 1.4f * pulse)
         when (id) {
             "LSTICK", "RSTICK" -> {
                 val (cx, cy) = centre(id)
-                canvas.drawCircle(cx, cy, stickRadius(id) * 1.15f, selectedRing)
+                canvas.drawCircle(cx, cy, stickRadius(id) * 1.18f, selectionGlow)
             }
             "ABXY" -> {
                 val (cx, cy) = centre(id)
-                canvas.drawCircle(cx, cy, unit() * 0.155f * element(id).size, selectedRing)
+                canvas.drawCircle(cx, cy, unit() * 0.158f * element(id).size, selectionGlow)
             }
             "DPAD" -> {
                 val (cx, cy) = centre(id)
-                canvas.drawCircle(cx, cy, dpadArm(id) * 1.5f, selectedRing)
+                canvas.drawCircle(cx, cy, dpadArm(id) * 1.52f, selectionGlow)
             }
-            else -> canvas.drawRoundRect(pillRect(id), dp(12f), dp(12f), selectedRing)
+            else -> {
+                val box = RectF(pillRect(id))
+                box.inset(-dp(3f), -dp(3f))
+                canvas.drawRoundRect(box, dp(14f), dp(14f), selectionGlow)
+            }
+        }
+    }
+
+    /**
+     * A ring that grows and fades after a press: the same feedback a physical pad gives through
+     * the shell, here drawn on the glass.
+     */
+    private fun drawBloom(canvas: Canvas, id: String, cx: Float, cy: Float, radius: Float) {
+        val started = pressedAt[id] ?: return
+        val progress = (SystemClock.uptimeMillis() - started) / PRESS_BLOOM_MS.toFloat()
+        if (progress >= 1f) return
+        val paint = Paint(halo).apply {
+            alpha = (alpha * (1f - progress) * 0.85f).toInt().coerceIn(0, 255)
+            strokeWidth = dp(1.6f + 2.4f * progress)
+        }
+        canvas.drawCircle(cx, cy, radius * (1f + 0.28f * progress), paint)
+    }
+
+    private fun markPressed(id: String) {
+        if (pressedAt[id] == null) {
+            pressedAt[id] = SystemClock.uptimeMillis()
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
     }
 
     private fun drawPill(canvas: Canvas, box: RectF, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, box.centerX(), box.centerY(), maxOf(box.width(), box.height()) * 0.62f)
         canvas.drawRoundRect(box, dp(12f), dp(12f), if (pressed) active else plate)
         canvas.drawRoundRect(box, dp(12f), dp(12f), if (editing && selected == id) selectedRing else ring)
         canvas.drawText(text, box.centerX(), box.centerY() - (label.descent() + label.ascent()) / 2f, label)
     }
 
     private fun drawPad(canvas: Canvas, cx: Float, cy: Float, radius: Float, text: String, pressed: Boolean, id: String) {
+        drawBloom(canvas, id, cx, cy, radius)
         canvas.drawCircle(cx, cy, radius, if (pressed) active else plate)
         canvas.drawCircle(cx, cy, radius, ring)
         canvas.drawText(text, cx, cy - (label.descent() + label.ascent()) / 2f, label)
@@ -202,6 +282,7 @@ class TouchControlsView(
     private fun drawStick(canvas: Canvas, id: String, x: Float, y: Float) {
         val (cx, cy) = centre(id)
         val radius = stickRadius(id)
+        drawBloom(canvas, id, cx, cy, radius)
         canvas.drawCircle(cx, cy, radius, plate)
         canvas.drawCircle(cx, cy, radius, if (editing && selected == id) selectedRing else ring)
         canvas.drawCircle(cx + x * radius * 0.55f, cy + y * radius * 0.55f, radius * 0.44f, knob)
@@ -303,6 +384,10 @@ class TouchControlsView(
             buttonAt(x, y)?.let { held.add(it) }
         }
 
+        held.forEach { markPressed(it) }
+        if (leftHeld) markPressed("LSTICK")
+        if (rightHeld) markPressed("RSTICK")
+
         if (!leftHeld) {
             leftStickX = 0f
             leftStickY = 0f
@@ -383,10 +468,11 @@ class TouchControlsView(
                     val e = elements[id] ?: return true
                     val dx = (x - lastDragX) / padWidth
                     val dy = (y - lastDragY) / padHeight
-                    elements[id] = e.copy(
+                    val moved = e.copy(
                         x = (e.x + dx).coerceIn(0.02f, 0.98f),
                         y = (e.y + dy).coerceIn(0.02f, 0.98f),
                     )
+                    elements[id] = if (snapToEdges) snapToEdge(moved) else moved
                     lastDragX = x
                     lastDragY = y
                     invalidate()
@@ -399,6 +485,38 @@ class TouchControlsView(
             else -> Unit
         }
         return true
+    }
+
+    /**
+     * Pulls a control onto the closest border when it is dragged near one, and keeps its own
+     * footprint inside that border, so a big trigger can still sit flush against the edge without
+     * half of it falling off the screen.
+     */
+    private fun snapToEdge(element: PadElement): PadElement {
+        val marginX = (footprintX(element) / padWidth).coerceIn(0.02f, 0.2f)
+        val marginY = (footprintY(element) / padHeight).coerceIn(0.02f, 0.2f)
+        val threshold = 0.045f
+        fun snap(value: Float, margin: Float): Float = when {
+            value - margin <= threshold -> margin
+            (1f - margin) - value <= threshold -> 1f - margin
+            else -> value
+        }
+        return element.copy(
+            x = snap(element.x, marginX).coerceIn(marginX, 1f - marginX),
+            y = snap(element.y, marginY).coerceIn(marginY, 1f - marginY),
+        )
+    }
+
+    private fun footprintX(element: PadElement): Float = when (element.id) {
+        "LSTICK", "RSTICK" -> unit() * 0.115f * element.size
+        "ABXY", "DPAD" -> unit() * 0.17f * element.size
+        else -> unit() * 0.062f * element.size
+    }
+
+    private fun footprintY(element: PadElement): Float = when (element.id) {
+        "LSTICK", "RSTICK" -> unit() * 0.115f * element.size
+        "ABXY", "DPAD" -> unit() * 0.17f * element.size
+        else -> unit() * 0.026f * element.size
     }
 
     private fun resizeSelected(delta: Float) {
@@ -459,6 +577,10 @@ class TouchControlsView(
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
+
+    private companion object {
+        const val PRESS_BLOOM_MS = 260L
+    }
 
     override fun performClick(): Boolean {
         super.performClick()
