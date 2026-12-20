@@ -25,10 +25,16 @@ class MarqueeStrip @JvmOverloads constructor(
 
     private val label = TextView(context).apply {
         setSingleLine(true)
-        textSize = 12f
+        textSize = 12.5f
         setTextColor(Skin.color("#9FB0C6"))
         gravity = Gravity.CENTER_VERTICAL
         isHorizontalScrollBarEnabled = false
+        // Emoji and odd characters keep their own metrics: no extra font padding, no broken
+        // ligatures from the text being stretched into a narrow line.
+        includeFontPadding = false
+        fontFeatureSettings = "\"liga\" 0, \"kern\" 1"
+        // Anything that looks like markup must stay literal text, never be parsed as HTML.
+        setTextIsSelectable(false)
     }
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -55,6 +61,8 @@ class MarqueeStrip @JvmOverloads constructor(
     }
 
     fun setText(text: String) {
+        // Plain text on purpose: the string carries arrows, ellipses and emoji, and any of them
+        // would be eaten if this went through HTML.
         label.text = text
         restart()
     }
@@ -91,8 +99,8 @@ class MarqueeStrip @JvmOverloads constructor(
             return
         }
         val travel = width + textWidth
-        // A steady pace whatever the string is: roughly a hundredth of the screen per frame.
-        val duration = (travel / 90f * 1000f).toLong().coerceIn(6000L, 40000L)
+        // A steady pace whatever the string is, and brisk enough to read at a glance.
+        val duration = (travel / 320f * 1000f).toLong().coerceIn(5000L, 24000L)
         offset = width.toFloat()
         label.translationX = offset
         animator = ValueAnimator.ofFloat(width.toFloat(), -textWidth).apply {
