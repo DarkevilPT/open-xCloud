@@ -1314,7 +1314,7 @@ class MainActivity : AppCompatActivity() {
             settingsRow(
                 t("settings.account"),
                 if (sessionAuth != null) t("signout") else t("settings.notsigned"),
-                iconRes = if (sessionAuth != null) R.drawable.ic_account else 0,
+                iconRes = if (sessionAuth != null) R.drawable.ic_logo else R.drawable.ic_account,
             ) {
                 if (sessionAuth != null) {
                     authRepo.clearAuth()
@@ -2241,9 +2241,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateAccountButton() {
         if (!::accountBtn.isInitialized) return
-        accountBtn.setColorFilter(
-            Skin.color(if (sessionAuth != null) "#7BE33A" else "#EEF3F5"),
-        )
+        val signedIn = sessionAuth != null
+        // Signed in, the button carries the Xbox mark; signed out it is just "who are you".
+        accountBtn.setImageResource(if (signedIn) R.drawable.ic_logo else R.drawable.ic_account)
+        accountBtn.setColorFilter(Skin.color(if (signedIn) "#7BE33A" else "#EEF3F5"))
     }
 
     private fun silentSignIn() {
