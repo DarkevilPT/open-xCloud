@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
@@ -32,6 +33,7 @@ class LogoView(
     private val matrix = Matrix()
     private var started = 0L
     private val bounds = RectF()
+    private val clip = Path()
 
     init {
         contentDescription = "open-xCloud"
@@ -60,7 +62,13 @@ class LogoView(
 
         canvas.save()
         canvas.rotate(sway, cx, cy)
-        canvas.drawBitmap(bitmap, null, RectF(left, top, left + drawW, top + drawH), paint)
+        // Rounded corners on the mark itself, so it sits in the bar like a tile rather than a photo.
+        val radius = drawH * 0.22f
+        bounds.set(left, top, left + drawW, top + drawH)
+        clip.reset()
+        clip.addRoundRect(bounds, radius, radius, Path.Direction.CW)
+        canvas.clipPath(clip)
+        canvas.drawBitmap(bitmap, null, bounds, paint)
 
         // The zap: a band sweeping from the bottom-left corner to the top-right every 3.4 s.
         val cycle = now % 3.4f
