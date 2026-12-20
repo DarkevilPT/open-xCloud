@@ -2650,6 +2650,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s is out — update it in Settings",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta is out — try it in Settings",
             ),
             "pt-BR" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remove o open-xCloud uma vez e instala de novo.",
@@ -2739,6 +2740,7 @@ object Strings {
             "settings.system" to "Sistema",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s já saiu — actualiza em Definições",
+            "update.tickerBeta" to "🧪 Já saiu a beta %s do open-xCloud — experimenta nas Definições",
             ),
             "pt-PT" to mapOf(
                 "update.mismatch" to "Esta versão está assinada com uma chave diferente, por isso o Android não substitui a app instalada. Remova o open-xCloud uma vez e instale de novo.",
@@ -2828,6 +2830,7 @@ object Strings {
             "settings.system" to "Sistema",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s já saiu — actualiza em Definições",
+            "update.tickerBeta" to "🧪 Já saiu a beta %s do open-xCloud — experimenta nas Definições",
             ),
             "es-ES" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -2917,6 +2920,7 @@ object Strings {
             "settings.system" to "Sistema",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s ya está disponible — actualízalo en Ajustes",
+            "update.tickerBeta" to "🧪 Ya está la beta %s de open-xCloud — pruébala en Ajustes",
             ),
             "es-MX" to mapOf(
                 "update.mismatch" to "Esta versión está firmada con otra clave, así que Android no reemplazará la app instalada. Desinstala open-xCloud una vez y vuelve a instalar.",
@@ -3006,6 +3010,7 @@ object Strings {
             "settings.system" to "Sistema",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s ya está disponible — actualízalo en Ajustes",
+            "update.tickerBeta" to "🧪 Ya está la beta %s de open-xCloud — pruébala en Ajustes",
             ),
             "fr" to mapOf(
                 "update.mismatch" to "Cette version est signée avec une autre clé : Android ne remplacera donc pas l'application installée. Désinstallez open-xCloud une fois, puis réinstallez.",
@@ -3095,6 +3100,7 @@ object Strings {
             "settings.system" to "Système",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s est disponible — mets-le à jour dans Réglages",
+            "update.tickerBeta" to "🧪 La bêta %s d'open-xCloud est sortie — essaie-la dans Réglages",
             ),
             "de" to mapOf(
                 "update.mismatch" to "Diese Version ist mit einem anderen Schlüssel signiert, daher ersetzt Android die installierte App nicht. Entferne open-xCloud einmal und installiere danach erneut.",
@@ -3184,6 +3190,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s ist da — aktualisiere in Einstellungen",
+            "update.tickerBeta" to "🧪 open-xCloud %s Beta ist da — probiere sie in den Einstellungen",
             ),
             "it" to mapOf(
                 "update.mismatch" to "Questa versione è firmata con una chiave diversa, quindi Android non sostituirà l'app installata. Rimuovi open-xCloud una volta e installa di nuovo.",
@@ -3273,6 +3280,7 @@ object Strings {
             "settings.system" to "Sistema",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s è disponibile — aggiorna dalle Impostazioni",
+            "update.tickerBeta" to "🧪 La beta %s di open-xCloud è uscita — provala nelle Impostazioni",
             ),
             "nl" to mapOf(
                 "update.mismatch" to "Deze versie is met een andere sleutel ondertekend, dus Android vervangt de geïnstalleerde app niet. Verwijder open-xCloud één keer en installeer daarna opnieuw.",
@@ -3362,6 +3370,7 @@ object Strings {
             "settings.system" to "Systeem",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s is er — werk bij in Instellingen",
+            "update.tickerBeta" to "🧪 open-xCloud %s bèta is er — probeer in Instellingen",
             ),
             "da" to mapOf(
                 "update.mismatch" to "Denne version er signeret med en anden nøgle, så Android erstatter ikke den installerede app. Afinstaller open-xCloud én gang, og installer igen.",
@@ -3451,6 +3460,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s er ude — opdater i Indstillinger",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta er ude — prøv den i Indstillinger",
             ),
             "nb" to mapOf(
                 "update.mismatch" to "Denne versjonen er signert med en annen nøkkel, så Android erstatter ikke den installerte appen. Avinstaller open-xCloud én gang og installer på nytt.",
@@ -3540,6 +3550,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s er ute — oppdater i Innstillinger",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta er ute — prøv den i Innstillinger",
             ),
             "sv" to mapOf(
                 "update.mismatch" to "Den här versionen är signerad med en annan nyckel, så Android ersätter inte den installerade appen. Avinstallera open-xCloud en gång och installera igen.",
@@ -3629,6 +3640,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s finns nu — uppdatera i Inställningar",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta finns nu — prova i Inställningar",
             ),
             "fi" to mapOf(
                 "update.mismatch" to "Tämä versio on allekirjoitettu eri avaimella, joten Android ei korvaa asennettua sovellusta. Poista open-xCloud kerran ja asenna uudelleen.",
@@ -3718,6 +3730,7 @@ object Strings {
             "settings.system" to "Järjestelmä",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s on julkaistu — päivitä Asetuksista",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta on julkaistu — kokeile Asetuksista",
             ),
             "pl" to mapOf(
                 "update.mismatch" to "Ta wersja jest podpisana innym kluczem, więc Android nie zastąpi zainstalowanej aplikacji. Odinstaluj open-xCloud raz i zainstaluj ponownie.",
@@ -3807,6 +3820,7 @@ object Strings {
             "settings.system" to "System",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s jest dostępny — zaktualizuj w Ustawieniach",
+            "update.tickerBeta" to "🧪 Beta %s open-xCloud jest dostępna — wypróbuj w Ustawieniach",
             ),
             "cs" to mapOf(
                 "update.mismatch" to "Tato verze je podepsaná jiným klíčem, takže Android nenahradí nainstalovanou aplikaci. Odinstalujte open-xCloud a nainstalujte znovu.",
@@ -3896,6 +3910,7 @@ object Strings {
             "settings.system" to "Systém",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s je venku — aktualizuj v Nastavení",
+            "update.tickerBeta" to "🧪 Beta %s open-xCloud je venku — vyzkoušej v Nastavení",
             ),
             "sk" to mapOf(
                 "update.mismatch" to "Táto verzia je podpísaná iným kľúčom, takže Android nenahradí nainštalovanú aplikáciu. Odinštalujte open-xCloud a nainštalujte znova.",
@@ -3985,6 +4000,7 @@ object Strings {
             "settings.system" to "Systém",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s je vonku — aktualizuj v Nastaveniach",
+            "update.tickerBeta" to "🧪 Beta %s open-xCloud je vonku — vyskúšaj v Nastaveniach",
             ),
             "hu" to mapOf(
                 "update.mismatch" to "Ez a verzió más kulccsal van aláírva, ezért az Android nem cseréli le a telepített alkalmazást. Távolítsa el egyszer az open-xCloudot, majd telepítse újra.",
@@ -4074,6 +4090,7 @@ object Strings {
             "settings.system" to "Rendszer",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s megjelent — frissítsd a Beállításokban",
+            "update.tickerBeta" to "🧪 Megjelent az open-xCloud %s béta — próbáld ki a Beállításokban",
             ),
             "ro" to mapOf(
                 "update.mismatch" to "Această versiune este semnată cu altă cheie, așa că Android nu va înlocui aplicația instalată. Dezinstalează open-xCloud o dată și instalează din nou.",
@@ -4163,6 +4180,7 @@ object Strings {
             "settings.system" to "Sistem",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s este disponibil — actualizează din Setări",
+            "update.tickerBeta" to "🧪 Beta %s open-xCloud este disponibilă — încearcă din Setări",
             ),
             "bg" to mapOf(
                 "update.mismatch" to "Тази версия е подписана с различен ключ, затова Android няма да замени инсталираното приложение. Премахни open-xCloud веднъж и инсталирай отново.",
@@ -4252,6 +4270,7 @@ object Strings {
             "settings.system" to "Система",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s е налично — обнови от Настройки",
+            "update.tickerBeta" to "🧪 Бета %s на open-xCloud е налична — пробвай от Настройки",
             ),
             "hr" to mapOf(
                 "update.mismatch" to "Ova verzija je potpisana drugim ključem pa Android neće zamijeniti instaliranu aplikaciju. Ukloni open-xCloud jednom i instaliraj ponovno.",
@@ -4341,6 +4360,7 @@ object Strings {
             "settings.system" to "Sustav",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s je dostupan — ažuriraj u Postavkama",
+            "update.tickerBeta" to "🧪 Beta %s open-xCloud je dostupna — isprobaj u Postavkama",
             ),
             "el" to mapOf(
                 "update.mismatch" to "Αυτή η έκδοση είναι υπογεγραμμένη με άλλο κλειδί, οπότε το Android δεν θα αντικαταστήσει την εγκατεστημένη εφαρμογή. Αφαιρέστε το open-xCloud μία φορά και εγκαταστήστε ξανά.",
@@ -4430,6 +4450,7 @@ object Strings {
             "settings.system" to "Σύστημα",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s είναι διαθέσιμο — ενημέρωσε από τις Ρυθμίσεις",
+            "update.tickerBeta" to "🧪 Η beta %s του open-xCloud είναι διαθέσιμη — δοκίμασέ την στις Ρυθμίσεις",
             ),
             "ru" to mapOf(
                 "update.mismatch" to "Эта сборка подписана другим ключом, поэтому Android не заменит установленное приложение. Удалите open-xCloud один раз и установите снова.",
@@ -4519,6 +4540,7 @@ object Strings {
             "settings.system" to "Система",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s вышел — обновите в Настройках",
+            "update.tickerBeta" to "🧪 Вышла бета %s open-xCloud — попробуйте в Настройках",
             ),
             "uk" to mapOf(
                 "update.mismatch" to "Ця збірка підписана іншим ключем, тому Android не замінить встановлений застосунок. Видаліть open-xCloud один раз і встановіть знову.",
@@ -4608,6 +4630,7 @@ object Strings {
             "settings.system" to "Система",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s вийшов — оновіть у Налаштуваннях",
+            "update.tickerBeta" to "🧪 Вийшла бета %s open-xCloud — спробуйте у Налаштуваннях",
             ),
             "tr" to mapOf(
                 "update.mismatch" to "Bu sürüm farklı bir anahtarla imzalandığı için Android yüklü uygulamayı değiştirmez. open-xCloud'u bir kez kaldırıp yeniden yükleyin.",
@@ -4697,6 +4720,7 @@ object Strings {
             "settings.system" to "Sistem",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s çıktı — Ayarlardan güncelle",
+            "update.tickerBeta" to "🧪 open-xCloud %s beta çıktı — Ayarlardan dene",
             ),
             "ja" to mapOf(
                 "update.mismatch" to "このビルドは別のキーで署名されているため、Android はインストール済みのアプリを置き換えません。open-xCloud を一度削除してから、もう一度インストールしてください。",
@@ -4786,6 +4810,7 @@ object Strings {
             "settings.system" to "システム",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s が公開されました — 設定から更新してください",
+            "update.tickerBeta" to "🧪 open-xCloud %s ベータが公開されました — 設定からお試しください",
             ),
             "ko" to mapOf(
                 "update.mismatch" to "이 빌드는 다른 키로 서명되어 있어 Android가 설치된 앱을 교체하지 않습니다. open-xCloud를 한 번 제거한 뒤 다시 설치하세요.",
@@ -4875,6 +4900,7 @@ object Strings {
             "settings.system" to "시스템",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s 출시 — 설정에서 업데이트하세요",
+            "update.tickerBeta" to "🧪 open-xCloud %s 베타 출시 — 설정에서 사용해 보세요",
             ),
             "zh-Hans" to mapOf(
                 "update.mismatch" to "此版本使用了不同的签名密钥，Android 不会替换已安装的应用。请先卸载 open-xCloud，然后重新安装。",
@@ -4964,6 +4990,7 @@ object Strings {
             "settings.system" to "系统",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s 已发布 — 请在设置中更新",
+            "update.tickerBeta" to "🧪 open-xCloud %s 测试版已发布 — 可在设置中试用",
             ),
             "zh-Hant" to mapOf(
                 "update.mismatch" to "此版本使用了不同的簽章金鑰，Android 不會取代已安裝的應用程式。請先解除安裝 open-xCloud，然後重新安裝。",
@@ -5053,6 +5080,7 @@ object Strings {
             "settings.system" to "系統",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 open-xCloud %s 已推出 — 請在設定中更新",
+            "update.tickerBeta" to "🧪 open-xCloud %s 測試版已推出 — 可在設定中試用",
             ),
             "ar" to mapOf(
                 "update.mismatch" to "هذا الإصدار موقّع بمفتاح مختلف، لذا لن يستبدل Android التطبيق المثبّت. أزل open-xCloud مرة واحدة ثم ثبّته من جديد.",
@@ -5142,6 +5170,7 @@ object Strings {
             "settings.system" to "النظام",
             "home.ticker" to "👉🏻 We got Vulkan framegen x2 Built in Babbyy!! 🎅🏻🎅🏻🎅🏻 Merry Christmas ! 📦",
             "update.ticker" to "🎮 صدر open-xCloud %s — حدّثه من الإعدادات",
+            "update.tickerBeta" to "🧪 صدرت نسخة %s التجريبية من open-xCloud — جرّبها من الإعدادات",
             ),
         )
     }

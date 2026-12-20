@@ -496,6 +496,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
         setContentView(root)
+        checkForUpdatesSilently()
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(
@@ -996,6 +997,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var pendingUpdateLine: String? = null
+
+    /** The standing line, plus the update alert when there is one to show. */
+    private fun refreshTicker() {
+        if (!::ticker.isInitialized) return
+        val alert = pendingUpdateLine
+        if (alert.isNullOrBlank()) ticker.setLines(listOf(t("home.ticker")))
+        else ticker.setLines(listOf(t("home.ticker"), alert))
+    }
+
     /**
      * One quiet check at launch, so the ticker can say an update exists without the person having
      * to open the update screen first.
@@ -1013,15 +1024,19 @@ class MainActivity : AppCompatActivity() {
                     .maxWithOrNull(Comparator { left, right ->
                         com.openxcloud.api.compareVersions(left.version, right.version)
                     })
-                if (newer != null && ::ticker.isInitialized) {
-                    ticker.setLines(
-                        listOf(
-                            t("home.ticker"),
-                            t("update.ticker").replace("%s", newer.tag),
-                        ),
+                pendingUpdateLine = if (newer == null) {
+                    null
+                } else {
+                    Diagnostics.event(
+                        "update available: " + newer.tag + if (newer.prerelease) " (beta)" else " (stable)",
                     )
-                    Diagnostics.event("update available: " + newer.tag)
+                    if (newer.prerelease) {
+                        t("update.tickerBeta").replace("%s", newer.tag)
+                    } else {
+                        t("update.ticker").replace("%s", newer.tag)
+                    }
                 }
+                refreshTicker()
             }
         }
     }
@@ -1037,6 +1052,7 @@ class MainActivity : AppCompatActivity() {
             updateLoading = false
             result.onSuccess { releases ->
                 updateReleases = releases
+                refreshTicker()
                 updateStatus = if (releases.isEmpty()) t("update.empty") else ""
                 Diagnostics.event("update check ok releases=" + releases.size)
             }.onFailure { error ->

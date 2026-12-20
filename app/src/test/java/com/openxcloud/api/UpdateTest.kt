@@ -56,6 +56,14 @@ class UpdateTest {
     }
 
     @Test
+    fun aNewerBetaAndANewerStableBothCountAsUpdates() {
+        // What the ticker alert depends on: either channel being ahead of what is installed.
+        assertTrue(isNewer("v0.15.3-beta.1", "0.15.2-beta.2"))
+        assertTrue(isNewer("v0.15.2", "0.15.2-beta.2"))
+        assertFalse(isNewer("v0.15.2-beta.2", "0.15.2-beta.2"))
+    }
+
+    @Test
     fun dottedNumbersCompareAsNumbers() {
         assertTrue(isNewer("v0.10.0", "0.9.9"))
         assertFalse(isNewer("v0.7.0", "0.8.0-beta"))
