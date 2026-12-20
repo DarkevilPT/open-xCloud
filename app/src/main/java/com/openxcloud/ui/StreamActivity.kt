@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -88,7 +89,8 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var menuOverlay: LinearLayout
     private lateinit var menuStatsView: TextView
     private lateinit var hudToggleBtn: Button
-    private lateinit var sessionMenuOverlay: LinearLayout
+    private lateinit var sessionMenuOverlay: ScrollView
+    private lateinit var sessionMenuList: LinearLayout
     private lateinit var confirmOverlay: FrameLayout
     private lateinit var sessionPill: TextView
     private lateinit var touchControls: TouchControlsView
@@ -506,18 +508,22 @@ class StreamActivity : AppCompatActivity() {
         buildTouchPad()
 
         // Tiny centre-top session controls: the system bars, and how the frame lands on the panel.
-        sessionMenuOverlay = LinearLayout(this).apply {
+        sessionMenuList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(Skin.color("#E60B121B"))
                 setStroke(dp(1), Skin.color("#334155"))
             }
             setPadding(dp(12), dp(8), dp(12), dp(10))
+        }
+        sessionMenuOverlay = ScrollView(this).apply {
+            isFillViewport = false
+            visibility = View.GONE
+            addView(sessionMenuList)
             layoutParams = FrameLayout.LayoutParams(
                 dp(300),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                (resources.displayMetrics.heightPixels * 0.72f).toInt(),
                 Gravity.TOP or Gravity.START,
             ).apply {
                 topMargin = dp(40)
@@ -848,13 +854,17 @@ class StreamActivity : AppCompatActivity() {
     }
 
     private fun rebuildSessionMenu() {
-        sessionMenuOverlay.removeAllViews()
-        sessionMenuOverlay.addView(menuHeader(t("stream.fit")))
+        sessionMenuList.removeAllViews()
+        // The pad is edited from this menu while a game runs, so the menu must never fall behind it.
+        if (::sessionMenuOverlay.isInitialized && sessionMenuOverlay.visibility == View.VISIBLE) {
+            sessionMenuOverlay.bringToFront()
+        }
+        sessionMenuList.addView(menuHeader(t("stream.fit")))
 
-        sessionMenuOverlay.addView(buildFitRow())
+        sessionMenuList.addView(buildFitRow())
 
-        sessionMenuOverlay.addView(menuHeader(t("stream.padSection")))
-        sessionMenuOverlay.addView(
+        sessionMenuList.addView(menuHeader(t("stream.padSection")))
+        sessionMenuList.addView(
             iconGrid(
                 listOf(
                     Triple(
@@ -936,7 +946,7 @@ class StreamActivity : AppCompatActivity() {
                 ),
             ),
         )
-        sessionMenuOverlay.addView(
+        sessionMenuList.addView(
             TextView(this).apply {
                 text = t("stream.padPresetValue") + ": " + t(
                     runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
@@ -948,8 +958,8 @@ class StreamActivity : AppCompatActivity() {
             },
         )
 
-        sessionMenuOverlay.addView(menuHeader(t("stream.sessionSection")))
-        sessionMenuOverlay.addView(
+        sessionMenuList.addView(menuHeader(t("stream.sessionSection")))
+        sessionMenuList.addView(
             iconGrid(
                 listOf(
                     Triple(R.drawable.ic_stats, t("stream.stats"), hudVisible) to {
@@ -973,6 +983,9 @@ class StreamActivity : AppCompatActivity() {
         val visible = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE
         buildTouchPad()
         if (visible) touchControls.visibility = View.VISIBLE
+        if (::sessionMenuOverlay.isInitialized && sessionMenuOverlay.visibility == View.VISIBLE) {
+            sessionMenuOverlay.bringToFront()
+        }
     }
 
     private fun menuHeader(text: String): TextView = TextView(this).apply {

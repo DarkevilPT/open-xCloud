@@ -132,7 +132,7 @@ class SettingsStore(context: Context) {
 
     /** On-screen pad opacity, in percent: from barely visible to solid. */
     var touchPadOpacity: Int
-        get() = prefs.getInt("pad_opacity", 100)
+        get() = prefs.getInt("pad_opacity", 45)
         set(value) = prefs.edit().putInt("pad_opacity", value).apply()
 
     /** Snap a control to the nearest edge while it is dragged in the editor. */
@@ -152,12 +152,12 @@ class SettingsStore(context: Context) {
 
     /** How the pad is drawn: the flat Xbox glass, or the ornate rune skin. */
     var padSkin: String
-        get() = prefs.getString("pad_skin", "GLASS").orEmpty()
+        get() = prefs.getString("pad_skin", "RUNE").orEmpty()
         set(value) = prefs.edit().putString("pad_skin", value).apply()
 
     /** Which layout the on-screen pad starts from. */
     var padPreset: String
-        get() = prefs.getString("pad_preset", TouchPad.Preset.XBOX.name).orEmpty()
+        get() = prefs.getString("pad_preset", TouchPad.Preset.RUNE.name).orEmpty()
         set(value) = prefs.edit().putString("pad_preset", value).apply()
 
     /** Where the on-screen controls sit, as [TouchPad.encode] writes it. */

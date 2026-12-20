@@ -116,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
+    private lateinit var padOverlay: FrameLayout
     private lateinit var appMenuOverlay: FrameLayout
     private lateinit var gameMenuOverlay: FrameLayout
     private lateinit var updateOverlay: FrameLayout
@@ -184,6 +185,10 @@ class MainActivity : AppCompatActivity() {
         when {
             ::languageOverlay.isInitialized && languageOverlay.visibility == View.VISIBLE -> {
                 toggleLanguagePicker(false)
+                toggleSettings(true)
+            }
+            ::padOverlay.isInitialized && padOverlay.visibility == View.VISIBLE -> {
+                togglePadPicker(false)
                 toggleSettings(true)
             }
             ::fitOverlay.isInitialized && fitOverlay.visibility == View.VISIBLE -> {
@@ -454,6 +459,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildSettingsOverlay())
         root.addView(buildLanguageOverlay())
         root.addView(buildFitOverlay())
+        root.addView(buildPadOverlay())
         root.addView(buildUpdateOverlay())
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
@@ -726,6 +732,120 @@ class MainActivity : AppCompatActivity() {
             )
         }
         return fitOverlay
+    }
+
+    private fun buildPadOverlay(): FrameLayout {
+        padOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Skin.color("#F504070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        return padOverlay
+    }
+
+    private fun togglePadPicker(open: Boolean) {
+        if (open) {
+            padOverlay.removeAllViews()
+            padOverlay.addView(buildPadPicker())
+        }
+        padOverlay.visibility = if (open) View.VISIBLE else View.GONE
+        refreshBackdropBlur()
+    }
+
+    private fun buildPadPicker(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
+        }
+        column.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(overlayBackButton { togglePadPicker(false); toggleSettings(true) })
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = t("settings.controls")
+                        textSize = 22f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Skin.color("#F1F5F9"))
+                        setPadding(dp(12), 0, 0, dp(4))
+                    },
+                )
+            },
+        )
+        column.addView(sectionHeader(t("stream.padPreset")))
+        val current = runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+            .getOrDefault(TouchPad.Preset.RUNE)
+        TouchPad.Preset.entries.forEach { option ->
+            column.addView(
+                settingsRow(t(option.labelKey), if (option == current) "✓" else "") {
+                    settings.padPreset = option.name
+                    settings.touchPadLayout = ""
+                    togglePadPicker(true)
+                },
+            )
+        }
+        column.addView(sectionHeader(t("stream.padSection")))
+        val rune = settings.padSkin == "RUNE"
+        column.addView(
+            settingsRow(t("stream.skin"), if (rune) t("stream.skinRune") else t("stream.skinGlass")) {
+                settings.padSkin = if (rune) "GLASS" else "RUNE"
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padOpacity"), "${settings.touchPadOpacity}%") {
+                val steps = listOf(10, 20, 30, 45, 60, 80, 100)
+                val index = steps.indexOfFirst { it == settings.touchPadOpacity }.coerceAtLeast(0)
+                settings.touchPadOpacity = steps[(index + 1) % steps.size]
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padSize"), "${settings.touchPadScale}%") {
+                val steps = listOf(60, 70, 80, 90, 100, 110, 120, 140)
+                val index = steps.indexOfFirst { it == settings.touchPadScale }.coerceAtLeast(0)
+                settings.touchPadScale = steps[(index + 1) % steps.size]
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padTint"), "") {
+                settings.padTint = PadTints.next(settings.padTint)
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padSnap"), if (settings.padSnap) t("on") else t("off")) {
+                settings.padSnap = !settings.padSnap
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            settingsRow(t("stream.padGrid"), if (settings.padGrid == 0) t("off") else "${settings.padGrid}%") {
+                settings.padGrid = when (settings.padGrid) {
+                    0 -> 50
+                    50 -> 25
+                    else -> 0
+                }
+                togglePadPicker(true)
+            },
+        )
+        column.addView(
+            makePill(t("back")) { togglePadPicker(false); toggleSettings(true) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+            },
+        )
+        scroll.addView(column)
+        return scroll
     }
 
     private fun toggleFitPicker(open: Boolean) {
@@ -1301,6 +1421,18 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
+        column.addView(
+            settingsRow(
+                t("settings.controls"),
+                t(
+                    runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+                        .getOrDefault(TouchPad.Preset.RUNE).labelKey,
+                ),
+            ) {
+                toggleSettings(false)
+                togglePadPicker(true)
+            },
+        )
         column.addView(sectionHeader(t("settings.app")))
         column.addView(
             settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
@@ -1571,6 +1703,7 @@ class MainActivity : AppCompatActivity() {
             if (::updateOverlay.isInitialized) updateOverlay else null,
             if (::languageOverlay.isInitialized) languageOverlay else null,
             if (::fitOverlay.isInitialized) fitOverlay else null,
+            if (::padOverlay.isInitialized) padOverlay else null,
             if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
             if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
             if (::signInOverlay.isInitialized) signInOverlay else null,
