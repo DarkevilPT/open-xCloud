@@ -321,6 +321,7 @@ class StreamActivity : AppCompatActivity() {
         confirmOverlay.removeAllViews()
         confirmOverlay.addView(buildQuitPrompt())
         confirmOverlay.visibility = View.VISIBLE
+        raiseChrome()
         confirmOverlay.requestFocus()
     }
 
@@ -513,9 +514,9 @@ class StreamActivity : AppCompatActivity() {
                 setColor(Skin.color("#E60B121B"))
                 setStroke(dp(1), Skin.color("#334155"))
             }
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(10))
             layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(300),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.START,
             ).apply {
@@ -710,6 +711,7 @@ class StreamActivity : AppCompatActivity() {
         val show = menuOverlay.visibility != View.VISIBLE
         menuOverlay.visibility = if (show) View.VISIBLE else View.GONE
         if (show) {
+            raiseChrome()
             menuOverlay.getChildAt(2)?.requestFocus()
         }
     }
@@ -731,7 +733,16 @@ class StreamActivity : AppCompatActivity() {
         if (::touchControls.isInitialized) runCatching { rootView.removeView(touchControls) }
         touchControls = TouchControlsView(
             this,
-            layout = TouchPad.decode(settings.touchPadLayout),
+            layout = TouchPad.decode(settings.touchPadLayout).let { saved ->
+                if (settings.touchPadLayout.isBlank()) {
+                    TouchPad.preset(
+                        runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+                            .getOrDefault(TouchPad.Preset.XBOX),
+                    )
+                } else {
+                    saved
+                }
+            },
             scalePercent = settings.touchPadScale,
             opacityPercent = settings.touchPadOpacity,
             editing = editingPad,
@@ -818,105 +829,216 @@ class StreamActivity : AppCompatActivity() {
 
     private fun toggleSessionMenu() {
         rebuildSessionMenu()
-        sessionMenuOverlay.visibility =
-            if (sessionMenuOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        val show = sessionMenuOverlay.visibility != View.VISIBLE
+        sessionMenuOverlay.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) raiseChrome()
+    }
+
+    /**
+     * The pad is added after the menus, so it would otherwise swallow every tap meant for them.
+     * Whatever the person is looking at is brought back on top.
+     */
+    private fun raiseChrome() {
+        if (::sessionMenuOverlay.isInitialized) sessionMenuOverlay.bringToFront()
+        if (::menuOverlay.isInitialized) menuOverlay.bringToFront()
+        if (::confirmOverlay.isInitialized) confirmOverlay.bringToFront()
+        if (::sessionPill.isInitialized) sessionPill.bringToFront()
+        if (::hudView.isInitialized) hudView.bringToFront()
     }
 
     private fun rebuildSessionMenu() {
         sessionMenuOverlay.removeAllViews()
-        sessionMenuOverlay.addView(
-            sessionOption(if (hudVisible) t("stream.hudHide") else t("stream.hudShow"), hudVisible) {
-                hudVisible = !hudVisible
-                hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
-                Diagnostics.event("stats overlay " + if (hudVisible) "shown" else "hidden")
-                rebuildSessionMenu()
-            },
-        )
+        sessionMenuOverlay.addView(menuHeader(t("stream.fit")))
+
         sessionMenuOverlay.addView(buildFitRow())
+
+        sessionMenuOverlay.addView(menuHeader(t("stream.padSection")))
         sessionMenuOverlay.addView(
-            sessionOption(t("stream.controls"), touchControls.visibility == View.VISIBLE) {
-                val show = touchControls.visibility != View.VISIBLE
-                touchControls.visibility = if (show) View.VISIBLE else View.GONE
-                if (!show) inputHandler.clearVirtualState()
-                Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
-                rebuildSessionMenu()
-            },
+            iconGrid(
+                listOf(
+                    Triple(
+                        R.drawable.ic_pad,
+                        t("stream.controls"),
+                        touchControls.visibility == View.VISIBLE,
+                    ) to {
+                        val show = touchControls.visibility != View.VISIBLE
+                        touchControls.visibility = if (show) View.VISIBLE else View.GONE
+                        if (!show) inputHandler.clearVirtualState()
+                        Diagnostics.event("on-screen controls " + if (show) "enabled" else "disabled")
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_pad_edit, t("stream.padEdit"), editingPad) to {
+                        editingPad = !editingPad
+                        touchControls.visibility = View.VISIBLE
+                        buildTouchPad()
+                        touchControls.visibility = View.VISIBLE
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_pad_size, "${settings.touchPadScale}%", false) to {
+                        val sizes = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140)
+                        val index = sizes.indexOf(settings.touchPadScale).coerceAtLeast(0)
+                        settings.touchPadScale = sizes[(index + 1) % sizes.size]
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_pad_opacity, "${settings.touchPadOpacity}%", false) to {
+                        val opacities = listOf(5, 10, 20, 40, 60, 80, 100)
+                        val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
+                        settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_pad_tint, t("stream.padTint"), false) to {
+                        settings.padTint = PadTints.next(settings.padTint)
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_snap, t("stream.padSnap"), settings.padSnap) to {
+                        settings.padSnap = !settings.padSnap
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(
+                        R.drawable.ic_grid,
+                        if (settings.padGrid == 0) t("off") else "${settings.padGrid}%",
+                        settings.padGrid != 0,
+                    ) to {
+                        settings.padGrid = when (settings.padGrid) {
+                            0 -> 50
+                            50 -> 25
+                            else -> 0
+                        }
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_preset, t("stream.padPreset"), false) to {
+                        val current = runCatching {
+                            TouchPad.Preset.valueOf(settings.padPreset)
+                        }.getOrDefault(TouchPad.Preset.XBOX)
+                        val next = TouchPad.Preset.entries[
+                            (current.ordinal + 1) % TouchPad.Preset.entries.size
+                        ]
+                        settings.padPreset = next.name
+                        settings.touchPadLayout = ""
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                ),
+            ),
         )
         sessionMenuOverlay.addView(
-            sessionOption(t("stream.padEdit"), editingPad) {
-                editingPad = !editingPad
-                touchControls.visibility = View.VISIBLE
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
+            TextView(this).apply {
+                text = t("stream.padPresetValue") + ": " + t(
+                    runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+                        .getOrDefault(TouchPad.Preset.XBOX).labelKey,
+                )
+                textSize = 11f
+                setTextColor(Skin.color("#8B99AD"))
+                setPadding(dp(4), 0, 0, dp(6))
             },
         )
+
+        sessionMenuOverlay.addView(menuHeader(t("stream.sessionSection")))
         sessionMenuOverlay.addView(
-            sessionOption("${t("stream.padSize")}  ${settings.touchPadScale}%", false) {
-                val sizes = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140)
-                val index = sizes.indexOf(settings.touchPadScale).coerceAtLeast(0)
-                settings.touchPadScale = sizes[(index + 1) % sizes.size]
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption("${t("stream.padOpacity")}  ${settings.touchPadOpacity}%", false) {
-                val opacities = listOf(5, 10, 20, 40, 60, 80, 100)
-                val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
-                settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("stream.padTint"), false) {
-                settings.padTint = PadTints.next(settings.padTint)
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("stream.padSnap"), settings.padSnap) {
-                settings.padSnap = !settings.padSnap
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption("${t("stream.padGrid")}  " + if (settings.padGrid == 0) t("off") else "${settings.padGrid}%", false) {
-                settings.padGrid = when (settings.padGrid) {
-                    0 -> 50
-                    50 -> 25
-                    else -> 0
-                }
-                val visible = touchControls.visibility == View.VISIBLE
-                buildTouchPad()
-                if (visible) touchControls.visibility = View.VISIBLE
-                rebuildSessionMenu()
-            },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("stream.screenInfo"), false) { copyScreenInfo() },
-        )
-        sessionMenuOverlay.addView(
-            sessionOption(t("stream.quit"), false) {
-                Diagnostics.event("quit from the session pill")
-                askToQuit()
-            },
+            iconGrid(
+                listOf(
+                    Triple(R.drawable.ic_stats, t("stream.stats"), hudVisible) to {
+                        hudVisible = !hudVisible
+                        hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
+                        Diagnostics.event("stats overlay " + if (hudVisible) "shown" else "hidden")
+                        rebuildSessionMenu()
+                    },
+                    Triple(R.drawable.ic_info, t("stream.copyInfo"), false) to { copyScreenInfo() },
+                    Triple(R.drawable.ic_exit, t("stream.exit"), false) to {
+                        Diagnostics.event("quit from the session pill")
+                        askToQuit()
+                    },
+                ),
+            ),
         )
     }
 
-    /** Four glyphs instead of four paragraphs: how the frame should land on the panel. */
+    /** Rebuilds the pad on the spot, keeping it visible if it already was. */
+    private fun redrawPad() {
+        val visible = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE
+        buildTouchPad()
+        if (visible) touchControls.visibility = View.VISIBLE
+    }
+
+    private fun menuHeader(text: String): TextView = TextView(this).apply {
+        this.text = text.uppercase()
+        textSize = 9.5f
+        letterSpacing = 0.14f
+        setTextColor(Skin.color("#5F7188"))
+        setPadding(dp(4), dp(6), dp(4), dp(4))
+    }
+
+    /** Four across, icon over caption: the menu stays short even with every option in it. */
+    private fun iconGrid(entries: List<Pair<Triple<Int, String, Boolean>, () -> Unit>>): LinearLayout {
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        entries.chunked(4).forEach { row ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            row.forEach { (spec, action) ->
+                line.addView(iconCell(spec.first, spec.second, spec.third, action))
+            }
+            while (line.childCount < 4) {
+                line.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                })
+            }
+            column.addView(line)
+        }
+        return column
+    }
+
+    private fun iconCell(icon: Int, caption: String, active: Boolean, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(
+                ImageView(this@StreamActivity).apply {
+                    setImageResource(icon)
+                    contentDescription = caption
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    imageTintList = android.content.res.ColorStateList.valueOf(
+                        Skin.color(if (active) "#7BE33A" else "#C6D0DC"),
+                    )
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(10).toFloat()
+                        setColor(Skin.color(if (active) "#14261A" else "#1A2233"))
+                        setStroke(
+                            dp(if (active) 2 else 1),
+                            Skin.color(if (active) "#7BE33A" else "#334155"),
+                        )
+                    }
+                    setPadding(dp(9), dp(9), dp(9), dp(9))
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+                },
+            )
+            addView(
+                TextView(this@StreamActivity).apply {
+                    text = caption
+                    textSize = 8.5f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                    setTextColor(Skin.color(if (active) "#7BE33A" else "#8B99AD"))
+                    setPadding(0, dp(3), 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                },
+            )
+            setOnClickListener { onClick() }
+        }
+
     private fun buildFitRow(): LinearLayout {
         val icons = mapOf(
             StreamFit.FIT to R.drawable.ic_fit,

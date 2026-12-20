@@ -150,6 +150,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt("pad_tint", 0xFF7BE33A.toInt())
         set(value) = prefs.edit().putInt("pad_tint", value).apply()
 
+    /** Which layout the on-screen pad starts from. */
+    var padPreset: String
+        get() = prefs.getString("pad_preset", TouchPad.Preset.XBOX.name).orEmpty()
+        set(value) = prefs.edit().putString("pad_preset", value).apply()
+
     /** Where the on-screen controls sit, as [TouchPad.encode] writes it. */
     var touchPadLayout: String
         get() = prefs.getString("pad_layout", "").orEmpty()

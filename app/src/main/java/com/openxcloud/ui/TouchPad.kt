@@ -37,6 +37,46 @@ object TouchPad {
 
     fun initial(): Map<String, PadElement> = defaults
 
+    /** Named layouts to start from; the editor then tunes whichever one was picked. */
+    enum class Preset(val labelKey: String) {
+        XBOX("pad.preset.xbox"),
+        COMPACT("pad.preset.compact"),
+        FPS("pad.preset.fps"),
+        RACING("pad.preset.racing"),
+    }
+
+    fun preset(preset: Preset): Map<String, PadElement> = when (preset) {
+        Preset.XBOX -> defaults
+        // Everything pulled towards the edges and smaller, so the picture stays visible.
+        Preset.COMPACT -> defaults.mapValues { (_, e) ->
+            e.copy(
+                x = if (e.x < 0.5f) e.x * 0.82f else 1f - (1f - e.x) * 0.82f,
+                y = if (e.y < 0.5f) e.y * 0.9f else 1f - (1f - e.y) * 0.86f,
+                size = e.size * 0.85f,
+            )
+        }
+        // Thumbs take the sticks, the face buttons sit high and the D-pad moves out of the way.
+        Preset.FPS -> defaults + mapOf(
+            "LSTICK" to PadElement("LSTICK", 0.175f, 0.760f, 1.12f),
+            "RSTICK" to PadElement("RSTICK", 0.825f, 0.760f, 1.12f),
+            "ABXY" to PadElement("ABXY", 0.865f, 0.330f, 1.10f),
+            "DPAD" to PadElement("DPAD", 0.130f, 0.330f, 0.85f),
+            "L3" to PadElement("L3", 0.175f, 0.920f, 1f),
+            "R3" to PadElement("R3", 0.825f, 0.920f, 1f),
+        )
+        // Steering lives on the left stick, pedals under the triggers, and little else is needed.
+        Preset.RACING -> defaults + mapOf(
+            "LT" to PadElement("LT", 0.135f, 0.060f, 1.25f),
+            "RT" to PadElement("RT", 0.865f, 0.060f, 1.25f),
+            "LB" to PadElement("LB", 0.300f, 0.070f, 0.9f),
+            "RB" to PadElement("RB", 0.700f, 0.070f, 0.9f),
+            "LSTICK" to PadElement("LSTICK", 0.185f, 0.760f, 1.15f),
+            "RSTICK" to PadElement("RSTICK", 0.860f, 0.760f, 0.9f),
+            "ABXY" to PadElement("ABXY", 0.870f, 0.420f, 1.1f),
+            "DPAD" to PadElement("DPAD", 0.120f, 0.400f, 0.7f),
+        )
+    }
+
     /** Reads a saved layout, filling in any control the saved one does not carry. */
     fun decode(raw: String?): Map<String, PadElement> {
         if (raw.isNullOrBlank()) return defaults
