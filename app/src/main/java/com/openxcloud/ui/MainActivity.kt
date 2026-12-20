@@ -286,12 +286,9 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(10) }
         }
         topBar.addView(
-            ImageButton(this).apply {
-                setImageResource(R.drawable.ic_logo)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            LogoView(this).apply {
                 setBackgroundColor(Color.TRANSPARENT)
-                setPadding(0, 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(dp(58), dp(40))
+                layoutParams = LinearLayout.LayoutParams(dp(64), dp(44))
                 setOnClickListener { toggleAppMenu(true) }
             },
         )
