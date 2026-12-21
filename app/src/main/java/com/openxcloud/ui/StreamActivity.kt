@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -60,6 +61,9 @@ import java.util.Locale
  */
 class StreamActivity : AppCompatActivity() {
     companion object {
+        /** A stick has to be pushed this far before it counts as a press of the D-pad. */
+        private const val STICK_THRESHOLD = 0.55f
+
         private const val TAG = "XCloudStream"
         const val EXTRA_HOST = "host"
         const val EXTRA_FALLBACK_HOST = "fallback_host"
@@ -120,6 +124,14 @@ class StreamActivity : AppCompatActivity() {
     private var language = AppLanguage.ENGLISH
     private var fit = StreamFit.FIT
     private var exiting = false
+
+    /** True once the session is delivering media; before that there is no frame to wait for. */
+    @Volatile
+    private var streamConnected = false
+
+    /** The direction the left stick was last pushed, so a held stick moves focus once. */
+    private var stickDirection = 0
+
     private var productId = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -223,6 +235,16 @@ class StreamActivity : AppCompatActivity() {
             // Belt and braces: if frames are arriving but nothing has been presented a few seconds
             // later, the same fallback. The clock only starts once the stream actually delivers.
             scope.launch {
+                // A cloud session can take half a minute to hand over its first frame. Judging the
+                // compositor before then only proved that the game had not started yet, and sent a
+                // session that was about to work down the GL path — a black screen with no reason
+                // in the log. The clocks below start when the connection does.
+                var waitingForStream = 0L
+                while (!streamConnected && waitingForStream < 180000L && !exiting) {
+                    delay(250)
+                    waitingForStream += 250
+                }
+                if (exiting) return@launch
                 // Give the compositor real frames and real time before judging it: it needs a few
                 // dozen frames and a second or two of presentation before its stats mean anything.
                 var waited = 0L
@@ -282,6 +304,7 @@ class StreamActivity : AppCompatActivity() {
                 Diagnostics.event("blade provisioned after ${System.currentTimeMillis() - started}ms")
                 client.connect(host, gsToken, session.sessionPath)
                 val codec = client.videoCodec.ifBlank { "codec ?" }
+                streamConnected = true
                 Diagnostics.event("webrtc connected after ${System.currentTimeMillis() - started}ms, codec $codec")
                 if (!exiting) {
                     updateStatus(titleName, t("stream.adsNotice"), showSpinner = false)
@@ -334,22 +357,42 @@ class StreamActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (exiting) return true
 
-        if (::confirmOverlay.isInitialized && confirmOverlay.visibility == View.VISIBLE) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
-                dismissQuitPrompt()
-                return true
+        // An open panel owns the controller: nothing of it may reach the game, and every control
+        // in it has to be reachable — the quit prompt included.
+        val panel = visiblePanel()
+        if (panel != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                        val focused = currentFocus
+                        if (focused == null) focusFirstIn(panel) else focused.performClick()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_START -> {
+                        closePanel(panel)
+                        return true
+                    }
+                }
+                val direction = when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                    KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                    KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+                    else -> 0
+                }
+                if (direction != 0) {
+                    moveFocusIn(panel, direction)
+                    return true
+                }
             }
             return true
         }
 
-        if (menuOverlay.visibility == View.VISIBLE) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
-                toggleMenuOverlay()
-                return true
-            }
-            return super.dispatchKeyEvent(event)
+        // Start opens the session panel, which is where the pad, the fit and leaving live.
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+            toggleSessionMenu()
+            return true
         }
-
         // Physical gamepad keys go straight to xCloud (including B button, which Android maps to BACK if unhandled)
         if (inputHandler.isGamepadSource(event.source) && inputHandler.onKeyEvent(event)) {
             return true
@@ -363,7 +406,32 @@ class StreamActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (!exiting && menuOverlay.visibility != View.VISIBLE && inputHandler.onGenericMotionEvent(event)) {
+        val panel = if (exiting) null else visiblePanel()
+        if (panel != null) {
+            // The left stick walks an open panel instead of the game.
+            if (event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK &&
+                event.action == MotionEvent.ACTION_MOVE
+            ) {
+                val x = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+                    .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
+                val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+                    .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+                val direction = when {
+                    x <= -STICK_THRESHOLD -> View.FOCUS_LEFT
+                    x >= STICK_THRESHOLD -> View.FOCUS_RIGHT
+                    y <= -STICK_THRESHOLD -> View.FOCUS_UP
+                    y >= STICK_THRESHOLD -> View.FOCUS_DOWN
+                    else -> 0
+                }
+                if (direction != stickDirection) {
+                    stickDirection = direction
+                    if (direction != 0) moveFocusIn(panel, direction)
+                }
+                if (direction != 0) return true
+            }
+            return super.dispatchGenericMotionEvent(event)
+        }
+        if (!exiting && inputHandler.onGenericMotionEvent(event)) {
             return true
         }
         return super.dispatchGenericMotionEvent(event)
@@ -397,7 +465,7 @@ class StreamActivity : AppCompatActivity() {
         confirmOverlay.addView(buildQuitPrompt())
         confirmOverlay.visibility = View.VISIBLE
         raiseChrome()
-        confirmOverlay.requestFocus()
+        confirmOverlay.post { focusFirstIn(confirmOverlay) }
     }
 
     private fun dismissQuitPrompt() {
@@ -951,6 +1019,113 @@ class StreamActivity : AppCompatActivity() {
         manager.registerInputDeviceListener(padListener, Handler(Looper.getMainLooper()))
     }
 
+    /** The panel the person is looking at, if any, in the order they stack. */
+    private fun visiblePanel(): ViewGroup? = when {
+        ::confirmOverlay.isInitialized && confirmOverlay.visibility == View.VISIBLE -> confirmOverlay
+        ::sessionMenuOverlay.isInitialized && sessionMenuOverlay.visibility == View.VISIBLE ->
+            sessionMenuOverlay
+        ::menuOverlay.isInitialized && menuOverlay.visibility == View.VISIBLE -> menuOverlay
+        else -> null
+    }
+
+    private fun closePanel(panel: ViewGroup) {
+        when (panel) {
+            confirmOverlay -> dismissQuitPrompt()
+            sessionMenuOverlay -> sessionMenuOverlay.visibility = View.GONE
+            else -> toggleMenuOverlay()
+        }
+    }
+
+    private fun focusFirstIn(group: ViewGroup?): Boolean {
+        if (group == null) return false
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.isFocusable && child.requestFocus()) return true
+            if (child is ViewGroup && focusFirstIn(child)) return true
+        }
+        return false
+    }
+
+    private fun collectFocusables(group: ViewGroup, out: MutableList<View> = mutableListOf()): List<View> {
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.isFocusable && child.isShown) out.add(child)
+            if (child is ViewGroup) collectFocusables(child, out)
+        }
+        return out
+    }
+
+    private fun screenRect(view: View): Rect {
+        val point = IntArray(2)
+        view.getLocationOnScreen(point)
+        return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+    }
+
+    /** The nearest control in [direction], so a D-pad never gets stuck on one cell. */
+    private fun moveFocusIn(panel: ViewGroup, direction: Int) {
+        val from = currentFocus
+        if (from == null) {
+            focusFirstIn(panel)
+            return
+        }
+        val here = screenRect(from)
+        val there = Rect()
+        var best: View? = null
+        var bestScore = Int.MAX_VALUE
+        for (candidate in collectFocusables(panel)) {
+            if (candidate === from || !candidate.isEnabled) continue
+            there.set(screenRect(candidate))
+            val along: Int
+            val aside: Int
+            when (direction) {
+                View.FOCUS_UP -> {
+                    if (there.bottom > here.top) continue
+                    along = here.top - there.bottom
+                    aside = kotlin.math.abs(there.centerX() - here.centerX())
+                }
+                View.FOCUS_DOWN -> {
+                    if (there.top < here.bottom) continue
+                    along = there.top - here.bottom
+                    aside = kotlin.math.abs(there.centerX() - here.centerX())
+                }
+                View.FOCUS_LEFT -> {
+                    if (there.right > here.left) continue
+                    along = here.left - there.right
+                    aside = kotlin.math.abs(there.centerY() - here.centerY())
+                }
+                else -> {
+                    if (there.left < here.right) continue
+                    along = there.left - here.right
+                    aside = kotlin.math.abs(there.centerY() - here.centerY())
+                }
+            }
+            val horizontal = direction == View.FOCUS_UP || direction == View.FOCUS_DOWN
+            val overlap = if (horizontal) {
+                minOf(here.right, there.right) - maxOf(here.left, there.left)
+            } else {
+                minOf(here.bottom, there.bottom) - maxOf(here.top, there.top)
+            }
+            val score = (if (overlap > 0) 0 else 10_000_000) + along * 100 + aside
+            if (score < bestScore) {
+                bestScore = score
+                best = candidate
+            }
+        }
+        val next = best ?: return
+        if (!next.requestFocus(direction)) next.requestFocusFromTouch()
+        next.parent?.let { parent ->
+            if (parent is View) {
+                parent.requestChildRectangleOnScreen(
+                    next,
+                    Rect(0, 0, next.width, next.height),
+                    true,
+                )
+            }
+        }
+    }
+
     /** Back to the GL renderer, with its window shown again, if the compositor cannot present. */
     private var fellBackToGl = false
 
@@ -1063,7 +1238,10 @@ class StreamActivity : AppCompatActivity() {
         rebuildSessionMenu()
         val show = sessionMenuOverlay.visibility != View.VISIBLE
         sessionMenuOverlay.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) raiseChrome()
+        if (show) {
+            raiseChrome()
+            sessionMenuOverlay.post { focusFirstIn(sessionMenuOverlay) }
+        }
     }
 
     /**
@@ -1305,6 +1483,17 @@ class StreamActivity : AppCompatActivity() {
                     )
                 },
             )
+            isFocusable = true
+            setOnFocusChangeListener { v, hasFocus ->
+                v.background = if (hasFocus) {
+                    GradientDrawable().apply {
+                        cornerRadius = dp(10).toFloat()
+                        setStroke(dp(2), Skin.color("#7BE33A"))
+                    }
+                } else {
+                    null
+                }
+            }
             setOnClickListener { onClick() }
         }
 
@@ -1349,6 +1538,26 @@ class StreamActivity : AppCompatActivity() {
                             rightMargin = dp(4)
                         }
                         isClickable = true
+                        isFocusable = true
+                        setOnFocusChangeListener { v, hasFocus ->
+                            if (hasFocus) {
+                                v.scaleX = 1f
+                                v.background = GradientDrawable().apply {
+                                    cornerRadius = dp(10).toFloat()
+                                    setColor(Skin.color("#14261A"))
+                                    setStroke(dp(2), Skin.color("#7BE33A"))
+                                }
+                            } else {
+                                v.background = GradientDrawable().apply {
+                                    cornerRadius = dp(10).toFloat()
+                                    setColor(Skin.color(if (fit == mode) "#14261A" else "#1A2233"))
+                                    setStroke(
+                                        dp(if (fit == mode) 2 else 1),
+                                        Skin.color(if (fit == mode) "#7BE33A" else "#334155"),
+                                    )
+                                }
+                            }
+                        }
                         setOnClickListener {
                             fit = mode
                             applyVideoFit()
@@ -1365,8 +1574,19 @@ class StreamActivity : AppCompatActivity() {
             text = if (active) "\u2713  $label" else "     $label"
             textSize = 13f
             setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
             isClickable = true
+            isFocusable = true
+            setOnFocusChangeListener { v, hasFocus ->
+                v.background = if (hasFocus) {
+                    GradientDrawable().apply {
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(2), Skin.color("#7BE33A"))
+                    }
+                } else {
+                    null
+                }
+            }
             setOnClickListener { onClick() }
         }
 
