@@ -118,6 +118,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var settingsOverlay: FrameLayout
 
+    private lateinit var exitOverlay: FrameLayout
+
     /** The settings list itself, so a rebuild can be put back where it was. */
     private var settingsScroll: ScrollView? = null
 
@@ -168,6 +170,9 @@ class MainActivity : AppCompatActivity() {
 
         /** A stick has to be pushed this far before it counts as a press of the D-pad. */
         private const val STICK_THRESHOLD = 0.55f
+
+        /** What a control that does not line up with the focused one costs, so rows stay a column. */
+        private const val LINED_UP_PENALTY = 10_000_000
 
         /** Region prefixes the server picker walks, in order. */
     }
@@ -251,10 +256,13 @@ class MainActivity : AppCompatActivity() {
             ::signInOverlay.isInitialized && signInOverlay.visibility == View.VISIBLE -> {
                 setOverlayShown(signInOverlay, false)
             }
+            ::exitOverlay.isInitialized && exitOverlay.visibility == View.VISIBLE -> {
+                toggleExitConfirm(false)
+            }
             ::searchRow.isInitialized && searchRow.visibility == View.VISIBLE -> {
                 toggleSearch()
             }
-            else -> moveTaskToBack(true)
+            else -> toggleExitConfirm(true)
         }
     }
 
@@ -532,6 +540,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildLanguageOverlay())
         root.addView(buildFitOverlay())
         root.addView(buildUpdateOverlay())
+        root.addView(buildExitOverlay())
         root.addView(buildAppMenuOverlay())
         root.addView(buildGameMenuOverlay())
         setContentView(root)
@@ -1205,6 +1214,75 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------------------------------------------------------- app menu
+
+    /** Leaving the app is a decision, not a side effect of pressing B twice. */
+    private fun buildExitOverlay(): FrameLayout {
+        exitOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Skin.color("#EE04070C"))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(edge(), dp(24), edge(), dp(24))
+        }
+        val cardWidth = minOf(resources.displayMetrics.widthPixels - 2 * edge() - dp(10), dp(460))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBackground(focused = false, fill = "#0C121B", strokeColor = "#1F7A3A")
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+            layoutParams = LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        card.addView(
+            TextView(this).apply {
+                text = t("exit.title")
+                textSize = 18f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Skin.color("#F1F5F9"))
+                gravity = Gravity.CENTER
+            },
+        )
+        card.addView(
+            makePill(t("exit.yes")) {
+                toggleExitConfirm(false)
+                finishAffinity()
+            }.apply { layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(16) } },
+        )
+        card.addView(
+            makePill(t("exit.no")) { toggleExitConfirm(false) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(6) }
+            },
+        )
+        column.addView(card)
+        scroll.addView(column)
+        exitOverlay.addView(scroll)
+        return exitOverlay
+    }
+
+    private fun toggleExitConfirm(open: Boolean) {
+        if (open) {
+            if (!::exitOverlay.isInitialized) return
+            setOverlayShown(exitOverlay, true)
+            exitOverlay.post { focusFirstIn(exitOverlay) }
+        } else if (::exitOverlay.isInitialized) {
+            setOverlayShown(exitOverlay, false)
+        }
+    }
 
     private fun buildAppMenuOverlay(): FrameLayout {
         appMenuOverlay = FrameLayout(this).apply {
@@ -2028,6 +2106,7 @@ class MainActivity : AppCompatActivity() {
         if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
         if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
         if (::signInOverlay.isInitialized) signInOverlay else null,
+        if (::exitOverlay.isInitialized) exitOverlay else null,
     )
 
     private fun refreshBackdropBlur() {
@@ -2897,8 +2976,17 @@ class MainActivity : AppCompatActivity() {
                     aside = kotlin.math.abs(there.centerY() - here.centerY())
                 }
             }
-            // Straight ahead wins over a diagonal neighbour, and a column stays a column.
-            val score = along + aside * 3
+            // Straight ahead wins over a diagonal neighbour, and a column stays a column: a
+            // control that lines up with this one always beats one that is only closer as the crow
+            // flies, which is what sent the focus from the back arrow to the close pill at the foot.
+            val horizontal = direction == View.FOCUS_UP || direction == View.FOCUS_DOWN
+            val overlap = if (horizontal) {
+                minOf(here.right, there.right) - maxOf(here.left, there.left)
+            } else {
+                minOf(here.bottom, there.bottom) - maxOf(here.top, there.top)
+            }
+            val lined = if (overlap > 0) 0 else LINED_UP_PENALTY
+            val score = lined + along * 100 + aside
             if (score < bestScore) {
                 bestScore = score
                 best = candidate
@@ -3162,8 +3250,6 @@ class MainActivity : AppCompatActivity() {
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
-                holder.card.scaleX = if (hasFocus) 1.03f else 1.0f
-                holder.card.scaleY = if (hasFocus) 1.03f else 1.0f
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,

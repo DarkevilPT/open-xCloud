@@ -6307,6 +6307,156 @@ object Strings {
             ),
         )
     }
+    /** Leaving the app asks first, whatever asked: a second B must not be an exit. */
+    private val exitWords: Map<String, Map<String, String>> by lazy {
+        mapOf(
+            "en" to mapOf(
+                "exit.title" to "Leave open-xCloud?",
+                "exit.yes" to "Leave",
+                "exit.no" to "Stay",
+            ),
+            "pt-BR" to mapOf(
+                "exit.title" to "Sair do open-xCloud?",
+                "exit.yes" to "Sair",
+                "exit.no" to "Ficar",
+            ),
+            "pt-PT" to mapOf(
+                "exit.title" to "Sair do open-xCloud?",
+                "exit.yes" to "Sair",
+                "exit.no" to "Ficar",
+            ),
+            "es-ES" to mapOf(
+                "exit.title" to "¿Salir de open-xCloud?",
+                "exit.yes" to "Salir",
+                "exit.no" to "Quedarme",
+            ),
+            "es-MX" to mapOf(
+                "exit.title" to "¿Salir de open-xCloud?",
+                "exit.yes" to "Salir",
+                "exit.no" to "Quedarme",
+            ),
+            "fr" to mapOf(
+                "exit.title" to "Quitter open-xCloud ?",
+                "exit.yes" to "Quitter",
+                "exit.no" to "Rester",
+            ),
+            "de" to mapOf(
+                "exit.title" to "open-xCloud verlassen?",
+                "exit.yes" to "Verlassen",
+                "exit.no" to "Bleiben",
+            ),
+            "it" to mapOf(
+                "exit.title" to "Uscire da open-xCloud?",
+                "exit.yes" to "Esci",
+                "exit.no" to "Resta",
+            ),
+            "nl" to mapOf(
+                "exit.title" to "open-xCloud verlaten?",
+                "exit.yes" to "Verlaten",
+                "exit.no" to "Blijven",
+            ),
+            "da" to mapOf(
+                "exit.title" to "Forlad open-xCloud?",
+                "exit.yes" to "Forlad",
+                "exit.no" to "Bliv",
+            ),
+            "nb" to mapOf(
+                "exit.title" to "Forlate open-xCloud?",
+                "exit.yes" to "Forlat",
+                "exit.no" to "Bli",
+            ),
+            "sv" to mapOf(
+                "exit.title" to "Lämna open-xCloud?",
+                "exit.yes" to "Lämna",
+                "exit.no" to "Stanna",
+            ),
+            "fi" to mapOf(
+                "exit.title" to "Poistu open-xCloudista?",
+                "exit.yes" to "Poistu",
+                "exit.no" to "Jää",
+            ),
+            "pl" to mapOf(
+                "exit.title" to "Wyjść z open-xCloud?",
+                "exit.yes" to "Wyjdź",
+                "exit.no" to "Zostań",
+            ),
+            "cs" to mapOf(
+                "exit.title" to "Opustit open-xCloud?",
+                "exit.yes" to "Odejít",
+                "exit.no" to "Zůstat",
+            ),
+            "sk" to mapOf(
+                "exit.title" to "Opustiť open-xCloud?",
+                "exit.yes" to "Odísť",
+                "exit.no" to "Zostať",
+            ),
+            "hu" to mapOf(
+                "exit.title" to "Kilépsz az open-xCloudból?",
+                "exit.yes" to "Kilépés",
+                "exit.no" to "Maradok",
+            ),
+            "ro" to mapOf(
+                "exit.title" to "Părăsești open-xCloud?",
+                "exit.yes" to "Părăsește",
+                "exit.no" to "Rămâi",
+            ),
+            "bg" to mapOf(
+                "exit.title" to "Да излезеш от open-xCloud?",
+                "exit.yes" to "Излез",
+                "exit.no" to "Остани",
+            ),
+            "hr" to mapOf(
+                "exit.title" to "Napustiti open-xCloud?",
+                "exit.yes" to "Napusti",
+                "exit.no" to "Ostani",
+            ),
+            "el" to mapOf(
+                "exit.title" to "Έξοδος από το open-xCloud;",
+                "exit.yes" to "Έξοδος",
+                "exit.no" to "Παραμονή",
+            ),
+            "ru" to mapOf(
+                "exit.title" to "Выйти из open-xCloud?",
+                "exit.yes" to "Выйти",
+                "exit.no" to "Остаться",
+            ),
+            "uk" to mapOf(
+                "exit.title" to "Вийти з open-xCloud?",
+                "exit.yes" to "Вийти",
+                "exit.no" to "Залишитись",
+            ),
+            "tr" to mapOf(
+                "exit.title" to "open-xCloud'dan çıkılsın mı?",
+                "exit.yes" to "Çık",
+                "exit.no" to "Kal",
+            ),
+            "ja" to mapOf(
+                "exit.title" to "open-xCloud を終了しますか？",
+                "exit.yes" to "終了",
+                "exit.no" to "キャンセル",
+            ),
+            "ko" to mapOf(
+                "exit.title" to "open-xCloud를 종료할까요?",
+                "exit.yes" to "종료",
+                "exit.no" to "취소",
+            ),
+            "zh-Hans" to mapOf(
+                "exit.title" to "要退出 open-xCloud 吗？",
+                "exit.yes" to "退出",
+                "exit.no" to "留下",
+            ),
+            "zh-Hant" to mapOf(
+                "exit.title" to "要離開 open-xCloud 嗎？",
+                "exit.yes" to "離開",
+                "exit.no" to "留低",
+            ),
+            "ar" to mapOf(
+                "exit.title" to "مغادرة open-xCloud؟",
+                "exit.yes" to "مغادرة",
+                "exit.no" to "البقاء",
+            ),
+        )
+    }
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
         table + (updateWords[tag] ?: updateWords.getValue("en")) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
@@ -6314,7 +6464,8 @@ object Strings {
             (statusWords[tag] ?: statusWords.getValue("en")) +
             (refusalWords[tag] ?: refusalWords.getValue("en")) +
             (bypassWords[tag] ?: bypassWords.getValue("en")) +
-            (padWords[tag] ?: padWords.getValue("en"))
+            (padWords[tag] ?: padWords.getValue("en")) +
+            (exitWords[tag] ?: exitWords.getValue("en"))
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()
