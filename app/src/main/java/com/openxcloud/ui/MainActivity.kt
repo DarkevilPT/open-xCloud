@@ -3053,10 +3053,7 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
                 else -> 0
             }
-            // The D-pad walks the shell itself. Handing it to the window only works once something
-            // already has the focus, which is why the first press did nothing until the stick had
-            // been used.
-            if (direction != 0) {
+            if (direction != 0 && openOverlays().any { it.visibility == View.VISIBLE }) {
                 moveFocus(direction)
                 return true
             }
