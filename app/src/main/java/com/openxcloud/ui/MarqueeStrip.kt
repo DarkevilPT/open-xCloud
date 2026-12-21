@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.AttributeSet
@@ -44,6 +45,7 @@ class MarqueeStrip @JvmOverloads constructor(
     var onLineChanged: ((String) -> Unit)? = null
 
     private val box = RectF()
+    private val clipPath = Path()
     private var animator: ValueAnimator? = null
     private var text = ""
     private var lines: List<String> = emptyList()
@@ -73,17 +75,19 @@ class MarqueeStrip @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val radius = height / 2f
-        box.set(0f, 0f, width.toFloat(), height.toFloat())
+        val half = edgePaint.strokeWidth / 2f
+        box.set(half, half, width - half, height - half)
+        val radius = box.height() / 2f
         canvas.drawRoundRect(box, radius, radius, backgroundPaint)
         canvas.drawRoundRect(box, radius, radius, edgePaint)
         if (text.isEmpty()) return
 
-        // Centre on the font's own metrics, which is the middle of the glyphs rather than the
-        // middle of the view the text would have been measured into.
+        // Centre on the font's own metrics and clip to the rounded pill contour.
         val baseline = height / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
+        clipPath.reset()
+        clipPath.addRoundRect(box, radius, radius, Path.Direction.CW)
         canvas.save()
-        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.clipPath(clipPath)
         canvas.drawText(text, offsetX, baseline, textPaint)
         canvas.restore()
     }

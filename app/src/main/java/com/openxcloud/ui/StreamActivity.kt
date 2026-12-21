@@ -1484,10 +1484,12 @@ class StreamActivity : AppCompatActivity() {
                 },
             )
             isFocusable = true
+            defaultFocusHighlightEnabled = false
             setOnFocusChangeListener { v, hasFocus ->
                 v.background = if (hasFocus) {
                     GradientDrawable().apply {
-                        cornerRadius = dp(10).toFloat()
+                        cornerRadius = dp(Skin.corner(10)).toFloat()
+                        setColor(Skin.color("#14261A"))
                         setStroke(dp(2), Skin.color("#7BE33A"))
                     }
                 } else {
@@ -1539,6 +1541,7 @@ class StreamActivity : AppCompatActivity() {
                         }
                         isClickable = true
                         isFocusable = true
+                        defaultFocusHighlightEnabled = false
                         setOnFocusChangeListener { v, hasFocus ->
                             if (hasFocus) {
                                 v.scaleX = 1f
@@ -1574,9 +1577,10 @@ class StreamActivity : AppCompatActivity() {
             text = if (active) "\u2713  $label" else "     $label"
             textSize = 13f
             setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
-            setPadding(dp(4), dp(6), dp(4), dp(6))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             isClickable = true
             isFocusable = true
+            defaultFocusHighlightEnabled = false
             setOnFocusChangeListener { v, hasFocus ->
                 v.background = if (hasFocus) {
                     GradientDrawable().apply {
@@ -1726,7 +1730,7 @@ class StreamActivity : AppCompatActivity() {
         val normalStroke = if (destructive) "#4C1D24" else "#334155"
 
         fun bg(focused: Boolean) = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
+            cornerRadius = dp(Skin.corner(12)).toFloat()
             setColor(Skin.color(if (focused) focusBg else normalBg))
             setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) focusStroke else normalStroke))
         }
@@ -1734,6 +1738,8 @@ class StreamActivity : AppCompatActivity() {
         return Button(this).apply {
             text = label
             isAllCaps = false
+            stateListAnimator = null
+            defaultFocusHighlightEnabled = false
             textSize = 14.5f
             setTextColor(Skin.color(if (destructive) "#FCA5A5" else "#F8FAFC"))
             background = bg(false)

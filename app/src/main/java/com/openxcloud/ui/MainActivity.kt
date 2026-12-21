@@ -335,9 +335,10 @@ class MainActivity : AppCompatActivity() {
         tabsBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = cardBackground(focused = false, fill = "#14203A")
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            background = cardBackground(focused = false, fill = "#14203A", radiusDp = 22)
+            clipToOutline = true
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                 leftMargin = dp(12)
                 rightMargin = dp(12)
             }
@@ -387,11 +388,12 @@ class MainActivity : AppCompatActivity() {
             textSize = 14f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            background = cardBackground(focused = false, fill = "#121A2B")
+            defaultFocusHighlightEnabled = false
+            background = cardBackground(focused = false, fill = "#121A2B", radiusDp = 20)
             setPadding(dp(18), dp(10), dp(18), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnFocusChangeListener { v, hasFocus ->
-                v.background = cardBackground(focused = hasFocus, fill = "#121A2B")
+                v.background = cardBackground(focused = hasFocus, fill = "#121A2B", radiusDp = 20)
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -583,8 +585,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleSearchIcon(active: Boolean) {
-        searchToggleBtn.alpha = if (active) 1f else 0.85f
-        searchToggleBtn.background = cardBackground(focused = active, fill = "#14203A")
+        searchToggleBtn.alpha = if (active) 1f else 0.9f
+        searchToggleBtn.background = circleBackground(
+            focused = active || searchToggleBtn.hasFocus(),
+            fill = "#14203A",
+        )
     }
 
     private fun makeTab(label: String, mode: LibraryFilterMode): TextView = TextView(this).apply {
@@ -593,9 +598,10 @@ class MainActivity : AppCompatActivity() {
         gravity = Gravity.CENTER
         setTypeface(null, Typeface.BOLD)
         letterSpacing = 0.06f
-        setPadding(dp(6), dp(8), dp(6), dp(8))
+        setPadding(dp(6), dp(6), dp(6), dp(6))
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
         isFocusable = true
+        defaultFocusHighlightEnabled = false
         setOnFocusChangeListener { _, _ -> updateTabs() }
         setOnClickListener {
             filterMode = mode
@@ -643,16 +649,22 @@ class MainActivity : AppCompatActivity() {
     private fun updateTabs() {
         for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
-            val tint = Skin.color(if (active) "#FFFFFF" else "#8C97AC")
+            val focused = view.hasFocus()
+            val tint = Skin.color(if (active || focused) "#FFFFFF" else "#8C97AC")
             view.setTextColor(tint)
             view.compoundDrawableTintList = ColorStateList.valueOf(tint)
             view.background = when {
+                active && focused -> GradientDrawable().apply {
+                    cornerRadius = dp(18).toFloat()
+                    setColor(Skin.color("#1F3357"))
+                    setStroke(dp(2), Skin.color("#7BE33A"))
+                }
                 active -> GradientDrawable().apply {
-                    cornerRadius = dp(20).toFloat()
+                    cornerRadius = dp(18).toFloat()
                     setColor(Skin.color("#1F3357"))
                 }
-                view.hasFocus() -> GradientDrawable().apply {
-                    cornerRadius = dp(20).toFloat()
+                focused -> GradientDrawable().apply {
+                    cornerRadius = dp(18).toFloat()
                     setColor(Skin.color("#14203A"))
                     setStroke(dp(2), Skin.color("#7BE33A"))
                 }
@@ -665,11 +677,16 @@ class MainActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(4), dp(2), dp(4))
+            setPadding(dp(6), dp(4), dp(8), dp(4))
             isClickable = true
             isFocusable = true
+            defaultFocusHighlightEnabled = false
             setOnFocusChangeListener { v, hasFocus ->
-                v.background = if (hasFocus) cardBackground(focused = true, fill = "#121A2B") else null
+                v.background = if (hasFocus) {
+                    cardBackground(focused = true, fill = "#121A2B", radiusDp = 18)
+                } else {
+                    null
+                }
             }
             setOnClickListener { onClick() }
             addView(
@@ -710,11 +727,29 @@ class MainActivity : AppCompatActivity() {
     private fun circularButton(iconRes: Int, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
         setImageResource(iconRes)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
-        setBackgroundColor(Color.TRANSPARENT)
-        background = cardBackground(focused = false, fill = "#14203A")
+        background = circleBackground(focused = false, fill = "#14203A")
+        clipToOutline = true
         setPadding(dp(11), dp(11), dp(11), dp(11))
         layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(8) }
-        focusableCard(this, "#14203A")
+        isFocusable = true
+        isFocusableInTouchMode = false
+        defaultFocusHighlightEnabled = false
+        setOnFocusChangeListener { v, hasFocus ->
+            if (v === accountBtn && sessionAuth != null && !authRepo.gamerpic().isNullOrBlank()) {
+                v.foreground = if (hasFocus) {
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(2), Skin.color("#7BE33A"))
+                    }
+                } else {
+                    null
+                }
+            } else {
+                v.foreground = null
+                v.background = circleBackground(focused = hasFocus, fill = "#14203A")
+            }
+        }
         setOnClickListener { onClick() }
     }
 
@@ -1351,6 +1386,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) }
+            focusableCard(this, "#111A26")
             addView(
                 TextView(this@MainActivity).apply {
                     text = title
@@ -1506,13 +1542,14 @@ class MainActivity : AppCompatActivity() {
                         val active = id == selected
                         text = optionLabel
                         textSize = 14f
-                        setPadding(dp(2), dp(10), dp(2), dp(10))
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
                         setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
                         isClickable = true
                         isFocusable = true
+                        defaultFocusHighlightEnabled = false
                         setOnFocusChangeListener { v, hasFocus ->
                             v.background = if (hasFocus) {
-                                cardBackground(focused = true, fill = "#111A26")
+                                cardBackground(focused = true, fill = "#111A26", radiusDp = 10)
                             } else {
                                 null
                             }
@@ -2127,14 +2164,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun overlayBackButton(onClick: () -> Unit): TextView = TextView(this).apply {
         text = "\u2190"
-        textSize = 20f
+        textSize = 19f
         gravity = Gravity.CENTER
         setTextColor(Skin.color("#E9EFF7"))
-        background = cardBackground(focused = false, fill = "#14203A")
-        setPadding(dp(8), dp(4), dp(8), dp(4))
-        layoutParams = LinearLayout.LayoutParams(dp(46), dp(40))
+        background = circleBackground(focused = false, fill = "#14203A")
+        clipToOutline = true
+        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         isClickable = true
-        focusableCard(this, "#14203A")
+        isFocusable = true
+        isFocusableInTouchMode = false
+        defaultFocusHighlightEnabled = false
+        setOnFocusChangeListener { v, hasFocus ->
+            v.background = circleBackground(focused = hasFocus, fill = "#14203A")
+        }
         setOnClickListener { onClick() }
     }
 
@@ -2296,7 +2338,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(10).toFloat()
+                    cornerRadius = dp(Skin.corner(10)).toFloat()
                     setColor(Skin.color("#121A2B"))
                     setStroke(dp(1), Skin.color("#334155"))
                 }
@@ -2327,13 +2369,10 @@ class MainActivity : AppCompatActivity() {
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(Skin.color("#C6D0DC"))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(Skin.color("#1A2233"))
-        }
-        layoutParams = LinearLayout.LayoutParams(dp(34), dp(44))
+        background = cardBackground(focused = false, fill = "#1A2233", strokeColor = "#334155", radiusDp = 12)
+        layoutParams = LinearLayout.LayoutParams(dp(36), dp(44))
         isClickable = true
-        focusableCard(this, "#1A2233", "#334155")
+        focusableCard(this, "#1A2233", "#334155", radiusDp = 12)
         setOnClickListener { onClick() }
     }
 
@@ -2636,8 +2675,9 @@ class MainActivity : AppCompatActivity() {
             CoverImageLoader.load(scope, accountBtn, pic)
             return
         }
-        accountBtn.clipToOutline = false
-        accountBtn.background = cardBackground(focused = false, fill = "#14203A")
+        accountBtn.foreground = null
+        accountBtn.clipToOutline = true
+        accountBtn.background = circleBackground(focused = accountBtn.hasFocus(), fill = "#14203A")
         accountBtn.scaleType = ImageView.ScaleType.CENTER_INSIDE
         accountBtn.setPadding(dp(11), dp(11), dp(11), dp(11))
         // Signed in without a picture yet: the Xbox mark. Signed out: who are you.
@@ -2831,30 +2871,41 @@ class MainActivity : AppCompatActivity() {
         isAllCaps = false
         minWidth = 0
         minHeight = 0
+        stateListAnimator = null
+        defaultFocusHighlightEnabled = false
         setTextColor(Skin.color("#E9EFF7"))
-        background = cardBackground(focused = false, fill = "#111A26")
-        setPadding(dp(14), dp(9), dp(14), dp(9))
+        background = cardBackground(focused = false, fill = "#111A26", radiusDp = 20)
+        setPadding(dp(16), dp(9), dp(16), dp(9))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { leftMargin = dp(6) }
         setOnFocusChangeListener { v, hasFocus ->
-            v.background = cardBackground(focused = hasFocus, fill = "#111A26")
+            v.background = cardBackground(focused = hasFocus, fill = "#111A26", radiusDp = 20)
         }
         setOnClickListener { onClick() }
     }
 
     /**
-     * Makes a shell control reachable with a controller and shows where the focus is: a green ring
-     * and a small lift, so a pad-only session can always see what A would press.
+     * Makes a shell control reachable with a controller and shows where the focus is with a crisp
+     * rounded border — never Android's rectangular default focus highlight.
      */
-    private fun focusableCard(view: View, fill: String, strokeColor: String = "#1B2431") {
-        // Focusable, but not in touch mode: a thumb press has to press, not light the ring up and
-        // make the person press twice. Only a controller walks the focus.
+    private fun focusableCard(
+        view: View,
+        fill: String,
+        strokeColor: String = "#1B2431",
+        radiusDp: Int = 14,
+    ) {
         view.isFocusable = true
         view.isFocusableInTouchMode = false
+        view.defaultFocusHighlightEnabled = false
         view.setOnFocusChangeListener { v, hasFocus ->
-            v.background = cardBackground(focused = hasFocus, fill = fill, strokeColor = strokeColor)
+            v.background = cardBackground(
+                focused = hasFocus,
+                fill = fill,
+                strokeColor = strokeColor,
+                radiusDp = radiusDp,
+            )
             if (hasFocus) {
                 (v.parent as? ViewGroup)?.requestChildRectangleOnScreen(
                     v,
@@ -3088,28 +3139,34 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchGenericMotionEvent(event)
     }
 
+    private fun circleBackground(
+        focused: Boolean,
+        fill: String = "#14203A",
+        strokeColor: String = "#334155",
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Skin.color(if (focused) "#14261A" else fill))
+        setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
+    }
+
     private fun cardBackground(
         focused: Boolean,
         fill: String = "#0F151F",
         strokeColor: String = "#1B2431",
+        radiusDp: Int = 14,
     ): GradientDrawable = GradientDrawable().apply {
+        val r = dp(if (radiusDp >= 18) radiusDp else Skin.corner(radiusDp)).toFloat()
+        cornerRadius = r
         if (Skin.glass) {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            cornerRadius = dp(Skin.corner(14)).toFloat()
             colors = intArrayOf(
                 Skin.color(if (focused) "#14261A" else fill),
-                Skin.color(if (focused) "#24161B" else "#0F151F"),
+                Skin.color(if (focused) "#0D1420" else "#0F151F"),
             )
-            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
-        } else if (Skin.materialYou) {
-            cornerRadius = dp(Skin.corner(14)).toFloat()
-            setColor(Skin.color(if (focused) "#14261A" else fill))
-            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
         } else {
-            cornerRadius = dp(14).toFloat()
             setColor(Skin.color(if (focused) "#14261A" else fill))
-            setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
         }
+        setStroke(dp(if (focused) 2 else 1), Skin.color(if (focused) "#7BE33A" else strokeColor))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -3179,6 +3236,8 @@ class MainActivity : AppCompatActivity() {
                 clipToPadding = false
                 clipToOutline = false
                 isFocusable = true
+                isFocusableInTouchMode = false
+                defaultFocusHighlightEnabled = false
                 isClickable = true
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
