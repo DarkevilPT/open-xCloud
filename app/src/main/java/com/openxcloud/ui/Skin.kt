@@ -274,8 +274,10 @@ object Skin {
         "#E6101624" to "#CC141C2B",
         "#EE0F1522" to "#D91A2334",
         "#CC0B1220" to "#C0111927",
-        "#EE04070C" to "#CC050A14",
-        "#F504070C" to "#D9050A14",
+        // A full-screen panel has to read as a panel: at 85% the artwork behind it came through as
+        // a glare over the rows, so the glass skin keeps only a hint of what is underneath.
+        "#EE04070C" to "#F0050A14",
+        "#F504070C" to "#F7050A14",
         "#6604070C" to "#66050A14",
         "#8804070C" to "#88050A14",
     )
