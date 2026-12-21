@@ -11,6 +11,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -20,6 +21,8 @@ import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -117,6 +120,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The settings list itself, so a rebuild can be put back where it was. */
     private var settingsScroll: ScrollView? = null
+
+    /** The direction the left stick was last pushed, so a held stick moves focus once. */
+    private var stickDirection = 0
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
     /** Collapsed by default: the settings page shows categories, not every row. */
@@ -150,6 +156,16 @@ class MainActivity : AppCompatActivity() {
             "region.westEurope", "region.northEurope", "region.southCentralUs",
         )
         const val REQ_AUDIO = 4101
+
+        /** A stick has to be pushed this far before it counts as a press of the D-pad. */
+        private const val STICK_THRESHOLD = 0.55f
+
+        private val PAD_KEYS = intArrayOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
 
         /** Region prefixes the server picker walks, in order. */
     }
@@ -559,6 +575,9 @@ class MainActivity : AppCompatActivity() {
         letterSpacing = 0.06f
         setPadding(dp(6), dp(8), dp(6), dp(8))
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        isFocusable = true
+        isFocusableInTouchMode = true
+        setOnFocusChangeListener { _, _ -> updateTabs() }
         setOnClickListener {
             filterMode = mode
             updateTabs()
@@ -567,6 +586,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Portrait has no room for two long labels, so the first two tabs become the Xbox glyphs. */
+    /** Shoulder buttons walk the library tabs left and right. */
+    private fun cycleTab(delta: Int) {
+        val modes = LibraryFilterMode.entries
+        val index = modes.indexOf(filterMode).coerceAtLeast(0)
+        filterMode = modes[(index + delta).mod(modes.size)]
+        updateTabs()
+        applyFilter()
+    }
+
     private fun applyTabFaces() {
         if (!::tabAll.isInitialized || !::tabRecent.isInitialized) return
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -599,13 +627,17 @@ class MainActivity : AppCompatActivity() {
             val tint = Skin.color(if (active) "#FFFFFF" else "#8C97AC")
             view.setTextColor(tint)
             view.compoundDrawableTintList = ColorStateList.valueOf(tint)
-            view.background = if (active) {
-                GradientDrawable().apply {
+            view.background = when {
+                active -> GradientDrawable().apply {
                     cornerRadius = dp(20).toFloat()
                     setColor(Skin.color("#1F3357"))
                 }
-            } else {
-                null
+                view.hasFocus() -> GradientDrawable().apply {
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Skin.color("#14203A"))
+                    setStroke(dp(2), Skin.color("#7BE33A"))
+                }
+                else -> null
             }
         }
     }
@@ -616,6 +648,11 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(4), dp(2), dp(4))
             isClickable = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnFocusChangeListener { v, hasFocus ->
+                v.background = if (hasFocus) cardBackground(focused = true, fill = "#121A2B") else null
+            }
             setOnClickListener { onClick() }
             addView(
                 TextView(this@MainActivity).apply {
@@ -659,6 +696,7 @@ class MainActivity : AppCompatActivity() {
         background = cardBackground(focused = false, fill = "#14203A")
         setPadding(dp(11), dp(11), dp(11), dp(11))
         layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(8) }
+        focusableCard(this, "#14203A")
         setOnClickListener { onClick() }
     }
 
@@ -1131,7 +1169,12 @@ class MainActivity : AppCompatActivity() {
             settingsOverlay.removeAllViews()
             steppers.clear()
             settingsOverlay.addView(buildSettingsOverlayContent())
-            settingsScroll?.let { list -> list.post { list.scrollTo(0, keep) } }
+            settingsScroll?.let { list ->
+                list.post {
+                    list.scrollTo(0, keep)
+                    if (currentFocus == null) focusFirstIn(list)
+                }
+            }
         }
         setOverlayShown(settingsOverlay, open)
     }
@@ -1314,6 +1357,12 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(8) }
+        focusableCard(this, "#0D141D")
+        isClickable = true
+        setOnClickListener {
+            expandedSetting = if (expandedSetting == key) null else key
+            toggleSettings(true)
+        }
         addView(
             LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1354,6 +1403,15 @@ class MainActivity : AppCompatActivity() {
                         setPadding(dp(2), dp(10), dp(2), dp(10))
                         setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
                         isClickable = true
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        setOnFocusChangeListener { v, hasFocus ->
+                            v.background = if (hasFocus) {
+                                cardBackground(focused = true, fill = "#111A26")
+                            } else {
+                                null
+                            }
+                        }
                         setOnClickListener {
                             expandedSetting = null
                             onSelect(id)
@@ -1942,6 +2000,7 @@ class MainActivity : AppCompatActivity() {
         setPadding(dp(8), dp(4), dp(8), dp(4))
         layoutParams = LinearLayout.LayoutParams(dp(46), dp(40))
         isClickable = true
+        focusableCard(this, "#14203A")
         setOnClickListener { onClick() }
     }
 
@@ -1971,6 +2030,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(8) }
+            focusableCard(this, "#0D141D")
             if (!iconUrl.isNullOrBlank()) {
                 val avatar = android.widget.ImageView(this@MainActivity).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -2137,6 +2197,7 @@ class MainActivity : AppCompatActivity() {
         }
         layoutParams = LinearLayout.LayoutParams(dp(34), dp(44))
         isClickable = true
+        focusableCard(this, "#1A2233", "#334155")
         setOnClickListener { onClick() }
     }
 
@@ -2177,6 +2238,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) }
+            focusableCard(this, "#0D141D")
             addView(
                 TextView(this@MainActivity).apply {
                     text = label
@@ -2638,6 +2700,136 @@ class MainActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
+    /**
+     * Makes a shell control reachable with a controller and shows where the focus is: a green ring
+     * and a small lift, so a pad-only session can always see what A would press.
+     */
+    private fun focusableCard(view: View, fill: String, strokeColor: String = "#1B2431") {
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        view.setOnFocusChangeListener { v, hasFocus ->
+            v.background = cardBackground(focused = hasFocus, fill = fill, strokeColor = strokeColor)
+            v.animate().scaleX(if (hasFocus) 1.03f else 1f).scaleY(if (hasFocus) 1.03f else 1f)
+                .setDuration(90L).start()
+            if (hasFocus) {
+                (v.parent as? ViewGroup)?.requestChildRectangleOnScreen(
+                    v,
+                    Rect(0, 0, v.width, v.height),
+                    true,
+                )
+            }
+        }
+    }
+
+    /** Focus the first thing a controller can reach inside [group]. */
+    private fun focusFirstIn(group: ViewGroup?): Boolean {
+        if (group == null) return false
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.isFocusable && child.requestFocus()) return true
+            if (child is ViewGroup && focusFirstIn(child)) return true
+        }
+        return false
+    }
+
+    /**
+     * The first press of a controller has to start somewhere: without a focused view Android has
+     * nothing to move from, so the grid (or the open panel) is given the focus first.
+     */
+    private fun ensureFocus() {
+        if (currentFocus != null) return
+        if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) {
+            if (focusFirstIn(settingsScroll)) return
+        }
+        val first = (grid.layoutManager as? GridLayoutManager)?.findViewByPosition(0)
+        if (first != null && first.requestFocus()) return
+        focusFirstIn(window.decorView as? ViewGroup)
+    }
+
+    /** Hands Android a real direction key, so the platform's own focus search does the walking. */
+    private fun sendPadKey(keyCode: Int) {
+        val down = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
+        dispatchKeyEvent(down)
+        dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    /**
+     * A gamepad A is DPAD_CENTER and B is Back on most controllers, but not all of them report
+     * their buttons that way, so the two that matter are mapped by hand. Everything else (the D-pad
+     * and the stick) already walks the focus, and Enter already presses whatever is focused.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The legend under the grid is the controller map, so the pad reaches the same things a
+        // thumb does: X searches, Y opens the settings, and the shoulders walk the tabs.
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_X -> { toggleSearch(); return true }
+                KeyEvent.KEYCODE_BUTTON_Y -> { toggleSettings(true); return true }
+                KeyEvent.KEYCODE_BUTTON_L1 -> { cycleTab(-1); return true }
+                KeyEvent.KEYCODE_BUTTON_R1 -> { cycleTab(1); return true }
+            }
+        }
+        val mapped = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
+            KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
+            KeyEvent.KEYCODE_BUTTON_START -> KeyEvent.KEYCODE_MENU
+            else -> event.keyCode
+        }
+        if (mapped != event.keyCode) {
+            val translated = KeyEvent(
+                event.downTime,
+                event.eventTime,
+                event.action,
+                mapped,
+                0,
+                event.metaState,
+                event.deviceId,
+                event.scanCode,
+            )
+            if (event.action == KeyEvent.ACTION_DOWN && mapped == KeyEvent.KEYCODE_MENU) {
+                toggleSettings(true)
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN && mapped == KeyEvent.KEYCODE_BACK) {
+                onBackPressedDispatcher.onBackPressed()
+                return true
+            }
+            return super.dispatchKeyEvent(translated)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
+            toggleSettings(true)
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in PAD_KEYS) ensureFocus()
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** A left stick is not a D-pad, so its push is turned into one direction key per movement. */
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        val fromPad = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+        if (fromPad && event.action == MotionEvent.ACTION_MOVE) {
+            val typing = currentFocus is EditText
+            val x = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+                .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
+            val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+                .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+            val key = when {
+                x <= -STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_LEFT
+                x >= STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_RIGHT
+                y <= -STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_UP
+                y >= STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_DOWN
+                else -> 0
+            }
+            if (key != stickDirection) {
+                stickDirection = key
+                if (key != 0 && !typing) sendPadKey(key)
+            }
+            if (key != 0) return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     private fun cardBackground(
         focused: Boolean,
         fill: String = "#0F151F",
@@ -2805,6 +2997,13 @@ class MainActivity : AppCompatActivity() {
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
                 holder.card.scaleX = if (hasFocus) 1.03f else 1.0f
                 holder.card.scaleY = if (hasFocus) 1.03f else 1.0f
+                if (hasFocus) {
+                    grid.requestChildRectangleOnScreen(
+                        holder.card,
+                        Rect(0, 0, holder.card.width, holder.card.height),
+                        true,
+                    )
+                }
             }
             holder.card.setOnClickListener { onSelect(item) }
             holder.card.setOnLongClickListener {
