@@ -123,6 +123,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The direction the left stick was last pushed, so a held stick moves focus once. */
     private var stickDirection = 0
+
+    /** What had the focus when a panel opened, so closing it puts the focus back there. */
+    private var overlayToReturnTo: View? = null
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
     /** Collapsed by default: the settings page shows categories, not every row. */
@@ -1956,23 +1959,46 @@ class MainActivity : AppCompatActivity() {
      */
     /** Every show or hide goes through here, so the frosted backdrop can never be left on. */
     private fun setOverlayShown(overlay: View, visible: Boolean) {
+        val wasOpen = overlay.visibility == View.VISIBLE
         overlay.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible && !wasOpen) {
+            // The panel a controller just opened takes the focus with it, and the dashboard behind
+            // it stops being a target, so a stick push cannot wander under the open panel.
+            overlayToReturnTo = currentFocus
+            (overlay as? ViewGroup)?.post { focusFirstIn(overlay) }
+        } else if (!visible && wasOpen) {
+            val back = overlayToReturnTo
+            overlayToReturnTo = null
+            if (back != null && back.isShown) back.post { back.requestFocus() }
+        }
+        updateContentFocus()
         refreshBackdropBlur()
     }
 
+    /** Keeps every focusable in the dashboard out of reach while a panel is open over it. */
+    private fun updateContentFocus() {
+        if (!::content.isInitialized) return
+        val anyOpen = openOverlays().any { it.visibility == View.VISIBLE }
+        content.descendantFocusability = if (anyOpen) {
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        } else {
+            ViewGroup.FOCUS_BEFORE_DESCENDANTS
+        }
+    }
+
+    private fun openOverlays(): List<View> = listOfNotNull(
+        if (::settingsOverlay.isInitialized) settingsOverlay else null,
+        if (::updateOverlay.isInitialized) updateOverlay else null,
+        if (::languageOverlay.isInitialized) languageOverlay else null,
+        if (::fitOverlay.isInitialized) fitOverlay else null,
+        if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
+        if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
+        if (::signInOverlay.isInitialized) signInOverlay else null,
+    )
+
     private fun refreshBackdropBlur() {
         if (!::content.isInitialized || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val overlays = listOfNotNull(
-            if (::settingsOverlay.isInitialized) settingsOverlay else null,
-            if (::updateOverlay.isInitialized) updateOverlay else null,
-            if (::languageOverlay.isInitialized) languageOverlay else null,
-            if (::fitOverlay.isInitialized) fitOverlay else null,
-            null,
-            if (::appMenuOverlay.isInitialized) appMenuOverlay else null,
-            if (::gameMenuOverlay.isInitialized) gameMenuOverlay else null,
-            if (::signInOverlay.isInitialized) signInOverlay else null,
-        )
-        val anyOpen = overlays.any { it.visibility == View.VISIBLE }
+        val anyOpen = openOverlays().any { it.visibility == View.VISIBLE }
         // MIRROR, not CLAMP: clamping repeats the layer's transparent edge and smears a grey
         // halo across the whole backdrop, which is what made the glass look like a flare.
         content.setRenderEffect(
