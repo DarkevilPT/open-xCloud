@@ -3248,7 +3248,34 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(badge)
 
-            // The light around the cover, drawn over it: the frame is the tile's edge, not a strip.
+            // Everything but the chosen cover sits back: a dim veil over the art.
+            val dim = View(parent.context).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(0x73060912)
+                }
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            card.addView(dim)
+
+            // And the chosen one is lifted a touch, so the ring is not the only thing saying it.
+            val lift = View(parent.context).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(0x14FFFFFF)
+                }
+                alpha = 0f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            card.addView(lift)
+
+            // The ring on the cover's own edge, with its light falling away outside it.
             val frame = NeonFrame(parent.context).apply {
                 alpha = 0f
                 layoutParams = FrameLayout.LayoutParams(
@@ -3258,12 +3285,7 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(frame)
 
-            return VH(card, img, caption, badge, frame)
-        }
-
-        override fun onViewRecycled(holder: VH) {
-            (holder.halo as? NeonFrame)?.spin(false)
-            super.onViewRecycled(holder)
+            return VH(card, img, caption, badge, frame, dim, lift)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -3300,9 +3322,10 @@ class MainActivity : AppCompatActivity() {
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
                 val frame = holder.halo as? NeonFrame
                 frame?.lit = hasFocus
-                frame?.spin(hasFocus)
                 frame?.animate()?.alpha(if (hasFocus) 1f else 0f)?.setDuration(140L)?.start()
-                holder.label.setTextColor(Skin.color(if (hasFocus) "#FFFFFF" else "#F5F8FC"))
+                holder.dim.animate().alpha(if (hasFocus) 0f else 1f).setDuration(140L).start()
+                holder.lift.animate().alpha(if (hasFocus) 0.12f else 0f).setDuration(140L).start()
+                holder.label.setTextColor(Skin.color(if (hasFocus) "#FFFFFF" else "#DCE4EF"))
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,
@@ -3336,6 +3359,8 @@ class MainActivity : AppCompatActivity() {
             val label: TextView,
             val badge: TextView,
             val halo: View,
+            val dim: View,
+            val lift: View,
         ) : RecyclerView.ViewHolder(card)
     }
 }
