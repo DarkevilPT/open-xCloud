@@ -585,7 +585,6 @@ class MainActivity : AppCompatActivity() {
         setPadding(dp(6), dp(8), dp(6), dp(8))
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
         isFocusable = true
-        isFocusableInTouchMode = true
         setOnFocusChangeListener { _, _ -> updateTabs() }
         setOnClickListener {
             filterMode = mode
@@ -658,7 +657,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(6), dp(4), dp(2), dp(4))
             isClickable = true
             isFocusable = true
-            isFocusableInTouchMode = true
             setOnFocusChangeListener { v, hasFocus ->
                 v.background = if (hasFocus) cardBackground(focused = true, fill = "#121A2B") else null
             }
@@ -1432,7 +1430,6 @@ class MainActivity : AppCompatActivity() {
                         setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
                         isClickable = true
                         isFocusable = true
-                        isFocusableInTouchMode = true
                         setOnFocusChangeListener { v, hasFocus ->
                             v.background = if (hasFocus) {
                                 cardBackground(focused = true, fill = "#111A26")
@@ -2771,8 +2768,10 @@ class MainActivity : AppCompatActivity() {
      * and a small lift, so a pad-only session can always see what A would press.
      */
     private fun focusableCard(view: View, fill: String, strokeColor: String = "#1B2431") {
+        // Focusable, but not in touch mode: a thumb press has to press, not light the ring up and
+        // make the person press twice. Only a controller walks the focus.
         view.isFocusable = true
-        view.isFocusableInTouchMode = true
+        view.isFocusableInTouchMode = false
         view.setOnFocusChangeListener { v, hasFocus ->
             v.background = cardBackground(focused = hasFocus, fill = fill, strokeColor = strokeColor)
             if (hasFocus) {
@@ -2826,7 +2825,7 @@ class MainActivity : AppCompatActivity() {
             // Android's own search gives up at the edges of nested groups, which left the back and
             // close controls unreachable; the nearest control in that direction always is one.
             val next = nearestInDirection(panel, from, direction) ?: return
-            next.requestFocus(direction)
+            if (!next.requestFocus(direction)) next.requestFocusFromTouch()
             (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
                 next,
                 Rect(0, 0, next.width, next.height),
@@ -2836,7 +2835,7 @@ class MainActivity : AppCompatActivity() {
         }
         val next = from.focusSearch(direction) ?: return
         if (next === from) return
-        next.requestFocus(direction)
+        if (!next.requestFocus(direction)) next.requestFocusFromTouch()
         (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
             next,
             Rect(0, 0, next.width, next.height),
@@ -3077,7 +3076,6 @@ class MainActivity : AppCompatActivity() {
                 background = cardBackground(focused = false, fill = "#0D1420", strokeColor = "#233046")
                 clipToOutline = true
                 isFocusable = true
-                isFocusableInTouchMode = true
                 isClickable = true
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,

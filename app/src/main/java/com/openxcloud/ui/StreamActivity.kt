@@ -10,8 +10,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.hardware.input.InputManager
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -154,6 +158,7 @@ class StreamActivity : AppCompatActivity() {
 
         try {
             buildStream(titleName, titleId, width, height, bitrateKbps)
+            watchControllers()
         } catch (t: Throwable) {
             // Never die on the way into a session: show what happened and let the user go back.
             Log.e(TAG, "Stream setup failed", t)
@@ -366,6 +371,10 @@ class StreamActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching {
+            (getSystemService(Context.INPUT_SERVICE) as? InputManager)
+                ?.unregisterInputDeviceListener(padListener)
+        }
         val path = sessionPath
         sessionPath = null
         inputHandler.clearVirtualState()
@@ -888,13 +897,58 @@ class StreamActivity : AppCompatActivity() {
                 if (visible) touchControls.visibility = View.VISIBLE
             },
         )
-        touchControls.visibility =
-            if (settings.padShow == "OFF") View.GONE else touchControls.visibility
         touchControls.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         rootView.addView(touchControls)
+        applyPadVisibility()
+    }
+
+    /**
+     * A pad on screen is in the way of someone holding a controller, so it only shows when there
+     * is none — unless the person asked for it from the session menu, or is editing it.
+     */
+    private fun applyPadVisibility() {
+        if (!::touchControls.isInitialized) return
+        val wanted = settings.padShow != "OFF"
+        val controller = padHideWithController() && connectedGamepad() != null
+        touchControls.visibility = if (wanted && !controller) View.VISIBLE else View.GONE
+    }
+
+    private fun padHideWithController(): Boolean = settings.padHideWithGamepad && !editingPad
+
+    /** The controller's name if one is plugged in or paired, so the menu can say which. */
+    private fun connectedGamepad(): String? {
+        val ids = InputDevice.getDeviceIds()
+        for (id in ids) {
+            val device = InputDevice.getDevice(id) ?: continue
+            val sources = device.sources
+            val pad = sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+                sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+            if (pad && !device.isVirtual) return device.name
+        }
+        return null
+    }
+
+    private val padListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = onPadsChanged()
+        override fun onInputDeviceRemoved(deviceId: Int) = onPadsChanged()
+        override fun onInputDeviceChanged(deviceId: Int) = onPadsChanged()
+    }
+
+    private fun onPadsChanged() {
+        runOnUiThread {
+            val name = connectedGamepad()
+            Diagnostics.event("controller " + if (name == null) "disconnected" else "connected: $name")
+            applyPadVisibility()
+            if (::sessionMenuList.isInitialized) rebuildSessionMenu()
+        }
+    }
+
+    private fun watchControllers() {
+        val manager = getSystemService(Context.INPUT_SERVICE) as? InputManager ?: return
+        manager.registerInputDeviceListener(padListener, Handler(Looper.getMainLooper()))
     }
 
     /** Back to the GL renderer, with its window shown again, if the compositor cannot present. */
@@ -1034,10 +1088,29 @@ class StreamActivity : AppCompatActivity() {
 
         sessionMenuList.addView(buildFitRow())
 
-        sessionMenuList.addView(menuHeader(t("stream.padSection")))
+        // The name is the receipt: a controller may be paired and asleep, and this is where the
+        // reason the pad stepped aside can be read.
+        val pad = connectedGamepad()
+        sessionMenuList.addView(menuHeader(if (pad == null) t("stream.padSection") else t("stream.padSection") + "  ·  " + pad))
         sessionMenuList.addView(
             iconGrid(
                 listOf(
+                    Triple(
+                        R.drawable.ic_pad,
+                        t("stream.padGamepad") + ": " + t(
+                            if (settings.padHideWithGamepad) "stream.padGamepadAuto"
+                            else "stream.padGamepadAlways",
+                        ),
+                        !settings.padHideWithGamepad,
+                    ) to {
+                        settings.padHideWithGamepad = !settings.padHideWithGamepad
+                        applyPadVisibility()
+                        Diagnostics.event(
+                            "on-screen controls with a controller: " +
+                                if (settings.padHideWithGamepad) "hidden" else "shown",
+                        )
+                        rebuildSessionMenu()
+                    },
                     Triple(
                         R.drawable.ic_pad,
                         t("stream.padShow") + ": " + t(
@@ -1155,9 +1228,7 @@ class StreamActivity : AppCompatActivity() {
 
     /** Rebuilds the pad on the spot, keeping it visible if it already was. */
     private fun redrawPad() {
-        val visible = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE
         buildTouchPad()
-        if (visible) touchControls.visibility = View.VISIBLE
         if (::sessionMenuOverlay.isInitialized && sessionMenuOverlay.visibility == View.VISIBLE) {
             sessionMenuOverlay.bringToFront()
         }

@@ -219,6 +219,15 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("pad_show", "ALWAYS").orEmpty().ifBlank { "ALWAYS" }
         set(value) = prefs.edit().putString("pad_show", value).apply()
 
+    /**
+     * Whether the on-screen pad steps aside when a real controller is connected. A pad on screen
+     * is in the way of someone holding one, and they can always ask for it back from the session
+     * menu.
+     */
+    var padHideWithGamepad: Boolean
+        get() = prefs.getBoolean("pad_hide_with_gamepad", true)
+        set(value) = prefs.edit().putBoolean("pad_hide_with_gamepad", value).apply()
+
     /** Seconds of untouched pad before it fades away, when [padShow] is `AUTO`. */
     var padHideSeconds: Int
         get() = prefs.getInt("pad_hide_seconds", 5)

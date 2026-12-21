@@ -6157,13 +6157,164 @@ object Strings {
             ),
         )
     }
+    /** The on-screen pad's behaviour while a real controller is connected. */
+    private val padWords: Map<String, Map<String, String>> by lazy {
+        mapOf(
+            "en" to mapOf(
+                "stream.padGamepad" to "With a controller",
+                "stream.padGamepadAuto" to "Hidden",
+                "stream.padGamepadAlways" to "Shown",
+            ),
+            "pt-BR" to mapOf(
+                "stream.padGamepad" to "Com comando",
+                "stream.padGamepadAuto" to "Oculto",
+                "stream.padGamepadAlways" to "Visível",
+            ),
+            "pt-PT" to mapOf(
+                "stream.padGamepad" to "Com comando",
+                "stream.padGamepadAuto" to "Oculto",
+                "stream.padGamepadAlways" to "Visível",
+            ),
+            "es-ES" to mapOf(
+                "stream.padGamepad" to "Con mando",
+                "stream.padGamepadAuto" to "Ocultos",
+                "stream.padGamepadAlways" to "Visibles",
+            ),
+            "es-MX" to mapOf(
+                "stream.padGamepad" to "Con control",
+                "stream.padGamepadAuto" to "Ocultos",
+                "stream.padGamepadAlways" to "Visibles",
+            ),
+            "fr" to mapOf(
+                "stream.padGamepad" to "Avec manette",
+                "stream.padGamepadAuto" to "Masqués",
+                "stream.padGamepadAlways" to "Affichés",
+            ),
+            "de" to mapOf(
+                "stream.padGamepad" to "Mit Controller",
+                "stream.padGamepadAuto" to "Ausgeblendet",
+                "stream.padGamepadAlways" to "Sichtbar",
+            ),
+            "it" to mapOf(
+                "stream.padGamepad" to "Con controller",
+                "stream.padGamepadAuto" to "Nascosti",
+                "stream.padGamepadAlways" to "Visibili",
+            ),
+            "nl" to mapOf(
+                "stream.padGamepad" to "Met controller",
+                "stream.padGamepadAuto" to "Verborgen",
+                "stream.padGamepadAlways" to "Zichtbaar",
+            ),
+            "da" to mapOf(
+                "stream.padGamepad" to "Med controller",
+                "stream.padGamepadAuto" to "Skjult",
+                "stream.padGamepadAlways" to "Synlig",
+            ),
+            "nb" to mapOf(
+                "stream.padGamepad" to "Med kontroller",
+                "stream.padGamepadAuto" to "Skjult",
+                "stream.padGamepadAlways" to "Synlig",
+            ),
+            "sv" to mapOf(
+                "stream.padGamepad" to "Med handkontroll",
+                "stream.padGamepadAuto" to "Dold",
+                "stream.padGamepadAlways" to "Synlig",
+            ),
+            "fi" to mapOf(
+                "stream.padGamepad" to "Ohjaimella",
+                "stream.padGamepadAuto" to "Piilotettu",
+                "stream.padGamepadAlways" to "Näkyvissä",
+            ),
+            "pl" to mapOf(
+                "stream.padGamepad" to "Z kontrolerem",
+                "stream.padGamepadAuto" to "Ukryte",
+                "stream.padGamepadAlways" to "Widoczne",
+            ),
+            "cs" to mapOf(
+                "stream.padGamepad" to "S ovladačem",
+                "stream.padGamepadAuto" to "Skryté",
+                "stream.padGamepadAlways" to "Zobrazené",
+            ),
+            "sk" to mapOf(
+                "stream.padGamepad" to "S ovládačom",
+                "stream.padGamepadAuto" to "Skryté",
+                "stream.padGamepadAlways" to "Zobrazené",
+            ),
+            "hu" to mapOf(
+                "stream.padGamepad" to "Kontrollerrel",
+                "stream.padGamepadAuto" to "Rejtve",
+                "stream.padGamepadAlways" to "Látható",
+            ),
+            "ro" to mapOf(
+                "stream.padGamepad" to "Cu controller",
+                "stream.padGamepadAuto" to "Ascunse",
+                "stream.padGamepadAlways" to "Vizibile",
+            ),
+            "bg" to mapOf(
+                "stream.padGamepad" to "С контролер",
+                "stream.padGamepadAuto" to "Скрити",
+                "stream.padGamepadAlways" to "Показани",
+            ),
+            "hr" to mapOf(
+                "stream.padGamepad" to "S kontrolerom",
+                "stream.padGamepadAuto" to "Skrivene",
+                "stream.padGamepadAlways" to "Vidljive",
+            ),
+            "el" to mapOf(
+                "stream.padGamepad" to "Με χειριστήριο",
+                "stream.padGamepadAuto" to "Κρυφά",
+                "stream.padGamepadAlways" to "Ορατά",
+            ),
+            "ru" to mapOf(
+                "stream.padGamepad" to "С геймпадом",
+                "stream.padGamepadAuto" to "Скрыты",
+                "stream.padGamepadAlways" to "Показаны",
+            ),
+            "uk" to mapOf(
+                "stream.padGamepad" to "З геймпадом",
+                "stream.padGamepadAuto" to "Приховані",
+                "stream.padGamepadAlways" to "Показані",
+            ),
+            "tr" to mapOf(
+                "stream.padGamepad" to "Kolla",
+                "stream.padGamepadAuto" to "Gizli",
+                "stream.padGamepadAlways" to "Görünür",
+            ),
+            "ja" to mapOf(
+                "stream.padGamepad" to "コントローラー接続時",
+                "stream.padGamepadAuto" to "非表示",
+                "stream.padGamepadAlways" to "表示",
+            ),
+            "ko" to mapOf(
+                "stream.padGamepad" to "컨트롤러 연결 시",
+                "stream.padGamepadAuto" to "숨김",
+                "stream.padGamepadAlways" to "표시",
+            ),
+            "zh-Hans" to mapOf(
+                "stream.padGamepad" to "使用手柄时",
+                "stream.padGamepadAuto" to "隐藏",
+                "stream.padGamepadAlways" to "显示",
+            ),
+            "zh-Hant" to mapOf(
+                "stream.padGamepad" to "使用手掣時",
+                "stream.padGamepadAuto" to "隱藏",
+                "stream.padGamepadAlways" to "顯示",
+            ),
+            "ar" to mapOf(
+                "stream.padGamepad" to "مع وحدة التحكم",
+                "stream.padGamepadAuto" to "مخفية",
+                "stream.padGamepadAlways" to "ظاهرة",
+            ),
+        )
+    }
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
         table + (updateWords[tag] ?: updateWords.getValue("en")) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
             (playWords[tag] ?: playWords.getValue("en")) +
             (statusWords[tag] ?: statusWords.getValue("en")) +
             (refusalWords[tag] ?: refusalWords.getValue("en")) +
-            (bypassWords[tag] ?: bypassWords.getValue("en"))
+            (bypassWords[tag] ?: bypassWords.getValue("en")) +
+            (padWords[tag] ?: padWords.getValue("en"))
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()
