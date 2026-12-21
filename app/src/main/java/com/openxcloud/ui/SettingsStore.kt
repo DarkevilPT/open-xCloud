@@ -254,4 +254,26 @@ class SettingsStore(context: Context) {
         }
 
     fun resolvedLanguageTag(): String = language.catalogTag
+
+    /**
+     * The storefronts to try when the chosen one has no cloud catalogue.
+     *
+     * Xbox Cloud Gaming is not sold everywhere, and a country it does not serve answers with an
+     * empty shelf rather than an error. The country the sign-in already borrows is tried first, so
+     * prices and titles match the region the session actually runs in.
+     */
+    fun catalogueFallbacks(): List<String> {
+        val own = resolvedMarket()
+        val borrowed = when (signInCountry) {
+            SignInCountry.BRAZIL -> "BR"
+            SignInCountry.JAPAN -> "JP"
+            SignInCountry.KOREA -> "KR"
+            SignInCountry.POLAND -> "PL"
+            SignInCountry.UNITED_STATES -> "US"
+            SignInCountry.OFF -> null
+        }
+        val served = listOfNotNull(borrowed) +
+            listOf("US", "GB", "DE", "FR", "NL", "BR", "SE", "AU", "CA", "MX", "JP", "KR")
+        return served.filter { !it.equals(own, ignoreCase = true) }.distinct()
+    }
 }

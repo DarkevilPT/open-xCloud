@@ -1894,6 +1894,8 @@ class MainActivity : AppCompatActivity() {
         appendLine("signedIn=" + (sessionAuth != null) + " gamertag=" + (authRepo.gamertag() ?: "-"))
         appendLine("regionHost=" + (sessionAuth?.host ?: "-"))
         appendLine("titleHost=" + api.lastWorkingHost.ifBlank { "-" })
+        appendLine("catalogueMarket=" + api.catalogueMarket.ifBlank { "-" } +
+            " chosen=" + settings.resolvedMarket())
         appendLine("regions=" + (sessionAuth?.regions?.size ?: 0))
         appendLine("catalog=" + allTitles.size + " accountTitles=" + accountTitleCount +
             " launchIds=" + launchIds.size + " recent=" + recentTitles.size)
@@ -2331,12 +2333,14 @@ class MainActivity : AppCompatActivity() {
                 val titles = api.fetchPublicCatalog(
                     market = settings.resolvedMarket(),
                     language = settings.resolvedLanguageTag(),
-                ) { partial ->
-                    runOnUiThread {
-                        allTitles = partial
-                        showLibrary()
-                    }
-                }
+                    fallbackMarkets = settings.catalogueFallbacks(),
+                    onPartial = { partial ->
+                        runOnUiThread {
+                            allTitles = partial
+                            showLibrary()
+                        }
+                    },
+                )
                 allTitles = titles
                 gamePassKeys = titles.map { it.productId.lowercase() }.toSet()
                 libraryCache.saveCatalog(catalogueKey(), titles)
@@ -2730,10 +2734,15 @@ class MainActivity : AppCompatActivity() {
         ?.firstOrNull { it.baseUri == sessionAuth?.host }?.name
         ?: t("settings.region.auto")
 
-    private fun marketLabel(): String = if (settings.market == "auto") {
-        t("settings.region.auto") + " (" + settings.resolvedMarket() + ")"
-    } else {
-        settings.market
+    private fun marketLabel(): String {
+        val chosen = if (settings.market == "auto") settings.resolvedMarket() else settings.market
+        val served = api.catalogueMarket
+        // A storefront with no cloud catalogue says so here, instead of leaving the library empty
+        // with no way to tell why.
+        if (served.isNotBlank() && !served.equals(chosen, ignoreCase = true)) {
+            return "${t("settings.region.auto")} ($chosen → $served)"
+        }
+        return if (settings.market == "auto") t("settings.region.auto") + " (" + chosen + ")" else chosen
     }
 
     // ---------------------------------------------------------------- drawing helpers

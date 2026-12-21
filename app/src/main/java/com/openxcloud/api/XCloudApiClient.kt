@@ -1,6 +1,8 @@
 package com.openxcloud.api
 
 import android.util.Log
+
+import com.openxcloud.diagnostics.Diagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -53,6 +55,9 @@ class XCloudApiClient {
     /** The host that answered the title list, so the stream uses the same one. */
     @Volatile
     var lastWorkingHost: String = ""
+
+    /** The storefront the catalogue was actually read from; empty until one answered. */
+    var catalogueMarket: String = ""
 
     /** The entitlement fields a few titles carried, so Diagnostics can show what the service says. */
     @Volatile
@@ -160,17 +165,38 @@ class XCloudApiClient {
      * The public Game Pass cloud shelf — every title play.xbox.com lists when nobody is signed in
      * (300+), each with its artwork and store metadata. Browsable with no account.
      */
+    /**
+     * The cloud shelf for [market], and for the first of [fallbackMarkets] that answers with
+     * anything when this one does not.
+     *
+     * Xbox Cloud Gaming is not sold everywhere: a country it does not serve gets an empty shelf
+     * rather than an error, which is the whole catalogue disappearing for a signed-in account that
+     * works. The shelf that does answer is the one every price and title lookup below is then made
+     * against, so a shop listing never mixes two storefronts.
+     */
     suspend fun fetchPublicCatalog(
         market: String = "US",
         language: String = "en-US",
         onPartial: ((List<CloudTitle>) -> Unit)? = null,
+        fallbackMarkets: List<String> = emptyList(),
     ): List<CloudTitle> = withContext(Dispatchers.IO) {
-        val ids = fetchCloudShelfIds(market, language)
+        var served = market
+        var ids = fetchCloudShelfIds(market, language)
+        for (candidate in fallbackMarkets) {
+            if (ids.isNotEmpty()) break
+            if (candidate.equals(market, ignoreCase = true)) continue
+            ids = fetchCloudShelfIds(candidate, language)
+            if (ids.isNotEmpty()) {
+                served = candidate
+                Diagnostics.event("catalogue shelf empty for $market, using $candidate")
+            }
+        }
         if (ids.isEmpty()) throw IOException("The Xbox catalogue returned no games.")
+        catalogueMarket = served
 
         val titles = mutableListOf<CloudTitle>()
         for (chunk in ids.chunked(50)) {
-            val meta = resolveProductMetaFast(chunk, market, language)
+            val meta = resolveProductMetaFast(chunk, served, language)
             chunk.forEach { productId ->
                 val m = meta[productId] ?: return@forEach
                 titles.add(
