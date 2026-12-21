@@ -3,6 +3,7 @@ package com.openxcloud.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -310,6 +311,19 @@ class StreamActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         }
         setContentView(message)
+    }
+
+    /**
+     * The session follows the device: a turn re-places the picture and keeps the session running,
+     * because the activity handles the configuration change itself instead of being recreated.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Diagnostics.event(
+            "stream rotated: " + newConfig.orientation.let { if (it == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait" },
+        )
+        applyVideoFit()
+        if (::rootView.isInitialized) rootView.post { if (!exiting) applyVideoFit() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
