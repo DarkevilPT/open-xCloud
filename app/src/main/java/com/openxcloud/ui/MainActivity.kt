@@ -114,6 +114,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authRetryBtn: Button
 
     private lateinit var settingsOverlay: FrameLayout
+
+    /** The settings list itself, so a rebuild can be put back where it was. */
+    private var settingsScroll: ScrollView? = null
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
     /** Collapsed by default: the settings page shows categories, not every row. */
@@ -1121,9 +1124,14 @@ class MainActivity : AppCompatActivity() {
     private fun toggleSettings(open: Boolean) {
         Diagnostics.event("settings ${if (open) "opened" else "closed"}")
         if (open) {
+            // A rebuild must not move the page: whatever the person was looking at stays under
+            // their thumb, so a row that changes what is shown below it does not throw them back to
+            // the top of the list.
+            val keep = if (settingsOverlay.visibility == View.VISIBLE) settingsScroll?.scrollY ?: 0 else 0
             settingsOverlay.removeAllViews()
             steppers.clear()
             settingsOverlay.addView(buildSettingsOverlayContent())
+            settingsScroll?.let { list -> list.post { list.scrollTo(0, keep) } }
         }
         setOverlayShown(settingsOverlay, open)
     }
@@ -1359,6 +1367,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildSettingsOverlayContent(): View {
         val scroll = ScrollView(this).apply { isFillViewport = true }
+        settingsScroll = scroll
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
@@ -1405,23 +1414,30 @@ class MainActivity : AppCompatActivity() {
             },
         )
         column.addView(sectionHeader(t("settings.system")))
+        val sistemaBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (!sistemaVisible) visibility = View.GONE
+        }
+        var sistemaValue: TextView? = null
         column.addView(
             settingsRow(
                 t("settings.system"),
                 if (sistemaVisible) t("settings.hide") else t("settings.show"),
+                onValueView = { sistemaValue = it },
             ) {
                 sistemaVisible = !sistemaVisible
-                toggleSettings(true)
+                sistemaBody.visibility = if (sistemaVisible) View.VISIBLE else View.GONE
+                sistemaValue?.text = if (sistemaVisible) t("settings.hide") else t("settings.show")
             },
         )
-        if (sistemaVisible) {
-            column.addView(
+        column.addView(sistemaBody)
+            sistemaBody.addView(
                 settingsRow(t("settings.update"), "v" + AppUpdater.installedVersion(this)) {
                     toggleSettings(false)
                     toggleUpdate(true)
                 },
             )
-            column.addView(
+            sistemaBody.addView(
                 settingsDropdown(
                     key = "theme",
                     label = t("settings.theme"),
@@ -1433,13 +1449,13 @@ class MainActivity : AppCompatActivity() {
                     recreate()
                 },
             )
-            column.addView(
+            sistemaBody.addView(
                 settingsRow(t("settings.language"), settings.language.label) {
                     toggleSettings(false)
                     toggleLanguagePicker(true)
                 },
             )
-            column.addView(
+            sistemaBody.addView(
                 settingsDropdown(
                     key = "market",
                     label = t("settings.market"),
@@ -1452,24 +1468,30 @@ class MainActivity : AppCompatActivity() {
                     loadCatalogue()
                 },
             )
-        }
 
         // On-screen controls: the category stays closed until it is asked for, so the handful of
         // rows a session never needs stays out of the way.
         column.addView(sectionHeader(t("settings.controls")))
+        val controlsBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (!controlsVisible) visibility = View.GONE
+        }
+        var controlsValue: TextView? = null
         column.addView(
             settingsRow(
                 t("settings.controls"),
                 if (controlsVisible) t("settings.hide") else t("settings.show"),
+                onValueView = { controlsValue = it },
             ) {
                 controlsVisible = !controlsVisible
-                toggleSettings(true)
+                controlsBody.visibility = if (controlsVisible) View.VISIBLE else View.GONE
+                controlsValue?.text = if (controlsVisible) t("settings.hide") else t("settings.show")
             },
         )
-        if (controlsVisible) {
+        column.addView(controlsBody)
             val preset = runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
                 .getOrDefault(TouchPad.Preset.XBOX)
-            column.addView(
+            controlsBody.addView(
                 settingsDropdown(
                     key = "padPreset",
                     label = t("stream.padPreset"),
@@ -1481,7 +1503,7 @@ class MainActivity : AppCompatActivity() {
                     settings.touchPadLayout = ""
                 },
             )
-            column.addView(
+            controlsBody.addView(
                 settingsDropdown(
                     key = "padSkin",
                     label = t("stream.skin"),
@@ -1500,7 +1522,7 @@ class MainActivity : AppCompatActivity() {
                     selected = settings.padSkin,
                 ) { name -> settings.padSkin = name },
             )
-            column.addView(
+            controlsBody.addView(
                 settingsDropdown(
                     key = "padShow",
                     label = t("stream.padShow"),
@@ -1520,7 +1542,7 @@ class MainActivity : AppCompatActivity() {
                 ) { mode -> settings.padShow = mode },
             )
             if (settings.padShow == "AUTO") {
-                column.addView(
+                controlsBody.addView(
                     settingsRow(t("stream.padHideAfter"), "${settings.padHideSeconds}s") {
                         val steps = listOf(2, 3, 5, 8, 12, 20)
                         val index = steps.indexOfFirst { it == settings.padHideSeconds }.coerceAtLeast(0)
@@ -1529,7 +1551,7 @@ class MainActivity : AppCompatActivity() {
                     },
                 )
             }
-            column.addView(
+            controlsBody.addView(
                 settingsRow(t("stream.padOpacity"), "${settings.touchPadOpacity}%") {
                     val steps = listOf(10, 20, 30, 45, 60, 80, 90, 100)
                     val index = steps.indexOfFirst { it == settings.touchPadOpacity }.coerceAtLeast(0)
@@ -1537,7 +1559,7 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            controlsBody.addView(
                 settingsRow(t("stream.padSize"), "${settings.touchPadScale}%") {
                     val steps = listOf(60, 70, 80, 90, 100, 110, 120, 140)
                     val index = steps.indexOfFirst { it == settings.touchPadScale }.coerceAtLeast(0)
@@ -1545,7 +1567,7 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            controlsBody.addView(
                 settingsDropdown(
                     key = "padTint",
                     label = t("stream.padTint"),
@@ -1574,20 +1596,26 @@ class MainActivity : AppCompatActivity() {
                     }
                 },
             )
-        }
 
         column.addView(sectionHeader(t("settings.stream")))
+        val streamingBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (!streamingVisible) visibility = View.GONE
+        }
+        var streamingValue: TextView? = null
         column.addView(
             settingsRow(
                 t("settings.stream"),
                 if (streamingVisible) t("settings.hide") else t("settings.show"),
+                onValueView = { streamingValue = it },
             ) {
                 streamingVisible = !streamingVisible
-                toggleSettings(true)
+                streamingBody.visibility = if (streamingVisible) View.VISIBLE else View.GONE
+                streamingValue?.text = if (streamingVisible) t("settings.hide") else t("settings.show")
             },
         )
-        if (streamingVisible) {
-            column.addView(
+        column.addView(streamingBody)
+            streamingBody.addView(
                 settingsDropdown(
                     key = "quality",
                     label = t("settings.quality"),
@@ -1598,13 +1626,13 @@ class MainActivity : AppCompatActivity() {
                     settings.quality = StreamQuality.entries.first { it.name == name }
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsRow(t("settings.display"), t(settings.fit.labelKey)) {
                     toggleSettings(false)
                     toggleFitPicker(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsDropdown(
                     key = "renderer",
                     label = t("stream.renderer"),
@@ -1616,7 +1644,7 @@ class MainActivity : AppCompatActivity() {
                     selected = settings.renderer,
                 ) { mode -> settings.renderer = mode },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsRow(t("stream.sharpness"), "${settings.videoSharpness}%") {
                     val steps = listOf(0, 25, 50, 75, 100)
                     val index = steps.indexOfFirst { it == settings.videoSharpness }.coerceAtLeast(0)
@@ -1624,7 +1652,7 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsRow(t("stream.saturation"), "${settings.videoSaturation}%") {
                     val steps = listOf(80, 100, 115, 130)
                     val index = steps.indexOfFirst { it == settings.videoSaturation }.coerceAtLeast(0)
@@ -1632,7 +1660,7 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsRow(t("stream.contrast"), "${settings.videoContrast}%") {
                     val steps = listOf(-10, -5, 0, 5, 10)
                     val index = steps.indexOfFirst { it == settings.videoContrast }.coerceAtLeast(0)
@@ -1640,7 +1668,7 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsDropdown(
                     key = "region",
                     label = t("settings.region"),
@@ -1649,7 +1677,7 @@ class MainActivity : AppCompatActivity() {
                     selected = sessionAuth?.host.orEmpty(),
                 ) { baseUri -> selectRegion(baseUri) },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsStepper(
                     label = t("settings.serverRegion"),
                     caption = t("settings.regionLabel"),
@@ -1660,7 +1688,7 @@ class MainActivity : AppCompatActivity() {
                     onStep = { delta -> stepServerRegion(delta) },
                 ),
             )
-            column.addView(
+            streamingBody.addView(
                 settingsStepper(
                     label = t("settings.bypass"),
                     caption = t("settings.regionLabel"),
@@ -1671,19 +1699,19 @@ class MainActivity : AppCompatActivity() {
                     onStep = { delta -> stepSignInCountry(delta) },
                 ),
             )
-            column.addView(
+            streamingBody.addView(
                 settingsToggle(t("settings.hud"), settings.hudEnabled) {
                     settings.hudEnabled = it
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsToggle(t("settings.rumble"), settings.rumbleEnabled) {
                     settings.rumbleEnabled = it
                     toggleSettings(true)
                 },
             )
-            column.addView(
+            streamingBody.addView(
                 settingsRow(t("settings.deadzone"), String.format("%.2f", settings.deadzone)) {
                     val options = listOf(0.04f, 0.06f, 0.10f, 0.14f)
                     val index = options.indexOfFirst { it == settings.deadzone }.coerceAtLeast(0)
@@ -1691,19 +1719,25 @@ class MainActivity : AppCompatActivity() {
                     toggleSettings(true)
                 },
             )
-        }
         column.addView(sectionHeader(t("settings.diagnostics")))
+        val diagnosticsBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (!diagnosticsVisible) visibility = View.GONE
+        }
+        var diagnosticsValue: TextView? = null
         column.addView(
             settingsRow(
                 t("settings.diagnostics"),
                 if (diagnosticsVisible) t("settings.hide") else t("settings.show"),
+                onValueView = { diagnosticsValue = it },
             ) {
                 diagnosticsVisible = !diagnosticsVisible
-                toggleSettings(true)
+                diagnosticsBody.visibility = if (diagnosticsVisible) View.VISIBLE else View.GONE
+                diagnosticsValue?.text = if (diagnosticsVisible) t("settings.hide") else t("settings.show")
             },
         )
-        if (diagnosticsVisible) {
-            column.addView(
+        column.addView(diagnosticsBody)
+            diagnosticsBody.addView(
                 TextView(this).apply {
                     text = diagnosticsText()
                     textSize = 11.5f
@@ -1712,7 +1746,7 @@ class MainActivity : AppCompatActivity() {
                     setPadding(dp(4), dp(4), dp(4), dp(8))
                 },
             )
-            column.addView(
+            diagnosticsBody.addView(
                 makePill(t("settings.share")) { shareDiagnostics() }.apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1720,7 +1754,7 @@ class MainActivity : AppCompatActivity() {
                     ).apply { bottomMargin = dp(8) }
                 },
             )
-            column.addView(
+            diagnosticsBody.addView(
                 makePill(t("settings.copy")) {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     clipboard?.setPrimaryClip(ClipData.newPlainText("open-xCloud diagnostics", diagnosticsText()))
@@ -1732,7 +1766,6 @@ class MainActivity : AppCompatActivity() {
                     ).apply { bottomMargin = dp(10) }
                 },
             )
-        }
         column.addView(
             TextView(this).apply {
                 text = t("settings.about") + "  ·  v" + AppUpdater.installedVersion(this@MainActivity)
@@ -1926,6 +1959,7 @@ class MainActivity : AppCompatActivity() {
         value: String,
         iconRes: Int = 0,
         iconUrl: String? = null,
+        onValueView: ((TextView) -> Unit)? = null,
         onClick: () -> Unit,
     ): LinearLayout =
         LinearLayout(this).apply {
@@ -1975,6 +2009,7 @@ class MainActivity : AppCompatActivity() {
                     text = value
                     textSize = 13f
                     setTextColor(Skin.color("#7BE33A"))
+                    onValueView?.invoke(this)
                 },
             )
             setOnClickListener { onClick() }
