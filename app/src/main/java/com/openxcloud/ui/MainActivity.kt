@@ -3195,7 +3195,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     cardWidth,
-                ).apply { setMargins(dp(5), dp(6), dp(5), dp(10)) }
+                ).apply { setMargins(dp(8), dp(8), dp(8), dp(14)) }
             }
             val img = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -3207,18 +3207,6 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(img)
 
-            // Two rings of light behind the tag: a tight frame on the chip and a wider halo that
-            // reaches into the artwork, so the game under the thumb is unmistakable.
-            val halo = NeonGlow(parent.context).apply {
-                cornerRadiusDp = 12f
-                strength = 0.5f
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(92),
-                    Gravity.BOTTOM,
-                )
-            }
-            card.addView(halo)
 
             val caption = TextView(parent.context).apply {
                 textSize = 12f
@@ -3226,18 +3214,17 @@ class MainActivity : AppCompatActivity() {
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
                 letterSpacing = 0.03f
-                background = neonTag(10, "#4D7BE33A", lit = false)
-                neonGlowText(this, "#F5F8FC", lit = false)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(Skin.color("#CC0B1220"))
+                }
+                setTextColor(Skin.color("#F5F8FC"))
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM,
-                ).apply {
-                    bottomMargin = dp(14)
-                    leftMargin = dp(10)
-                    rightMargin = dp(10)
-                }
+                )
             }
             card.addView(caption)
 
@@ -3261,7 +3248,22 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(badge)
 
-            return VH(card, img, caption, badge, halo)
+            // The light around the cover, drawn over it: the frame is the tile's edge, not a strip.
+            val frame = NeonFrame(parent.context).apply {
+                alpha = 0f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            card.addView(frame)
+
+            return VH(card, img, caption, badge, frame)
+        }
+
+        override fun onViewRecycled(holder: VH) {
+            (holder.halo as? NeonFrame)?.spin(false)
+            super.onViewRecycled(holder)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -3296,9 +3298,11 @@ class MainActivity : AppCompatActivity() {
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
-                holder.label.background = neonTag(10, if (hasFocus) "#FFB6FF8C" else "#4D7BE33A", hasFocus)
-                neonGlowText(holder.label, if (hasFocus) "#FFFFFF" else "#F5F8FC", hasFocus)
-                (holder.halo as? NeonGlow)?.strength = if (hasFocus) 1f else 0.5f
+                val frame = holder.halo as? NeonFrame
+                frame?.lit = hasFocus
+                frame?.spin(hasFocus)
+                frame?.animate()?.alpha(if (hasFocus) 1f else 0f)?.setDuration(140L)?.start()
+                holder.label.setTextColor(Skin.color(if (hasFocus) "#FFFFFF" else "#F5F8FC"))
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,
