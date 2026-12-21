@@ -37,7 +37,7 @@
             android:name=".ui.StreamActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="sensorLandscape"
             android:theme="@style/StreamTheme" />
 
         <provider
