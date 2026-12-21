@@ -2,6 +2,7 @@ package com.openxcloud.auth
 
 import com.openxcloud.diagnostics.Diagnostics
 import com.openxcloud.ui.SettingsStore
+import com.openxcloud.ui.SignInCountry
 
 import android.content.Context
 import android.util.Log
@@ -549,18 +550,62 @@ class AuthRepository(private val context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
-        // The service refuses an account from a country it does not serve based on the address the
-        // request arrives from, so the sign-in is sent with an X-Forwarded-For naming one of the
-        // countries it does serve. That header, not the host name, is what the web client uses to
-        // get past a blocked region; the hosts below are only a fallback for a cluster that refuses.
         val settings = SettingsStore(context)
-        val bypassIp = settings.signInCountry.ip
-        val preferred = settings.serverRegion.trim().lowercase()
+        val chosen = settings.signInCountry
+        if (chosen != SignInCountry.OFF) {
+            val (auth, refusal) = loginAs(chosen, offering, payload)
+            if (auth != null) return auth
+            return retryServedCountries(offering, payload, chosen, refusal, settings)
+                ?: throw (refusal ?: IOException("GSSV $offering login failed"))
+        }
+        val (auth, refusal) = loginAs(SignInCountry.OFF, offering, payload)
+        if (auth != null) return auth
+        // A country the service does not serve is refused outright, and the account cannot sign in
+        // at all until the request is sent from one that is served: the served ones are tried in
+        // turn, and the first that answers is remembered for the next sign-in.
+        return retryServedCountries(offering, payload, SignInCountry.OFF, refusal, settings)
+            ?: throw (refusal ?: IOException("GSSV $offering login failed"))
+    }
+
+    private fun retryServedCountries(
+        offering: String,
+        payload: JSONObject,
+        skip: SignInCountry,
+        refusal: Exception?,
+        settings: SettingsStore,
+    ): XCloudSessionAuth? {
+        if (!refusal?.message.orEmpty().contains("refused")) return null
+        for (country in SignInCountry.entries) {
+            if (country == SignInCountry.OFF || country == skip) continue
+            val (auth, _) = loginAs(country, offering, payload)
+            if (auth != null) {
+                settings.signInCountry = country
+                Diagnostics.event("sign-in country set to ${country.name.lowercase()} after a refusal")
+                return auth
+            }
+        }
+        return null
+    }
+
+    /**
+     * One sign-in attempt sent as [country]. The service decides from the address the request
+     * arrives from, so an account in a country it does not serve has to be sent as one that is
+     * served; the host is only a fallback for a cluster that turns the request away, and the
+     * global host is the one the web client itself uses.
+     *
+     * Returns the session, or the refusal that would explain a failure to the caller.
+     */
+    private fun loginAs(
+        country: SignInCountry,
+        offering: String,
+        payload: JSONObject,
+    ): Pair<XCloudSessionAuth?, IOException?> {
+        val preferred = SettingsStore(context).serverRegion.trim().lowercase()
         val hosts = buildList {
             add("$offering.gssv-play-prod.xboxlive.com")
             if (preferred.isNotEmpty()) add("$preferred.core.gssv-play-prod.xboxlive.com")
         }
-        var lastError: Exception? = null
+        var refusal: IOException? = null
         for (host in hosts) {
             val req = Request.Builder()
                 .url("https://$host/v2/login/user")
@@ -568,25 +613,24 @@ class AuthRepository(private val context: Context) {
                 .header("Origin", "https://www.xbox.com")
                 .header("Referer", "https://www.xbox.com/")
                 .header("Cache-Control", "no-store, must-revalidate, no-cache")
-                .apply { if (bypassIp != null) header("X-Forwarded-For", bypassIp) }
+                .apply { country.ip?.let { header("X-Forwarded-For", it) } }
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
                 .build()
-            val auth = try {
+            try {
                 val body = http.newCall(req).execute().use { it.body?.string().orEmpty() }
-                parseGsToken(host, offering, body)
+                val auth = parseGsToken(host, offering, body)
+                Diagnostics.event("gssv login at $host as ${country.name.lowercase()}")
+                return saveSession(auth) to null
             } catch (error: Exception) {
-                lastError = error
+                val asIo = error as? IOException ?: IOException(error.message.orEmpty(), error)
+                refusal = asIo
                 Diagnostics.event(
-                    "gssv login $host failed: " + (error.message ?: error.javaClass.simpleName),
+                    "gssv login $host as ${country.name.lowercase()} failed: " +
+                        (asIo.message ?: "no reason given"),
                 )
-                null
-            }
-            if (auth != null) {
-                Diagnostics.event("gssv login at $host" + (bypassIp?.let { ", forwarded $it" } ?: ""))
-                return saveSession(auth)
             }
         }
-        throw lastError ?: IOException("GSSV $offering login failed")
+        return null to refusal
     }
 
     private fun parseGsToken(host: String, offering: String, body: String): XCloudSessionAuth {
