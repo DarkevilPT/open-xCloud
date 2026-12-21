@@ -160,13 +160,6 @@ class MainActivity : AppCompatActivity() {
         /** A stick has to be pushed this far before it counts as a press of the D-pad. */
         private const val STICK_THRESHOLD = 0.55f
 
-        private val PAD_KEYS = intArrayOf(
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT,
-        )
-
         /** Region prefixes the server picker walks, in order. */
     }
 
@@ -586,9 +579,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Portrait has no room for two long labels, so the first two tabs become the Xbox glyphs. */
-    /** Shoulder buttons walk the library tabs left and right. */
+    /** Shoulder buttons walk the library tabs left and right, in the order they are drawn. */
     private fun cycleTab(delta: Int) {
-        val modes = LibraryFilterMode.entries
+        val modes = listOf(LibraryFilterMode.ALL, LibraryFilterMode.RECENT, LibraryFilterMode.FAVORITES)
         val index = modes.indexOf(filterMode).coerceAtLeast(0)
         filterMode = modes[(index + delta).mod(modes.size)]
         updateTabs()
@@ -2747,11 +2740,24 @@ class MainActivity : AppCompatActivity() {
         focusFirstIn(window.decorView as? ViewGroup)
     }
 
-    /** Hands Android a real direction key, so the platform's own focus search does the walking. */
-    private fun sendPadKey(keyCode: Int) {
-        val down = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
-        dispatchKeyEvent(down)
-        dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    /**
+     * Moves the focus one step. A stick is not a D-pad, and a key event handed to the window does
+     * not walk a list by itself, so the focus search is asked directly — the same one a D-pad uses.
+     */
+    private fun moveFocus(direction: Int) {
+        val from = currentFocus
+        if (from == null) {
+            ensureFocus()
+            return
+        }
+        val next = from.focusSearch(direction) ?: return
+        if (next === from) return
+        next.requestFocus(direction)
+        (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
+            next,
+            Rect(0, 0, next.width, next.height),
+            true,
+        )
     }
 
     /**
@@ -2801,7 +2807,6 @@ class MainActivity : AppCompatActivity() {
             toggleSettings(true)
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in PAD_KEYS) ensureFocus()
         return super.dispatchKeyEvent(event)
     }
 
@@ -2814,18 +2819,18 @@ class MainActivity : AppCompatActivity() {
                 .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
             val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
                 .takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
-            val key = when {
-                x <= -STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_LEFT
-                x >= STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_RIGHT
-                y <= -STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_UP
-                y >= STICK_THRESHOLD -> KeyEvent.KEYCODE_DPAD_DOWN
+            val direction = when {
+                x <= -STICK_THRESHOLD -> View.FOCUS_LEFT
+                x >= STICK_THRESHOLD -> View.FOCUS_RIGHT
+                y <= -STICK_THRESHOLD -> View.FOCUS_UP
+                y >= STICK_THRESHOLD -> View.FOCUS_DOWN
                 else -> 0
             }
-            if (key != stickDirection) {
-                stickDirection = key
-                if (key != 0 && !typing) sendPadKey(key)
+            if (direction != stickDirection) {
+                stickDirection = direction
+                if (direction != 0 && !typing) moveFocus(direction)
             }
-            if (key != 0) return true
+            if (direction != 0) return true
         }
         return super.dispatchGenericMotionEvent(event)
     }
