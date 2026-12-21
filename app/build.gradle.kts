@@ -41,8 +41,8 @@ android {
         applicationId = "com.openxcloud"
         minSdk = 30
         targetSdk = 34
-        versionCode = 124
-        versionName = "0.15.8-beta.7"
+        versionCode = 125
+        versionName = "0.15.8-beta.8"
 
         ndk {
             abiFilters += requestedAbis

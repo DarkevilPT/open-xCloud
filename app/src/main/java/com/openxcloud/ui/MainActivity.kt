@@ -416,6 +416,8 @@ class MainActivity : AppCompatActivity() {
             adapter = titleAdapter
             itemAnimator = null
             clipToPadding = false
+            clipChildren = false
+            setPadding(0, dp(4), 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
@@ -2823,33 +2825,6 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- drawing helpers
 
-    /**
-     * The space-age tag: a chip lit from inside, with a rim of light on it and a soft halo behind.
-     * The halo is a radial gradient rather than a blurred shadow, which is free on every device and
-     * does not need a software layer per tile.
-     */
-    private fun neonTag(radiusDp: Int, accent: String, lit: Boolean): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
-            Skin.color(if (lit) "#59142A18" else "#66101A26"),
-            Skin.color(if (lit) "#CC0A1410" else "#E60A1220"),
-        )).apply {
-            cornerRadius = dp(radiusDp).toFloat()
-            setStroke(dp(if (lit) 2 else 1), Skin.color(accent))
-        }
-
-    private fun neonGlowText(view: TextView, accent: String, lit: Boolean) {
-        view.setShadowLayer(
-            dp(if (lit) 10 else 6).toFloat(),
-            0f,
-            0f,
-            Skin.color(if (lit) "#B37BE33A" else "#667BE33A"),
-        )
-        view.setTextColor(Skin.color(accent))
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            view.isFallbackLineSpacing = true
-        }
-    }
-
     private fun makePill(label: String, onClick: () -> Unit): Button = Button(this).apply {
         text = label
         textSize = 13f
@@ -3182,21 +3157,48 @@ class MainActivity : AppCompatActivity() {
             notifyDataSetChanged()
         }
 
+        override fun onViewRecycled(holder: VH) {
+            holder.frame.lit = false
+            holder.card.animate().cancel()
+            holder.card.scaleX = 1f
+            holder.card.scaleY = 1f
+            holder.card.translationZ = 0f
+            super.onViewRecycled(holder)
+        }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val widthPx = resources.displayMetrics.widthPixels - 2 * edge() - 2 * gridSpanCount() * dp(5)
             val cardWidth = (widthPx / gridSpanCount()).coerceAtLeast(dp(90))
+            val glowInset = dp(8)
 
-            // A square cover with its name inside the frame, so the grid reads as one wall of art.
+            // Outer wrapper holds dedicated room around the cover so the dark gap, outer ring,
+            // and soft Space UI halo never clip against the cover's rounded outline.
             val card = FrameLayout(parent.context).apply {
-                background = cardBackground(focused = false, fill = "#0D1420", strokeColor = "#233046")
-                clipToOutline = true
+                background = null
+                clipChildren = false
+                clipToPadding = false
+                clipToOutline = false
                 isFocusable = true
                 isClickable = true
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    cardWidth,
-                ).apply { setMargins(dp(8), dp(8), dp(8), dp(14)) }
+                    cardWidth + glowInset * 2,
+                ).apply { setMargins(dp(1), dp(2), dp(1), dp(4)) }
             }
+
+            val cover = FrameLayout(parent.context).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(Skin.color("#0D1420"))
+                }
+                clipToOutline = true
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ).apply { setMargins(glowInset, glowInset, glowInset, glowInset) }
+            }
+            card.addView(cover)
+
             val img = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setBackgroundColor(Skin.color("#0B111C"))
@@ -3205,28 +3207,28 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
-            card.addView(img)
-
+            cover.addView(img)
 
             val caption = TextView(parent.context).apply {
                 textSize = 12f
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
-                letterSpacing = 0.03f
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
-                    setColor(Skin.color("#CC0B1220"))
-                }
+                letterSpacing = 0.02f
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x00070C14, 0xB8070C14.toInt(), 0xEC070C14.toInt()),
+                )
                 setTextColor(Skin.color("#F5F8FC"))
-                setPadding(dp(8), dp(6), dp(8), dp(6))
+                setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0xCC000000.toInt())
+                setPadding(dp(9), dp(18), dp(9), dp(8))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM,
                 )
             }
-            card.addView(caption)
+            cover.addView(caption)
 
             // A watermark, not another row: the cover itself says the account cannot start it.
             val badge = TextView(parent.context).apply {
@@ -3236,8 +3238,11 @@ class MainActivity : AppCompatActivity() {
                 letterSpacing = 0.06f
                 isAllCaps = true
                 setTextColor(Color.WHITE)
-                background = neonTag(6, "#807BE33A", lit = false)
-                neonGlowText(this, "#F2FFF6", lit = false)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(6).toFloat()
+                    setColor(0xCC070C14.toInt())
+                    setStroke(dp(1), 0x4DFFFFFF)
+                }
                 setPadding(dp(7), dp(3), dp(7), dp(3))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -3246,38 +3251,13 @@ class MainActivity : AppCompatActivity() {
                 ).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }
                 visibility = View.GONE
             }
-            card.addView(badge)
+            cover.addView(badge)
 
-            // Everything but the chosen cover sits back: a dim veil over the art.
-            val dim = View(parent.context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat()
-                    setColor(0x73060912)
-                }
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            }
-            card.addView(dim)
-
-            // And the chosen one is lifted a touch, so the ring is not the only thing saying it.
-            val lift = View(parent.context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat()
-                    setColor(0x14FFFFFF)
-                }
-                alpha = 0f
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            }
-            card.addView(lift)
-
-            // The ring on the cover's own edge, with its light falling away outside it.
+            // Space UI double-ring selection glow spanning the wrapper's full bounds.
             val frame = NeonFrame(parent.context).apply {
-                alpha = 0f
+                coverInsetDp = 8f
+                coverRadiusDp = 12f
+                gapDp = 3.8f
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3285,7 +3265,7 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(frame)
 
-            return VH(card, img, caption, badge, frame, dim, lift)
+            return VH(card, img, caption, badge, frame)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -3309,23 +3289,34 @@ class MainActivity : AppCompatActivity() {
                 BadgeState.BUY -> t("library.buy")
                 BadgeState.NONE -> ""
             }
-            holder.badge.background = neonTag(
-                6,
-                if (state == BadgeState.GAME_PASS) "#B39BE870" else "#807BE33A",
-                lit = state == BadgeState.GAME_PASS,
-            )
+            holder.badge.background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(0xCC070C14.toInt())
+                setStroke(
+                    dp(1),
+                    if (state == BadgeState.GAME_PASS) 0x999BE870.toInt() else 0x4DFFFFFF,
+                )
+            }
             holder.badge.setTextColor(
                 if (state == BadgeState.GAME_PASS) 0xFF9BE870.toInt() else Color.WHITE,
             )
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
+
+            val initiallyFocused = holder.card.hasFocus()
+            holder.frame.lit = initiallyFocused
+            holder.card.scaleX = if (initiallyFocused) 1.055f else 1f
+            holder.card.scaleY = if (initiallyFocused) 1.055f else 1f
+            holder.card.translationZ = if (initiallyFocused) dp(10).toFloat() else 0f
+
             holder.card.setOnFocusChangeListener { _, hasFocus ->
-                holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
-                val frame = holder.halo as? NeonFrame
-                frame?.lit = hasFocus
-                frame?.animate()?.alpha(if (hasFocus) 1f else 0f)?.setDuration(140L)?.start()
-                holder.dim.animate().alpha(if (hasFocus) 0f else 1f).setDuration(140L).start()
-                holder.lift.animate().alpha(if (hasFocus) 0.12f else 0f).setDuration(140L).start()
-                holder.label.setTextColor(Skin.color(if (hasFocus) "#FFFFFF" else "#DCE4EF"))
+                holder.frame.lit = hasFocus
+                holder.card.translationZ = if (hasFocus) dp(10).toFloat() else 0f
+                holder.card.animate()
+                    .scaleX(if (hasFocus) 1.055f else 1f)
+                    .scaleY(if (hasFocus) 1.055f else 1f)
+                    .setDuration(150L)
+                    .start()
+                holder.label.setTextColor(Skin.color(if (hasFocus) "#FFFFFF" else "#EEF3F9"))
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,
@@ -3358,9 +3349,7 @@ class MainActivity : AppCompatActivity() {
             val image: ImageView,
             val label: TextView,
             val badge: TextView,
-            val halo: View,
-            val dim: View,
-            val lift: View,
+            val frame: NeonFrame,
         ) : RecyclerView.ViewHolder(card)
     }
 }
