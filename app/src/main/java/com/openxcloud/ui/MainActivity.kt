@@ -1122,6 +1122,7 @@ class MainActivity : AppCompatActivity() {
         Diagnostics.event("settings ${if (open) "opened" else "closed"}")
         if (open) {
             settingsOverlay.removeAllViews()
+            steppers.clear()
             settingsOverlay.addView(buildSettingsOverlayContent())
         }
         setOverlayShown(settingsOverlay, open)
@@ -1655,6 +1656,7 @@ class MainActivity : AppCompatActivity() {
                     value = serverRegionLabel(),
                     index = SERVER_REGIONS.indexOf(settings.serverRegion).coerceAtLeast(0),
                     count = SERVER_REGIONS.size,
+                    key = "serverRegion",
                     onStep = { delta -> stepServerRegion(delta) },
                 ),
             )
@@ -1665,6 +1667,7 @@ class MainActivity : AppCompatActivity() {
                     value = t(settings.signInCountry.labelKey),
                     index = SignInCountry.entries.indexOf(settings.signInCountry),
                     count = SignInCountry.entries.size,
+                    key = "signInCountry",
                     onStep = { delta -> stepSignInCountry(delta) },
                 ),
             )
@@ -2005,14 +2008,40 @@ class MainActivity : AppCompatActivity() {
         }
 
     /** One setting shown as a page: arrows either side, the value in between, dots underneath. */
+    /** A stepped row whose value and pips can change without rebuilding the page under it. */
+    private inner class Stepper(
+        val row: LinearLayout,
+        private val valueView: TextView,
+        private val dotView: LinearLayout,
+    ) {
+        fun show(text: String, index: Int, count: Int) {
+            valueView.text = text
+            fillDots(dotView, index, count)
+        }
+    }
+
+    private val steppers = HashMap<String, Stepper>()
+
     private fun settingsStepper(
         label: String,
         caption: String,
         value: String,
         index: Int,
         count: Int,
+        key: String? = null,
         onStep: (Int) -> Unit,
-    ): LinearLayout = LinearLayout(this).apply {
+    ): LinearLayout {
+        val valueView = TextView(this).apply {
+            text = value
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Skin.color("#F1F5F9"))
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val dotView = dots(index, count)
+        val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = cardBackground(focused = false, fill = "#0D141D")
@@ -2051,21 +2080,15 @@ class MainActivity : AppCompatActivity() {
                         gravity = Gravity.CENTER
                     },
                 )
-                addView(
-                    TextView(this@MainActivity).apply {
-                        text = value
-                        textSize = 14f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Skin.color("#F1F5F9"))
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    },
-                )
-                addView(dots(index, count))
+                addView(valueView)
+                addView(dotView)
             },
         )
         addView(stepArrow("\u203a") { onStep(1) })
+        }
+
+        if (key != null) steppers[key] = Stepper(row, valueView, dotView)
+        return row
     }
 
     private fun stepArrow(glyph: String, onClick: () -> Unit): TextView = TextView(this).apply {
@@ -2087,9 +2110,14 @@ class MainActivity : AppCompatActivity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         setPadding(0, dp(4), 0, 0)
+        fillDots(this, index, count)
+    }
+
+    private fun fillDots(container: LinearLayout, index: Int, count: Int) {
+        container.removeAllViews()
         for (i in 0 until count.coerceAtMost(12)) {
-            addView(
-                View(this@MainActivity).apply {
+            container.addView(
+                View(this).apply {
                     background = GradientDrawable().apply {
                         cornerRadius = dp(2).toFloat()
                         setColor(Skin.color(if (i == index) "#7BE33A" else "#334155"))
@@ -2520,8 +2548,12 @@ class MainActivity : AppCompatActivity() {
         val index = entries.indexOf(settings.signInCountry).coerceAtLeast(0)
         settings.signInCountry = entries[(index + delta).mod(entries.size)]
         Diagnostics.event("sign-in country: " + settings.signInCountry.name.lowercase())
+        steppers["signInCountry"]?.show(
+            t(settings.signInCountry.labelKey),
+            entries.indexOf(settings.signInCountry),
+            entries.size,
+        )
         Toast.makeText(this, t("settings.bypassHint"), Toast.LENGTH_SHORT).show()
-        toggleSettings(true)
     }
 
     private fun stepServerRegion(delta: Int) {
@@ -2530,8 +2562,8 @@ class MainActivity : AppCompatActivity() {
         settings.serverRegion = SERVER_REGIONS[next]
         api.preferredRegion = settings.serverRegion
         Diagnostics.event("server region: " + settings.serverRegion.ifBlank { "automatic" })
+        steppers["serverRegion"]?.show(serverRegionLabel(), next, SERVER_REGIONS.size)
         Toast.makeText(this, t("settings.serverRegionHint"), Toast.LENGTH_SHORT).show()
-        toggleSettings(true)
     }
 
     private fun serverRegionLabel(): String {
