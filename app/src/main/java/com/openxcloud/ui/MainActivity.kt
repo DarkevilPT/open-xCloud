@@ -2766,8 +2766,6 @@ class MainActivity : AppCompatActivity() {
         view.isFocusableInTouchMode = true
         view.setOnFocusChangeListener { v, hasFocus ->
             v.background = cardBackground(focused = hasFocus, fill = fill, strokeColor = strokeColor)
-            v.animate().scaleX(if (hasFocus) 1.03f else 1f).scaleY(if (hasFocus) 1.03f else 1f)
-                .setDuration(90L).start()
             if (hasFocus) {
                 (v.parent as? ViewGroup)?.requestChildRectangleOnScreen(
                     v,
@@ -2814,6 +2812,19 @@ class MainActivity : AppCompatActivity() {
             ensureFocus()
             return
         }
+        val panel = openOverlays().firstOrNull { it.visibility == View.VISIBLE } as? ViewGroup
+        if (panel != null) {
+            // Android's own search gives up at the edges of nested groups, which left the back and
+            // close controls unreachable; the nearest control in that direction always is one.
+            val next = nearestInDirection(panel, from, direction) ?: return
+            next.requestFocus(direction)
+            (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
+                next,
+                Rect(0, 0, next.width, next.height),
+                true,
+            )
+            return
+        }
         val next = from.focusSearch(direction) ?: return
         if (next === from) return
         next.requestFocus(direction)
@@ -2822,6 +2833,70 @@ class MainActivity : AppCompatActivity() {
             Rect(0, 0, next.width, next.height),
             true,
         )
+    }
+
+    /** Every control a controller can land on inside [group], in layout order. */
+    private fun collectFocusables(group: ViewGroup, out: MutableList<View> = mutableListOf()): List<View> {
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.isFocusable && child.isEnabled && child.isShown) out.add(child)
+            if (child is ViewGroup) collectFocusables(child, out)
+        }
+        return out
+    }
+
+    /**
+     * Where a view actually sits, even when it is scrolled out of its parent: the rect of a row that
+     * is one screen below has to be known, or the focus could never walk down to it.
+     */
+    private fun screenRect(view: View): Rect {
+        val point = IntArray(2)
+        view.getLocationOnScreen(point)
+        return Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+    }
+
+    /** The control closest to [from] in [direction], measured on screen rather than in the tree. */
+    private fun nearestInDirection(panel: ViewGroup, from: View, direction: Int): View? {
+        val here = screenRect(from)
+        val there = Rect()
+        var best: View? = null
+        var bestScore = Int.MAX_VALUE
+        for (candidate in collectFocusables(panel)) {
+            if (candidate === from) continue
+            there.set(screenRect(candidate))
+            val along: Int
+            val aside: Int
+            when (direction) {
+                View.FOCUS_UP -> {
+                    if (there.bottom > here.top) continue
+                    along = here.top - there.bottom
+                    aside = kotlin.math.abs(there.centerX() - here.centerX())
+                }
+                View.FOCUS_DOWN -> {
+                    if (there.top < here.bottom) continue
+                    along = there.top - here.bottom
+                    aside = kotlin.math.abs(there.centerX() - here.centerX())
+                }
+                View.FOCUS_LEFT -> {
+                    if (there.right > here.left) continue
+                    along = here.left - there.right
+                    aside = kotlin.math.abs(there.centerY() - here.centerY())
+                }
+                else -> {
+                    if (there.left < here.right) continue
+                    along = there.left - here.right
+                    aside = kotlin.math.abs(there.centerY() - here.centerY())
+                }
+            }
+            // Straight ahead wins over a diagonal neighbour, and a column stays a column.
+            val score = along + aside * 3
+            if (score < bestScore) {
+                bestScore = score
+                best = candidate
+            }
+        }
+        return best
     }
 
     /**
