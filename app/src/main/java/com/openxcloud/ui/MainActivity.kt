@@ -1659,6 +1659,16 @@ class MainActivity : AppCompatActivity() {
                 ),
             )
             column.addView(
+                settingsStepper(
+                    label = t("settings.bypass"),
+                    caption = t("settings.regionLabel"),
+                    value = t(settings.signInCountry.labelKey),
+                    index = SignInCountry.entries.indexOf(settings.signInCountry),
+                    count = SignInCountry.entries.size,
+                    onStep = { delta -> stepSignInCountry(delta) },
+                ),
+            )
+            column.addView(
                 settingsToggle(t("settings.hud"), settings.hudEnabled) {
                     settings.hudEnabled = it
                     toggleSettings(true)
@@ -2503,6 +2513,15 @@ class MainActivity : AppCompatActivity() {
         Diagnostics.event("region selected: $baseUri")
         updateAccountButton()
         applyFilter()
+    }
+
+    private fun stepSignInCountry(delta: Int) {
+        val entries = SignInCountry.entries
+        val index = entries.indexOf(settings.signInCountry).coerceAtLeast(0)
+        settings.signInCountry = entries[(index + delta).mod(entries.size)]
+        Diagnostics.event("sign-in country: " + settings.signInCountry.name.lowercase())
+        Toast.makeText(this, t("settings.bypassHint"), Toast.LENGTH_SHORT).show()
+        toggleSettings(true)
     }
 
     private fun stepServerRegion(delta: Int) {

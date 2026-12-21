@@ -549,20 +549,26 @@ class AuthRepository(private val context: Context) {
             put("token", xstsToken)
             put("offeringId", offering)
         }
-        // A forced region signs in at that region's host, which is how an account in a country the
-        // service does not serve reaches it at all. Only names that actually answer are offered, and
-        // a host that refuses falls through to the next one instead of failing the whole sign-in.
-        val preferred = SettingsStore(context).serverRegion.trim().lowercase()
+        // The service refuses an account from a country it does not serve based on the address the
+        // request arrives from, so the sign-in is sent with an X-Forwarded-For naming one of the
+        // countries it does serve. That header, not the host name, is what the web client uses to
+        // get past a blocked region; the hosts below are only a fallback for a cluster that refuses.
+        val settings = SettingsStore(context)
+        val bypassIp = settings.signInCountry.ip
+        val preferred = settings.serverRegion.trim().lowercase()
         val hosts = buildList {
-            if (preferred.isNotEmpty()) add("$preferred.core.gssv-play-prod.xboxlive.com")
             add("$offering.gssv-play-prod.xboxlive.com")
+            if (preferred.isNotEmpty()) add("$preferred.core.gssv-play-prod.xboxlive.com")
         }
         var lastError: Exception? = null
         for (host in hosts) {
             val req = Request.Builder()
                 .url("https://$host/v2/login/user")
                 .header("x-gssv-client", "XboxComBrowser")
+                .header("Origin", "https://www.xbox.com")
+                .header("Referer", "https://www.xbox.com/")
                 .header("Cache-Control", "no-store, must-revalidate, no-cache")
+                .apply { if (bypassIp != null) header("X-Forwarded-For", bypassIp) }
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
                 .build()
             val auth = try {
@@ -576,7 +582,7 @@ class AuthRepository(private val context: Context) {
                 null
             }
             if (auth != null) {
-                Diagnostics.event("gssv login at $host")
+                Diagnostics.event("gssv login at $host" + (bypassIp?.let { ", forwarded $it" } ?: ""))
                 return saveSession(auth)
             }
         }
@@ -586,7 +592,17 @@ class AuthRepository(private val context: Context) {
     private fun parseGsToken(host: String, offering: String, body: String): XCloudSessionAuth {
         if (body.isBlank()) throw IOException("GSSV login at $host returned nothing")
         val json = JSONObject(body)
-        val gsToken = json.getString("gsToken")
+        // A refusal carries no token but says why, and that reason is the whole diagnosis: it is
+        // what tells a blocked country apart from a bad token or a service fault.
+        val gsToken = json.optString("gsToken", "")
+        if (gsToken.isBlank()) {
+            val reason = runCatching {
+                json.optJSONObject("error")?.optString("message").orEmpty().ifBlank {
+                    json.optString("message").ifBlank { body.take(300) }
+                }
+            }.getOrDefault("").replace(Regex("\\s+"), " ")
+            throw IOException("GSSV login refused: $reason")
+        }
         val durationSec = json.optLong("durationInSeconds", 3600L)
         val regions = mutableListOf<CloudRegion>()
         val regionsArr = json.optJSONObject("offeringSettings")?.optJSONArray("regions")

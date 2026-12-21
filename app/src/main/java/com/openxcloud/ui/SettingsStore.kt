@@ -20,6 +20,24 @@ enum class AppTheme(val key: String, val labelKey: String) {
     MATERIAL_YOU("material-you", "theme.materialYou"),
 }
 
+/**
+ * A supported country the sign-in can claim to come from.
+ *
+ * Xbox Cloud Gaming decides whether an account may sign in from the address the request arrives
+ * from, so an account in a country it does not serve is refused before it ever gets a token. The
+ * GSSV edge honours the `X-Forwarded-For` header, which is the only lever the web client has: the
+ * sign-in is sent as if it came from one of these addresses, and the session is then created in
+ * the region that address belongs to.
+ */
+enum class SignInCountry(val ip: String?, val labelKey: String) {
+    OFF(null, "bypass.off"),
+    BRAZIL("169.150.198.66", "region.brazil"),
+    JAPAN("138.199.21.239", "region.japan"),
+    KOREA("121.125.60.151", "region.korea"),
+    POLAND("45.134.212.66", "region.poland"),
+    UNITED_STATES("143.244.47.65", "region.unitedStates"),
+}
+
 /** How the 16:9 stream is placed on a phone that is taller or narrower than that. */
 enum class StreamFit(val labelKey: String) {
     /** Whole frame, bars outside it. */
@@ -112,6 +130,12 @@ class SettingsStore(context: Context) {
     var serverRegion: String
         get() = prefs.getString("server_region", "").orEmpty()
         set(value) = prefs.edit().putString("server_region", value).apply()
+
+    /** Country the GSSV sign-in is sent from, so a blocked account can still reach the service. */
+    var signInCountry: SignInCountry
+        get() = SignInCountry.entries.firstOrNull { it.name == prefs.getString("sign_in_country", null) }
+            ?: SignInCountry.OFF
+        set(value) = prefs.edit().putString("sign_in_country", value.name).apply()
 
     /** Storefront market for the catalogue, `auto` follows the device region. */
     var market: String

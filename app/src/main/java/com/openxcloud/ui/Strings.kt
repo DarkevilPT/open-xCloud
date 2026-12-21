@@ -5949,12 +5949,221 @@ object Strings {
             ),
         )
     }
+    /** The sign-in country picker: a blocked country signs in as one of the served ones. */
+    private val bypassWords: Map<String, Map<String, String>> by lazy {
+        mapOf(
+            "en" to mapOf(
+                "settings.bypass" to "Sign-in country",
+                "settings.bypassHint" to "Sign out and sign in again to use it.",
+                "bypass.off" to "Off",
+                "region.poland" to "Poland",
+                "region.unitedStates" to "United States",
+            ),
+            "pt-BR" to mapOf(
+                "settings.bypass" to "País de início de sessão",
+                "settings.bypassHint" to "Termina e inicia sessão novamente para o usar.",
+                "bypass.off" to "Desligado",
+                "region.poland" to "Polônia",
+                "region.unitedStates" to "Estados Unidos",
+            ),
+            "pt-PT" to mapOf(
+                "settings.bypass" to "País de início de sessão",
+                "settings.bypassHint" to "Termina e inicia sessão novamente para o usar.",
+                "bypass.off" to "Desligado",
+                "region.poland" to "Polónia",
+                "region.unitedStates" to "Estados Unidos",
+            ),
+            "es-ES" to mapOf(
+                "settings.bypass" to "País de inicio de sesión",
+                "settings.bypassHint" to "Cierra y vuelve a iniciar sesión para usarlo.",
+                "bypass.off" to "Desactivado",
+                "region.poland" to "Polonia",
+                "region.unitedStates" to "Estados Unidos",
+            ),
+            "es-MX" to mapOf(
+                "settings.bypass" to "País de inicio de sesión",
+                "settings.bypassHint" to "Cierra y vuelve a iniciar sesión para usarlo.",
+                "bypass.off" to "Desactivado",
+                "region.poland" to "Polonia",
+                "region.unitedStates" to "Estados Unidos",
+            ),
+            "fr" to mapOf(
+                "settings.bypass" to "Pays de connexion",
+                "settings.bypassHint" to "Déconnecte-toi puis reconnecte-toi pour l'utiliser.",
+                "bypass.off" to "Désactivé",
+                "region.poland" to "Pologne",
+                "region.unitedStates" to "États-Unis",
+            ),
+            "de" to mapOf(
+                "settings.bypass" to "Anmeldeland",
+                "settings.bypassHint" to "Melde dich ab und erneut an, um es zu nutzen.",
+                "bypass.off" to "Aus",
+                "region.poland" to "Polen",
+                "region.unitedStates" to "Vereinigte Staaten",
+            ),
+            "it" to mapOf(
+                "settings.bypass" to "Paese di accesso",
+                "settings.bypassHint" to "Esci e accedi di nuovo per usarlo.",
+                "bypass.off" to "Disattivato",
+                "region.poland" to "Polonia",
+                "region.unitedStates" to "Stati Uniti",
+            ),
+            "nl" to mapOf(
+                "settings.bypass" to "Land van aanmelding",
+                "settings.bypassHint" to "Meld je af en opnieuw aan om het te gebruiken.",
+                "bypass.off" to "Uit",
+                "region.poland" to "Polen",
+                "region.unitedStates" to "Verenigde Staten",
+            ),
+            "da" to mapOf(
+                "settings.bypass" to "Land ved login",
+                "settings.bypassHint" to "Log ud og ind igen for at bruge det.",
+                "bypass.off" to "Fra",
+                "region.poland" to "Polen",
+                "region.unitedStates" to "USA",
+            ),
+            "nb" to mapOf(
+                "settings.bypass" to "Land ved pålogging",
+                "settings.bypassHint" to "Logg ut og på nytt for å bruke det.",
+                "bypass.off" to "Av",
+                "region.poland" to "Polen",
+                "region.unitedStates" to "USA",
+            ),
+            "sv" to mapOf(
+                "settings.bypass" to "Land vid inloggning",
+                "settings.bypassHint" to "Logga ut och in igen för att använda det.",
+                "bypass.off" to "Av",
+                "region.poland" to "Polen",
+                "region.unitedStates" to "USA",
+            ),
+            "fi" to mapOf(
+                "settings.bypass" to "Kirjautumismaa",
+                "settings.bypassHint" to "Kirjaudu ulos ja takaisin käyttääksesi sitä.",
+                "bypass.off" to "Pois",
+                "region.poland" to "Puola",
+                "region.unitedStates" to "Yhdysvallat",
+            ),
+            "pl" to mapOf(
+                "settings.bypass" to "Kraj logowania",
+                "settings.bypassHint" to "Wyloguj się i zaloguj ponownie, aby go użyć.",
+                "bypass.off" to "Wyłączone",
+                "region.poland" to "Polska",
+                "region.unitedStates" to "Stany Zjednoczone",
+            ),
+            "cs" to mapOf(
+                "settings.bypass" to "Země přihlášení",
+                "settings.bypassHint" to "Odlas se a přihlas se znovu, abys ji použil.",
+                "bypass.off" to "Vypnuto",
+                "region.poland" to "Polsko",
+                "region.unitedStates" to "Spojené státy",
+            ),
+            "sk" to mapOf(
+                "settings.bypass" to "Krajina prihlásenia",
+                "settings.bypassHint" to "Odhlás sa a prihlás znova, aby si ju použil.",
+                "bypass.off" to "Vypnuté",
+                "region.poland" to "Poľsko",
+                "region.unitedStates" to "Spojené štáty",
+            ),
+            "hu" to mapOf(
+                "settings.bypass" to "Bejelentkezési ország",
+                "settings.bypassHint" to "Jelentkezz ki, majd be újra a használatához.",
+                "bypass.off" to "Ki",
+                "region.poland" to "Lengyelország",
+                "region.unitedStates" to "Egyesült Államok",
+            ),
+            "ro" to mapOf(
+                "settings.bypass" to "Țara de conectare",
+                "settings.bypassHint" to "Deconectează-te și conectează-te din nou pentru a o folosi.",
+                "bypass.off" to "Oprit",
+                "region.poland" to "Polonia",
+                "region.unitedStates" to "Statele Unite",
+            ),
+            "bg" to mapOf(
+                "settings.bypass" to "Държава при вход",
+                "settings.bypassHint" to "Излез и влез отново, за да я използваш.",
+                "bypass.off" to "Изключено",
+                "region.poland" to "Полша",
+                "region.unitedStates" to "САЩ",
+            ),
+            "hr" to mapOf(
+                "settings.bypass" to "Država prijave",
+                "settings.bypassHint" to "Odjavi se i ponovno prijavi da bi je koristio.",
+                "bypass.off" to "Isključeno",
+                "region.poland" to "Poljska",
+                "region.unitedStates" to "Sjedinjene Države",
+            ),
+            "el" to mapOf(
+                "settings.bypass" to "Χώρα σύνδεσης",
+                "settings.bypassHint" to "Αποσυνδέσου και συνδέσου ξανά για να τη χρησιμοποιήσεις.",
+                "bypass.off" to "Ανενεργό",
+                "region.poland" to "Πολωνία",
+                "region.unitedStates" to "ΗΠΑ",
+            ),
+            "ru" to mapOf(
+                "settings.bypass" to "Страна входа",
+                "settings.bypassHint" to "Выйди и войди снова, чтобы её использовать.",
+                "bypass.off" to "Выкл.",
+                "region.poland" to "Польша",
+                "region.unitedStates" to "США",
+            ),
+            "uk" to mapOf(
+                "settings.bypass" to "Країна входу",
+                "settings.bypassHint" to "Вийдіть і увійдіть знову, щоб її використати.",
+                "bypass.off" to "Вимк.",
+                "region.poland" to "Польща",
+                "region.unitedStates" to "США",
+            ),
+            "tr" to mapOf(
+                "settings.bypass" to "Oturum açma ülkesi",
+                "settings.bypassHint" to "Kullanmak için çıkış yapıp yeniden oturum aç.",
+                "bypass.off" to "Kapalı",
+                "region.poland" to "Polonya",
+                "region.unitedStates" to "ABD",
+            ),
+            "ja" to mapOf(
+                "settings.bypass" to "サインイン国",
+                "settings.bypassHint" to "使うにはサインアウトして、もう一度サインインしてください。",
+                "bypass.off" to "オフ",
+                "region.poland" to "ポーランド",
+                "region.unitedStates" to "アメリカ合衆国",
+            ),
+            "ko" to mapOf(
+                "settings.bypass" to "로그인 국가",
+                "settings.bypassHint" to "사용하려면 로그아웃한 뒤 다시 로그인하세요.",
+                "bypass.off" to "끔",
+                "region.poland" to "폴란드",
+                "region.unitedStates" to "미국",
+            ),
+            "zh-Hans" to mapOf(
+                "settings.bypass" to "登录国家/地区",
+                "settings.bypassHint" to "请注销并重新登录以使用它。",
+                "bypass.off" to "关闭",
+                "region.poland" to "波兰",
+                "region.unitedStates" to "美国",
+            ),
+            "zh-Hant" to mapOf(
+                "settings.bypass" to "登入國家/地區",
+                "settings.bypassHint" to "請登出並重新登入以使用它。",
+                "bypass.off" to "關閉",
+                "region.poland" to "波蘭",
+                "region.unitedStates" to "美國",
+            ),
+            "ar" to mapOf(
+                "settings.bypass" to "بلد تسجيل الدخول",
+                "settings.bypassHint" to "سجّل الخروج ثم الدخول مجددًا لاستخدامه.",
+                "bypass.off" to "إيقاف",
+                "region.poland" to "بولندا",
+                "region.unitedStates" to "الولايات المتحدة",
+            ),
+        )
+    }
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
         table + (updateWords[tag] ?: updateWords.getValue("en")) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
             (playWords[tag] ?: playWords.getValue("en")) +
             (statusWords[tag] ?: statusWords.getValue("en")) +
-            (refusalWords[tag] ?: refusalWords.getValue("en"))
+            (refusalWords[tag] ?: refusalWords.getValue("en")) +
+            (bypassWords[tag] ?: bypassWords.getValue("en"))
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()
