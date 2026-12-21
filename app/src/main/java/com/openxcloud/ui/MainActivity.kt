@@ -126,6 +126,12 @@ class MainActivity : AppCompatActivity() {
 
     /** What had the focus when a panel opened, so closing it puts the focus back there. */
     private var overlayToReturnTo: View? = null
+
+    /** The system bar insets, so the panels stay inside the screen the dashboard sits in. */
+    private var insetTop = 0
+    private var insetLeft = 0
+    private var insetRight = 0
+    private var insetBottom = 0
     private lateinit var languageOverlay: FrameLayout
     private lateinit var fitOverlay: FrameLayout
     /** Collapsed by default: the settings page shows categories, not every row. */
@@ -535,7 +541,14 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
+            insetTop = bars.top
+            insetBottom = bars.bottom
+            insetLeft = bars.left
+            insetRight = bars.right
             content.setPadding(edge() + bars.left, dp(10) + bars.top, edge() + bars.right, dp(8) + bars.bottom)
+            // A panel over the dashboard keeps clear of the same bars, so a row can never end up
+            // under the clock or behind the navigation bar.
+            settingsScroll?.setPadding(insetLeft, insetTop, insetRight, insetBottom)
             insets
         }
         updateTabs()
@@ -706,7 +719,10 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -833,7 +849,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildFitPicker(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
@@ -884,7 +903,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildLanguagePicker(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
@@ -957,7 +979,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildUpdateContent(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(edge() + dp(4), dp(20), edge() + dp(4), dp(24))
@@ -1162,13 +1187,19 @@ class MainActivity : AppCompatActivity() {
             // their thumb, so a row that changes what is shown below it does not throw them back to
             // the top of the list.
             val keep = if (settingsOverlay.visibility == View.VISIBLE) settingsScroll?.scrollY ?: 0 else 0
+            val focusedTag = (settingsScroll?.findFocus() as? View)?.tag as? String
             settingsOverlay.removeAllViews()
             steppers.clear()
             settingsOverlay.addView(buildSettingsOverlayContent())
             settingsScroll?.let { list ->
                 list.post {
                     list.scrollTo(0, keep)
-                    if (currentFocus == null) focusFirstIn(list)
+                    val again = focusedTag?.let { tag -> list.findViewWithTag<View>(tag) }
+                    if (again != null) {
+                        again.requestFocus()
+                    } else if (currentFocus == null) {
+                        focusFirstIn(list)
+                    }
                 }
             }
         }
@@ -1353,6 +1384,7 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(8) }
+        tag = label
         focusableCard(this, "#0D141D")
         isClickable = true
         setOnClickListener {
@@ -1420,7 +1452,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildSettingsOverlayContent(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(insetLeft, insetTop, insetRight, insetBottom)
+        }
         settingsScroll = scroll
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2049,6 +2084,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(8) }
+            tag = label
             focusableCard(this, "#0D141D")
             if (!iconUrl.isNullOrBlank()) {
                 val avatar = android.widget.ImageView(this@MainActivity).apply {
@@ -2156,6 +2192,7 @@ class MainActivity : AppCompatActivity() {
         }
         val dotView = dots(index, count)
         val row = LinearLayout(this).apply {
+        tag = label
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = cardBackground(focused = false, fill = "#0D141D")
@@ -2257,6 +2294,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) }
+            tag = label
             focusableCard(this, "#0D141D")
             addView(
                 TextView(this@MainActivity).apply {
