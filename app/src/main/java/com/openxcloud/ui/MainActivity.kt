@@ -2823,6 +2823,43 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- drawing helpers
 
+    /**
+     * The space-age tag: a chip lit from inside, with a rim of light on it and a soft halo behind.
+     * The halo is a radial gradient rather than a blurred shadow, which is free on every device and
+     * does not need a software layer per tile.
+     */
+    private fun neonTag(radiusDp: Int, accent: String, lit: Boolean): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+            Skin.color(if (lit) "#59142A18" else "#66101A26"),
+            Skin.color(if (lit) "#CC0A1410" else "#E60A1220"),
+        )).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(if (lit) 2 else 1), Skin.color(accent))
+        }
+
+    private fun neonHalo(accent: String, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(radiusDp * 4).toFloat()
+            colors = intArrayOf(Skin.color("#667BE33A"), Skin.color("#227BE33A"), 0x00000000)
+            setGradientCenter(0.5f, 0.5f)
+        }
+
+    private fun neonGlowText(view: TextView, accent: String, lit: Boolean) {
+        view.setShadowLayer(
+            dp(if (lit) 10 else 6).toFloat(),
+            0f,
+            0f,
+            Skin.color(if (lit) "#B37BE33A" else "#667BE33A"),
+        )
+        view.setTextColor(Skin.color(accent))
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            view.isFallbackLineSpacing = true
+        }
+    }
+
     private fun makePill(label: String, onClick: () -> Unit): Button = Button(this).apply {
         text = label
         textSize = 13f
@@ -3180,20 +3217,32 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(img)
 
+            // The halo sits under the caption chip: light bleeding out of the tag into the art.
+            val halo = View(parent.context).apply {
+                background = neonHalo("#7BE33A", 10)
+                alpha = 0f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(64),
+                    Gravity.BOTTOM,
+                )
+            }
+            card.addView(halo)
+
             val caption = TextView(parent.context).apply {
                 textSize = 12f
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
                 letterSpacing = 0.03f
-                setTextColor(Skin.color("#F5F8FC"))
-                background = GradientDrawable().apply { setColor(Skin.color("#CC0B1220")) }
+                background = neonTag(10, "#4D7BE33A", lit = false)
+                neonGlowText(this, "#F5F8FC", lit = false)
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM,
-                )
+                ).apply { bottomMargin = dp(1) }
             }
             card.addView(caption)
 
@@ -3205,12 +3254,9 @@ class MainActivity : AppCompatActivity() {
                 letterSpacing = 0.06f
                 isAllCaps = true
                 setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(6).toFloat()
-                    setColor(0xCC000000.toInt())
-                    setStroke(dp(1), 0x66FFFFFF)
-                }
-                setPadding(dp(6), dp(3), dp(6), dp(3))
+                background = neonTag(6, "#807BE33A", lit = false)
+                neonGlowText(this, "#F2FFF6", lit = false)
+                setPadding(dp(7), dp(3), dp(7), dp(3))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -3220,7 +3266,7 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(badge)
 
-            return VH(card, img, caption, badge)
+            return VH(card, img, caption, badge, halo)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -3244,12 +3290,20 @@ class MainActivity : AppCompatActivity() {
                 BadgeState.BUY -> t("library.buy")
                 BadgeState.NONE -> ""
             }
+            holder.badge.background = neonTag(
+                6,
+                if (state == BadgeState.GAME_PASS) "#B39BE870" else "#807BE33A",
+                lit = state == BadgeState.GAME_PASS,
+            )
             holder.badge.setTextColor(
                 if (state == BadgeState.GAME_PASS) 0xFF9BE870.toInt() else Color.WHITE,
             )
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
+                holder.label.background = neonTag(10, if (hasFocus) "#B37BE33A" else "#4D7BE33A", hasFocus)
+                neonGlowText(holder.label, if (hasFocus) "#FFFFFF" else "#F5F8FC", hasFocus)
+                holder.halo.animate().alpha(if (hasFocus) 1f else 0f).setDuration(160L).start()
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,
@@ -3282,6 +3336,7 @@ class MainActivity : AppCompatActivity() {
             val image: ImageView,
             val label: TextView,
             val badge: TextView,
+            val halo: View,
         ) : RecyclerView.ViewHolder(card)
     }
 }
