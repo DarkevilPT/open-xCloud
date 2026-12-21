@@ -2946,6 +2946,22 @@ class MainActivity : AppCompatActivity() {
             toggleSettings(true)
             return true
         }
+        // In a panel the platform's own walk only reaches what is already on screen, which left the
+        // D-pad circling the visible back button. The same screen-space search the stick uses walks
+        // the whole panel, off-screen rows included.
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val direction = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+                KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+                else -> 0
+            }
+            if (direction != 0 && openOverlays().any { it.visibility == View.VISIBLE }) {
+                moveFocus(direction)
+                return true
+            }
+        }
         return super.dispatchKeyEvent(event)
     }
 
