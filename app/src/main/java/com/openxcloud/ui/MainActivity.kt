@@ -2837,16 +2837,6 @@ class MainActivity : AppCompatActivity() {
             setStroke(dp(if (lit) 2 else 1), Skin.color(accent))
         }
 
-    private fun neonHalo(accent: String, radiusDp: Int): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(radiusDp).toFloat()
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = dp(radiusDp * 4).toFloat()
-            colors = intArrayOf(Skin.color("#667BE33A"), Skin.color("#227BE33A"), 0x00000000)
-            setGradientCenter(0.5f, 0.5f)
-        }
-
     private fun neonGlowText(view: TextView, accent: String, lit: Boolean) {
         view.setShadowLayer(
             dp(if (lit) 10 else 6).toFloat(),
@@ -3217,13 +3207,14 @@ class MainActivity : AppCompatActivity() {
             }
             card.addView(img)
 
-            // The halo sits under the caption chip: light bleeding out of the tag into the art.
-            val halo = View(parent.context).apply {
-                background = neonHalo("#7BE33A", 10)
-                alpha = 0f
+            // Two rings of light behind the tag: a tight frame on the chip and a wider halo that
+            // reaches into the artwork, so the game under the thumb is unmistakable.
+            val halo = NeonGlow(parent.context).apply {
+                cornerRadiusDp = 12f
+                strength = 0.5f
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(64),
+                    dp(92),
                     Gravity.BOTTOM,
                 )
             }
@@ -3242,7 +3233,11 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM,
-                ).apply { bottomMargin = dp(1) }
+                ).apply {
+                    bottomMargin = dp(14)
+                    leftMargin = dp(10)
+                    rightMargin = dp(10)
+                }
             }
             card.addView(caption)
 
@@ -3301,9 +3296,9 @@ class MainActivity : AppCompatActivity() {
             CoverImageLoader.load(scope, holder.image, item.imageUrl)
             holder.card.setOnFocusChangeListener { _, hasFocus ->
                 holder.card.background = cardBackground(focused = hasFocus, fill = "#0D1420", strokeColor = "#233046")
-                holder.label.background = neonTag(10, if (hasFocus) "#B37BE33A" else "#4D7BE33A", hasFocus)
+                holder.label.background = neonTag(10, if (hasFocus) "#FFB6FF8C" else "#4D7BE33A", hasFocus)
                 neonGlowText(holder.label, if (hasFocus) "#FFFFFF" else "#F5F8FC", hasFocus)
-                holder.halo.animate().alpha(if (hasFocus) 1f else 0f).setDuration(160L).start()
+                (holder.halo as? NeonGlow)?.strength = if (hasFocus) 1f else 0.5f
                 if (hasFocus) {
                     grid.requestChildRectangleOnScreen(
                         holder.card,
