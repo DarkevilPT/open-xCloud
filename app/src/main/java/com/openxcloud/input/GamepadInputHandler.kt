@@ -14,12 +14,15 @@ import kotlin.math.abs
 class GamepadInputHandler(
     private val stickDeadzone: Float = 0.06f,
     private val onMenuChord: () -> Unit,
+    private val onStickMenuChord: (() -> Unit)? = null,
 ) {
     private val stateRef = AtomicReference(GamepadFrame())
     /** On-screen controls; merged over the physical pad so both can be used at once. */
     private val virtualRef = AtomicReference(GamepadFrame())
     @Volatile
     private var chordTriggered = false
+    @Volatile
+    private var stickChordTriggered = false
     @Volatile
     private var onStateChanged: ((GamepadFrame, Boolean) -> Unit)? = null
 
@@ -107,6 +110,14 @@ class GamepadInputHandler(
             }
         } else {
             chordTriggered = false
+        }
+        if (current.leftThumb && current.rightThumb) {
+            if (!stickChordTriggered) {
+                stickChordTriggered = true
+                onStickMenuChord?.invoke()
+            }
+        } else {
+            stickChordTriggered = false
         }
         return handled
     }

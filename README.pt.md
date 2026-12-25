@@ -59,7 +59,9 @@ Sem WebView. Sem Chromium. Sem browser pelo meio — só WebRTC, descodificaçã
 | **A** | Abrir / selecionar / alternar |
 | **B** | Voltar / fechar o painel atual |
 | **X** | Pesquisar |
-| **Y / Menu / Start** | Abrir Definições ou o painel de sessão |
+| **Y / Menu** | Abrir Definições no dashboard |
+| **L3 + R3** | Abrir o painel de sessão |
+| **View + Menu / Back** | Abrir o Menu Xbox (guardar / sair no jogo) |
 | **LB / RB** | Trocar de separador na biblioteca |
 
 As **Definições** e o **painel de sessão** permitem controlar submenus com o comando. O foco volta à opção que acabaste de alterar em vez de saltar para o topo.

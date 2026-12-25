@@ -59,7 +59,9 @@ No WebView. No Chromium. No browser in the middle — just WebRTC, hardware deco
 | **A** | Open / select / toggle |
 | **B** | Back / close the current panel |
 | **X** | Search |
-| **Y / Menu / Start** | Open Settings or the session panel |
+| **Y / Menu** | Open Settings on the dashboard |
+| **L3 + R3** | Open the in-session panel |
+| **View + Menu / Back** | Open the Xbox Menu (save / quit in game) |
 | **LB / RB** | Switch library tabs |
 
 Both **Settings** and the **in-session panel** support nested sub-settings with the gamepad. Focus returns to the option you just changed instead of jumping back to the top.

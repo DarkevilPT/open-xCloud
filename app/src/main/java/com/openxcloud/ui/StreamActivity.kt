@@ -102,7 +102,6 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var statusDetail: TextView
     private lateinit var menuOverlay: LinearLayout
     private lateinit var menuStatsView: TextView
-    private lateinit var hudToggleBtn: Button
     private lateinit var sessionMenuOverlay: ScrollView
     private lateinit var sessionMenuList: LinearLayout
     private lateinit var confirmOverlay: FrameLayout
@@ -164,9 +163,13 @@ class StreamActivity : AppCompatActivity() {
 
         inputHandler = GamepadInputHandler(
             stickDeadzone = intent?.getFloatExtra(EXTRA_DEADZONE, 0.06f) ?: 0.06f,
-        ) {
-            runOnUiThread { if (!exiting) toggleMenuOverlay() }
-        }
+            onMenuChord = { runOnUiThread { if (!exiting) toggleMenuOverlay() } },
+            onStickMenuChord = {
+                runOnUiThread {
+                    if (!exiting && visiblePanel() == null) toggleSessionMenu()
+                }
+            },
+        )
 
         try {
             buildStream(titleName, titleId, width, height, bitrateKbps)
@@ -388,11 +391,6 @@ class StreamActivity : AppCompatActivity() {
             return true
         }
 
-        // Start opens the session panel, which is where the pad, the fit and leaving live.
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
-            toggleSessionMenu()
-            return true
-        }
         // Physical gamepad keys go straight to xCloud (including B button, which Android maps to BACK if unhandled)
         if (inputHandler.isGamepadSource(event.source) && inputHandler.onKeyEvent(event)) {
             return true
@@ -484,6 +482,8 @@ class StreamActivity : AppCompatActivity() {
             }
             setPadding(dp(28), dp(22), dp(28), dp(20))
             isClickable = true
+            isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             layoutParams = FrameLayout.LayoutParams(
                 dp(380),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -872,17 +872,6 @@ class StreamActivity : AppCompatActivity() {
         menuOverlay.addView(makeMenuButton(t("stream.guide")) {
             toggleMenuOverlay()
             webrtcClient?.sendXboxGuideTap()
-        })
-        hudToggleBtn = makeMenuButton(t("stream.hudHide")) {
-            hudVisible = !hudVisible
-            hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
-            hudToggleBtn.text = if (hudVisible) t("stream.hudHide") else t("stream.hudShow")
-            toggleMenuOverlay()
-        }
-        menuOverlay.addView(hudToggleBtn)
-        menuOverlay.addView(makeMenuButton(t("stream.keyframe")) {
-            webrtcClient?.requestKeyframe()
-            toggleMenuOverlay()
         })
         menuOverlay.addView(makeMenuButton(t("stream.quit"), destructive = true) {
             askToQuit()
@@ -1382,6 +1371,10 @@ class StreamActivity : AppCompatActivity() {
         sessionMenuList.addView(
             iconGrid(
                 listOf(
+                    Triple(R.drawable.ic_settings, t("stream.menuXbox"), false) to {
+                        sessionMenuOverlay.visibility = View.GONE
+                        webrtcClient?.sendXboxGuideTap()
+                    },
                     Triple(R.drawable.ic_stats, t("stream.stats"), hudVisible) to {
                         hudVisible = !hudVisible
                         hudView.visibility = if (hudVisible) View.VISIBLE else View.GONE
@@ -1746,6 +1739,8 @@ class StreamActivity : AppCompatActivity() {
             text = label
             isAllCaps = false
             stateListAnimator = null
+            isFocusable = true
+            isFocusableInTouchMode = true
             defaultFocusHighlightEnabled = false
             textSize = 14.5f
             setTextColor(Skin.color(if (destructive) "#FCA5A5" else "#F8FAFC"))
@@ -1755,11 +1750,7 @@ class StreamActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(9) }
-            setOnFocusChangeListener { v, hasFocus ->
-                v.background = bg(hasFocus)
-                v.scaleX = if (hasFocus) 1.02f else 1.0f
-                v.scaleY = if (hasFocus) 1.02f else 1.0f
-            }
+            setOnFocusChangeListener { v, hasFocus -> v.background = bg(hasFocus) }
             setOnClickListener { onClick() }
         }
     }
