@@ -85,7 +85,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: open-xcloud-linux-arm64
-          path: linux/target/linux-arm64/{open-xCloud-linux-arm64.AppImage,open-xCloud-linux-arm64.tar.gz,SHA256SUMS}
+          path: |
+            linux/target/linux-arm64/open-xCloud-linux-arm64.AppImage
+            linux/target/linux-arm64/open-xCloud-linux-arm64.tar.gz
+            linux/target/linux-arm64/SHA256SUMS
           if-no-files-found: error
 
   publish:
