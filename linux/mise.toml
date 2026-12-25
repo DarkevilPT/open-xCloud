@@ -1,0 +1,45 @@
+[settings]
+experimental = true
+
+[tools]
+rust = { version = "1.100.0", components = "clippy,rustfmt" }
+
+[env]
+FFMPEG_DIR = "{{config_root}}/.deps/ffmpeg-linux-arm64"
+RUSTFLAGS = "--remap-path-prefix={{env.HOME}}=~"
+
+[hooks]
+postinstall = "mise run setup"
+
+[tasks.setup]
+description = "Build the static ARM64 FFmpeg runtime"
+depends = ["ffmpeg"]
+run = "echo 'Linux ARM64 build environment ready'"
+
+[tasks.ffmpeg]
+description = "Build minimal static H.264 and Opus decoders"
+run = "scripts/build-ffmpeg.sh"
+
+[tasks.build]
+description = "Build the native Linux client"
+depends = ["ffmpeg"]
+run = "cargo build --locked --release -p nimbus"
+
+[tasks.package]
+description = "Build the Linux ARM64 AppImage"
+depends = ["build"]
+run = "packaging/linux/build-appimage.sh"
+
+[tasks.lint]
+description = "Run Rust formatting and Clippy checks"
+depends = ["ffmpeg"]
+run = ["cargo fmt --all --check", "cargo clippy --workspace --all-targets"]
+
+[tasks.mock-media]
+description = "Generate local mock streaming media"
+run = "scripts/mock-media.sh target/mock-media"
+
+[tasks.mock]
+description = "Run the native client against the local mock service"
+depends = ["mock-media", "ffmpeg"]
+run = "scripts/mock.sh"

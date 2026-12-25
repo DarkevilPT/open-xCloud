@@ -1,0 +1,141 @@
+plugins {
+    id "com.android.application"
+}
+
+def cargoVersion = {
+    def match = file("${rootDir}/../../Cargo.toml").text =~ /(?m)^version\s*=\s*"([^"]+)"/
+    if (!match.find()) {
+        throw new GradleException("Unable to read version from Cargo.toml")
+    }
+    match.group(1)
+}()
+
+def cargoVersionCode = {
+    def match = cargoVersion =~ /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/
+    if (!match.matches()) {
+        throw new GradleException("Cargo.toml version '${cargoVersion}' is not a valid semantic version")
+    }
+    def major = match.group(1) as long
+    def minor = match.group(2) as long
+    def patch = match.group(3) as long
+    if (minor > 999 || patch > 999) {
+        throw new GradleException("Cargo.toml version '${cargoVersion}' has minor or patch greater than 999")
+    }
+    def versionCode = major * 1000000L + minor * 1000L + patch
+    if (versionCode < 1 || versionCode > 2100000000L) {
+        throw new GradleException("Cargo.toml version '${cargoVersion}' produces invalid Android versionCode ${versionCode}")
+    }
+    versionCode as int
+}()
+
+def rustlsVerifierVersion = {
+    def lines = file("${rootDir}/../../Cargo.lock").readLines()
+    def index = lines.findIndexOf { it.trim() == 'name = "rustls-platform-verifier-android"' }
+    if (index < 0) {
+        throw new GradleException("rustls-platform-verifier-android not found in Cargo.lock")
+    }
+    def line = lines.drop(index + 1).find { it.trim().startsWith("version = ") }
+    if (line == null) {
+        throw new GradleException("rustls-platform-verifier-android has no version in Cargo.lock")
+    }
+    def versionMatch = line =~ /"([^"]+)"/
+    if (!versionMatch.find()) {
+        throw new GradleException("rustls-platform-verifier-android has an invalid version in Cargo.lock")
+    }
+    versionMatch.group(1)
+}()
+
+def releaseSigningEnv = [
+    "NIMBUS_ANDROID_KEYSTORE_PATH",
+    "NIMBUS_ANDROID_KEYSTORE_PASSWORD",
+    "NIMBUS_ANDROID_KEY_ALIAS",
+    "NIMBUS_ANDROID_KEY_PASSWORD",
+]
+def releaseSigningReady = releaseSigningEnv.every { System.getenv(it) }
+
+android {
+    namespace "dev.nimbus.nimbus"
+    compileSdk 35
+    ndkVersion "27.2.12479018"
+
+    defaultConfig {
+        applicationId "dev.nimbus.nimbus"
+        minSdk 26
+        targetSdk 35
+        versionCode cargoVersionCode
+        versionName cargoVersion
+    }
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            release {
+                storeFile file(System.getenv("NIMBUS_ANDROID_KEYSTORE_PATH"))
+                storePassword System.getenv("NIMBUS_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NIMBUS_ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("NIMBUS_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ["src/main/jniLibs"]
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation "org.rustls:rustls-platform-verifier:${rustlsVerifierVersion}"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
+}
+
+def repoRoot = file("${rootDir}/../..")
+def jniDir = file("${projectDir}/src/main/jniLibs")
+def cargoProfile = project.findProperty("nimbusProfile") ?: "release"
+
+tasks.register("cargoBuild", Exec) {
+    workingDir repoRoot
+    commandLine "cargo", "ndk", "-t", "arm64-v8a", "--platform", "26", "-o", jniDir, "build", "-p", "nimbus", "--lib", "--profile", cargoProfile, "--locked"
+    inputs.property("cargoProfile", cargoProfile)
+    inputs.files(fileTree("${repoRoot}/crates"), "${repoRoot}/Cargo.toml", "${repoRoot}/Cargo.lock")
+    outputs.dir jniDir
+    doLast {
+        def ndkRoot = android.ndkDirectory ?: System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_NDK_ROOT")
+        if (ndkRoot == null) {
+            throw new GradleException("Android NDK directory not found")
+        }
+        def libcxx = null
+        ["linux-x86_64", "darwin-x86_64", "windows-x86_64"].each { tag ->
+            if (libcxx == null) {
+                def candidate = file("${ndkRoot}/toolchains/llvm/prebuilt/${tag}/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so")
+                if (candidate.exists()) {
+                    libcxx = candidate
+                }
+            }
+        }
+        if (libcxx == null) {
+            throw new GradleException("libc++_shared.so not found in the Android NDK")
+        }
+        copy {
+            from libcxx
+            into file("${jniDir}/arm64-v8a")
+        }
+    }
+}
+
+preBuild.dependsOn cargoBuild
