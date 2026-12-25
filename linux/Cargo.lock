@@ -2185,6 +2185,7 @@ dependencies = [
  "qrcode",
  "reqwest",
  "rustls-platform-verifier",
+ "semver",
  "serde",
  "serde_json",
  "sha2",

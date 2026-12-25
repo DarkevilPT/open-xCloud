@@ -56,7 +56,7 @@ while IFS= read -r library; do
     install -m 644 "$copyright" "$license"
   fi
 done < <(
-  { ldd "$BIN"; ldd "$XKB_COMMON_X11"; } | python3 -c '
+  { printf "%s\n" "$XKB_COMMON_X11"; ldd "$BIN"; ldd "$XKB_COMMON_X11"; } | python3 -c '
 import sys
 for line in sys.stdin:
     for token in line.replace("=>", " ").split():

@@ -62,6 +62,10 @@ impl<T> Load<T> {
     pub fn is_loading(&self) -> bool {
         matches!(self, Load::Loading)
     }
+
+    fn invalidate(&mut self) {
+        *self = Self::NotLoaded;
+    }
 }
 
 #[derive(Clone)]
@@ -635,6 +639,9 @@ impl App {
         self.recovery = None;
         self.reauth_target = None;
         self.backend_epoch = self.backend_epoch.wrapping_add(1);
+        self.consoles.invalidate();
+        self.cloud.invalidate();
+        self.home_base = None;
         self.request_focus_reset = true;
         self.begin_login();
     }
@@ -654,6 +661,7 @@ impl App {
             if self.login_from_home && self.account.is_some() {
                 self.login_from_home = false;
                 self.screen = Screen::Home;
+                self.refresh_all();
             } else {
                 self.login_from_home = false;
                 self.screen = Screen::Login(LoginState::Idle);
@@ -692,6 +700,7 @@ impl App {
     }
 
     fn sync_shared_settings(&self) {
+        self.shared.set_keybinds(self.settings.keybinds.clone());
         self.shared.set_deadzone(self.settings.deadzone);
         self.shared.set_present_fps(self.settings.present_fps);
         self.shared.set_keyboard_mouse(
@@ -2706,5 +2715,12 @@ mod tests {
             body: "sensitive response".into(),
         };
         assert!(!error.to_string().contains("sensitive"));
+    }
+
+    #[test]
+    fn invalidating_a_stale_backend_load_allows_retry() {
+        let mut load: Load<Vec<()>> = Load::Loading;
+        load.invalidate();
+        assert!(matches!(load, Load::NotLoaded));
     }
 }

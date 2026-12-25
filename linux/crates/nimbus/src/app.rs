@@ -739,7 +739,8 @@ impl Shell {
                 } else if !ev.repeat
                     && let Some(c) = code
                 {
-                    self.pads.handle_key(c, down, at, &self.settings.keybinds);
+                    let keybinds = self.shared.keybinds();
+                    self.pads.handle_key(c, down, at, &keybinds);
                     self.pads.flush(&self.shared, &self.ui_tx);
                 }
                 return;
@@ -747,7 +748,8 @@ impl Shell {
             if !ev.repeat
                 && let Some(c) = code
             {
-                self.pads.handle_key(c, down, at, &self.settings.keybinds);
+                let keybinds = self.shared.keybinds();
+                self.pads.handle_key(c, down, at, &keybinds);
                 self.pads.flush(&self.shared, &self.ui_tx);
             }
             return;
@@ -1230,8 +1232,9 @@ pub fn desktop_main() -> Result<()> {
 
 fn run(event_loop: EventLoop<AppEvent>, paths: Paths, settings: Settings) -> Result<()> {
     let (ui_tx, ui_rx) = unbounded::<UiMsg>();
+    let shared = Arc::new(Shared::new(settings.deadzone, settings.keybinds.clone()));
     let mut shell = Shell {
-        shared: Arc::new(Shared::new(settings.deadzone)),
+        shared,
         settings,
         paths,
         proxy: event_loop.create_proxy(),

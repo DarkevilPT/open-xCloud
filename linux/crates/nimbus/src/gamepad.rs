@@ -1095,6 +1095,8 @@ impl Gamepads {
             let pick = |a: f32, b: f32| if b != 0.0 { b } else { a };
             raw.lx = pick(raw.lx, k.lx);
             raw.ly = pick(raw.ly, k.ly);
+            raw.rx = pick(raw.rx, k.rx);
+            raw.ry = pick(raw.ry, k.ry);
             raw.lt = raw.lt.max(k.lt);
             raw.rt = raw.rt.max(k.rt);
             let t = self.touch;
@@ -1428,5 +1430,34 @@ mod tests {
         assert!(ignore.ignores(0x045e, 0x028e));
         assert!(ignore.ignores(0x1234, 0x5678));
         assert!(!ignore.ignores(0x054c, 0x09cc));
+    }
+
+    #[test]
+    fn keyboard_right_stick_axes_reach_player_zero() {
+        let mut pads = Gamepads::new();
+        let keybinds = Keybinds::default();
+        let at = Instant::now();
+        pads.handle_key(KeyCode::KeyK, true, at, &keybinds);
+        pads.handle_key(KeyCode::KeyU, true, at, &keybinds);
+
+        let merged = pads.merged(0);
+
+        assert_eq!(merged.rx, 1.0);
+        assert_eq!(merged.ry, 1.0);
+    }
+
+    #[test]
+    fn updated_shared_keybinds_apply_to_live_keyboard_input() {
+        let shared = Shared::new(0.12, Keybinds::default());
+        let mut keybinds = Keybinds::default();
+        keybinds.set(KeyAction::MoveUp, "KeyI".into());
+        shared.set_keybinds(keybinds);
+
+        let mut pads = Gamepads::new();
+        let at = Instant::now();
+        let current_keybinds = shared.keybinds();
+        assert!(pads.handle_key(KeyCode::KeyI, true, at, &current_keybinds));
+
+        assert_eq!(pads.keyboard.ly, 1.0);
     }
 }

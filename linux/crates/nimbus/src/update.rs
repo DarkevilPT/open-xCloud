@@ -86,14 +86,9 @@ struct ApiAsset {
     size: u64,
 }
 
-fn version_number(tag: &str) -> Option<(u64, u64, u64)> {
-    let version = tag.trim().trim_start_matches('v');
-    let core = version.split(['-', '+']).next()?;
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next()?.parse().ok()?;
-    let patch = parts.next()?.parse().ok()?;
-    Some((major, minor, patch))
+fn parse_version(tag: &str) -> Option<semver::Version> {
+    let tag = tag.trim();
+    semver::Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()
 }
 
 fn request_error(error: reqwest::Error) -> String {
@@ -136,6 +131,49 @@ fn release_from_api(release: ApiRelease, asset_name: &str) -> Result<Release, St
     })
 }
 
+fn latest_compatible_release(
+    releases: Vec<ApiRelease>,
+    current: &semver::Version,
+    asset_name: &str,
+) -> Option<(semver::Version, ApiRelease)> {
+    let current_channel = current
+        .pre
+        .as_str()
+        .split('.')
+        .next()
+        .filter(|channel| !channel.is_empty());
+    let mut latest: Option<(semver::Version, ApiRelease)> = None;
+    for release in releases {
+        if release.draft {
+            continue;
+        }
+        let Some(version) = parse_version(&release.tag_name)
+            .or_else(|| release.name.as_deref().and_then(parse_version))
+        else {
+            continue;
+        };
+        let is_prerelease = release.prerelease || !version.pre.is_empty();
+        if is_prerelease {
+            let channel = version.pre.as_str().split('.').next().unwrap_or_default();
+            if Some(channel) != current_channel {
+                continue;
+            }
+        }
+        if !release.assets.iter().any(|asset| asset.name == asset_name)
+            || !release
+                .assets
+                .iter()
+                .any(|asset| asset.name == CHECKSUMS_NAME)
+        {
+            continue;
+        }
+        if latest.as_ref().is_none_or(|(best, _)| version > *best) {
+            latest = Some((version, release));
+        }
+    }
+    latest
+}
+
 pub async fn check(http: &reqwest::Client) -> Result<Option<Release>, String> {
     let response = http
         .get(RELEASES_URL)
@@ -150,28 +188,14 @@ pub async fn check(http: &reqwest::Client) -> Result<Option<Release>, String> {
         .json()
         .await
         .map_err(|e| format!("GitHub response could not be read: {e}"))?;
-    let current = version_number(BUILD_TAG).unwrap_or((0, 0, 0));
+    let current = parse_version(BUILD_TAG).unwrap_or_else(|| semver::Version::new(0, 0, 0));
     let Some(asset_name) = platform_asset() else {
         return Ok(None);
     };
-    let mut latest: Option<((u64, u64, u64), ApiRelease)> = None;
-    for release in releases {
-        if release.draft || release.prerelease {
-            continue;
-        }
-        let Some(number) = version_number(&release.tag_name)
-            .or_else(|| release.name.as_deref().and_then(version_number))
-        else {
-            continue;
-        };
-        if latest.as_ref().is_none_or(|(best, _)| number > *best) {
-            latest = Some((number, release));
-        }
-    }
-    let Some((number, release)) = latest else {
+    let Some((version, release)) = latest_compatible_release(releases, &current, asset_name) else {
         return Ok(None);
     };
-    if number <= current {
+    if version <= current {
         return Ok(None);
     }
     release_from_api(release, asset_name).map(Some)
@@ -719,4 +743,64 @@ pub async fn install(release: &Release, cache: &Path) -> Result<PathBuf, String>
     remove_dir_if_present(&directory, "update directory").await;
     cleanup_update_dirs(&updates, &directory).await;
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn api_release(tag: &str, prerelease: bool, assets: &[&str]) -> ApiRelease {
+        ApiRelease {
+            tag_name: tag.to_owned(),
+            name: None,
+            html_url: format!("https://example.invalid/{tag}"),
+            draft: false,
+            prerelease,
+            assets: assets
+                .iter()
+                .map(|name| ApiAsset {
+                    name: (*name).to_owned(),
+                    browser_download_url: format!("https://example.invalid/{name}"),
+                    size: 1,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn beta_build_selects_the_newest_matching_beta_with_required_assets() {
+        let current = parse_version("v0.15.11-beta.1").unwrap();
+        let assets = [LINUX_AARCH64_ASSET_NAME, CHECKSUMS_NAME];
+        let (_, selected) = latest_compatible_release(
+            vec![
+                api_release("v0.15.11-beta.2", true, &assets),
+                api_release("v0.15.11-beta.10", true, &assets),
+                api_release("v0.15.11-preview.99", true, &assets),
+                api_release("v0.15.12-beta.99", true, &[CHECKSUMS_NAME]),
+            ],
+            &current,
+            LINUX_AARCH64_ASSET_NAME,
+        )
+        .unwrap();
+
+        assert_eq!(selected.tag_name, "v0.15.11-beta.10");
+    }
+
+    #[test]
+    fn stable_build_skips_prereleases_and_releases_without_linux_assets() {
+        let current = parse_version("v0.15.11").unwrap();
+        let assets = [LINUX_AARCH64_ASSET_NAME, CHECKSUMS_NAME];
+        let (_, selected) = latest_compatible_release(
+            vec![
+                api_release("v0.15.99-beta.1", true, &assets),
+                api_release("v0.15.12", false, &[CHECKSUMS_NAME]),
+                api_release("v0.15.13", false, &assets),
+            ],
+            &current,
+            LINUX_AARCH64_ASSET_NAME,
+        )
+        .unwrap();
+
+        assert_eq!(selected.tag_name, "v0.15.13");
+    }
 }

@@ -1,10 +1,11 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock, RwLockReadGuard};
 use winit::event_loop::EventLoopProxy;
 use xcloud::stream::StreamHandle;
 
 use crate::gamepad::PadEvent;
+use crate::settings::Keybinds;
 use crate::touch_gamepad::TouchOverlay;
 
 #[derive(Debug)]
@@ -113,6 +114,7 @@ pub struct Shared {
     pub menu_open: AtomicBool,
     pub suspend_pending: AtomicBool,
     deadzone_bits: AtomicU32,
+    keybinds: RwLock<Keybinds>,
     present_fps: AtomicU32,
     keyboard_mouse: AtomicBool,
     keyboard_native: AtomicBool,
@@ -131,12 +133,13 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(deadzone: f32) -> Self {
+    pub fn new(deadzone: f32, keybinds: Keybinds) -> Self {
         Self {
             stream: Mutex::new(None),
             menu_open: AtomicBool::new(false),
             suspend_pending: AtomicBool::new(false),
             deadzone_bits: AtomicU32::new(deadzone.to_bits()),
+            keybinds: RwLock::new(keybinds),
             present_fps: AtomicU32::new(0),
             keyboard_mouse: AtomicBool::new(false),
             keyboard_native: AtomicBool::new(false),
@@ -153,6 +156,14 @@ impl Shared {
             touch_opacity_bits: AtomicU32::new(1.0f32.to_bits()),
             voice_chat: AtomicBool::new(false),
         }
+    }
+
+    pub fn keybinds(&self) -> RwLockReadGuard<'_, Keybinds> {
+        self.keybinds.read()
+    }
+
+    pub fn set_keybinds(&self, keybinds: Keybinds) {
+        *self.keybinds.write() = keybinds;
     }
 
     pub fn deadzone(&self) -> f32 {

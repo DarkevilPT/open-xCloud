@@ -30,6 +30,7 @@ parking_lot.workspace = true
 directories.workspace = true
 uuid.workspace = true
 sha2.workspace = true
+semver = "1"
 
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "android-native-activity"] }
 wgpu = "30"
