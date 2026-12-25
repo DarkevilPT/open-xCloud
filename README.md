@@ -8,6 +8,7 @@ No WebView. No Chromium. No browser in the middle — just WebRTC, hardware deco
 <p align="center">
   <a href="https://github.com/DarkevilPT/open-xCloud/releases/latest"><img src="https://img.shields.io/github/v/release/DarkevilPT/open-xCloud?label=download&style=for-the-badge&color=107C10" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge" alt="Android 11+">
+  <img src="https://img.shields.io/badge/Linux-ARM64%20beta-8CCF4D?style=for-the-badge" alt="Linux ARM64 beta">
   <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-0F62FE?style=for-the-badge" alt="GPL-3.0 license">
 </p>
 
@@ -48,6 +49,8 @@ No WebView. No Chromium. No browser in the middle — just WebRTC, hardware deco
 1. ⬇️ Download the APK from the [latest release](https://github.com/DarkevilPT/open-xCloud/releases/latest).
 2. 📂 Allow your browser or file manager to install unknown apps, then open the APK.
 3. 🔐 Launch open-xCloud and sign in with your Microsoft account.
+
+**Linux ARM64 beta:** Android prereleases also receive `open-xCloud-linux-arm64.AppImage` in the same GitHub release. Make it executable with `chmod +x` and launch it. The native Linux app is experimental and not yet feature-identical to Android; its build is based on the Nimbus native xCloud engine, with attribution and details in [`linux/README.md`](linux/README.md). It requires Linux ARM64 with glibc 2.35+ and a working Vulkan/OpenGL driver.
 
 > 💡 Already using open-xCloud? Use **Settings → Update app** and choose **Stable** or **Beta**. Updates install over the existing app and keep your sign-in, favourites and settings.
 

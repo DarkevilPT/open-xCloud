@@ -1,0 +1,110 @@
+name: Linux ARM64 AppImage
+
+on:
+  pull_request:
+    paths:
+      - "linux/**"
+      - ".github/workflows/linux-appimage.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release that should receive the Linux assets
+        required: true
+        default: v0.15.11-beta.1
+      publish:
+        description: Upload the AppImage and checksums to that release
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-arm64-appimage-${{ inputs.release_tag || github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ARM64 AppImage
+    if: github.event_name != 'release' || github.event.release.prerelease
+    runs-on: ubuntu-22.04-arm
+    defaults:
+      run:
+        working-directory: linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify the Android APK is already attached
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' | grep -Eqi '\.apk$'
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config cmake clang libclang-dev nasm \
+            libva-dev libdrm-dev libudev-dev libasound2-dev libx11-dev libxkbcommon-dev \
+            libxkbcommon-x11-0 libvulkan-dev pax-utils patchelf squashfs-tools file curl
+
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: linux
+
+      - name: Install pinned tools and build dependencies
+        run: |
+          mise trust
+          mise install
+
+      - name: Download pinned ARM64 AppImage tool
+        run: |
+          mkdir -p .tools
+          curl -fL --retry 3 \
+            -o .tools/appimagetool-aarch64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
+          echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  .tools/appimagetool-aarch64.AppImage" | sha256sum --check
+          chmod +x .tools/appimagetool-aarch64.AppImage
+
+      - name: Build AppImage
+        env:
+          APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
+          OPENXCLOUD_BUILD_TAG: ${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
+          OPENXCLOUD_BUILD_COMMIT: ${{ github.sha }}
+          OPENXCLOUD_BUILD_DATE: ${{ github.event.release.published_at }}
+        run: |
+          export OPENXCLOUD_BUILD_DATE="${OPENXCLOUD_BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          export FFMPEG_DIR="$PWD/.deps/ffmpeg-linux-arm64"
+          mise run package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-xcloud-linux-arm64
+          path: linux/target/linux-arm64/{open-xCloud-linux-arm64.AppImage,open-xCloud-linux-arm64.tar.gz,SHA256SUMS}
+          if-no-files-found: error
+
+  publish:
+    name: Add assets to GitHub Release
+    needs: build
+    if: >-
+      (github.event_name == 'release' && github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-xcloud-linux-arm64
+          path: release-assets
+
+      - name: Upload Linux beta assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" release-assets/* --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,0 +1,281 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: prepare release version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v${VERSION}" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version v${VERSION}." >&2
+            exit 1
+          fi
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            arch: x86_64
+            artifact: linux-x86_64
+            ffmpeg_dir: .deps/ffmpeg-linux-x64
+            path: target/release/nimbus
+          - name: linux-aarch64
+            os: ubuntu-22.04-arm
+            arch: aarch64
+            artifact: linux-aarch64
+            ffmpeg_dir: .deps/ffmpeg-linux-aarch64
+            path: target/release/nimbus
+          - name: windows-x86_64
+            os: windows-latest
+            arch: x86_64
+            artifact: windows-x86_64
+            path: target/release/nimbus.exe
+
+    env:
+      NIMBUS_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      NIMBUS_RELEASE_COMMIT: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ matrix.name }}
+          add-rust-environment-hash-key: false
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libva-dev libdrm-dev pkg-config
+
+      - name: Install Linux x86_64 assembler
+        if: runner.os == 'Linux' && matrix.arch == 'x86_64'
+        run: sudo apt-get install -y nasm
+
+      - name: Cache NASM
+        if: runner.os == 'Windows'
+        id: cache-nasm
+        uses: actions/cache@v6.1.0
+        with:
+          path: C:\Program Files\NASM
+          key: nasm-2.16.03-windows
+
+      - name: Install NASM
+        if: runner.os == 'Windows' && steps.cache-nasm.outputs.cache-hit != 'true'
+        run: choco install nasm -y
+
+      - name: Add NASM to PATH
+        if: runner.os == 'Windows'
+        run: echo "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Set FFmpeg directory
+        if: runner.os == 'Linux'
+        run: echo "FFMPEG_DIR=${{ github.workspace }}/${{ matrix.ffmpeg_dir }}" >> "$GITHUB_ENV"
+
+      - name: Cache static FFmpeg
+        if: runner.os == 'Linux'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ matrix.ffmpeg_dir }}
+          key: ${{ matrix.artifact }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+
+      - name: Build static FFmpeg
+        if: runner.os == 'Linux'
+        run: ./scripts/build-ffmpeg.sh
+
+      - name: Build Nimbus
+        run: cargo build --release -p nimbus --locked
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nimbus-${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+
+  macos-arm64:
+    name: macos-arm64
+    needs: prepare
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos-arm64
+          add-rust-environment-hash-key: false
+
+      - name: Build DMG
+        run: packaging/macos/dmg.sh
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nimbus-macos-arm64
+          path: target/Nimbus-*-macos-arm64.dmg
+          if-no-files-found: error
+
+  android-arm64:
+    name: android-arm64
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      NIMBUS_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      NIMBUS_RELEASE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-arm64
+          add-rust-environment-hash-key: false
+
+      - name: Cache Android SDK packages
+        id: android-sdk-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/27.2.12479018
+            /usr/local/lib/android/sdk/platforms/android-35
+            /usr/local/lib/android/sdk/build-tools/35.0.0
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-sdk-api35-ndk27.2.12479018-buildtools35.0.0-cmake3.22.1
+
+      - name: Install Android SDK and NDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager | head -n1)
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          if [ "${{ steps.android-sdk-cache.outputs.cache-hit }}" != "true" ]; then
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          sudo apt-get update
+          sudo apt-get install -y nasm
+
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
+
+      - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          gradle-version: "8.9"
+
+      - name: Decode Android keystore
+        id: keystore
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nimbus-release.jks"
+            echo "path=$RUNNER_TEMP/nimbus-release.jks" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        env:
+          NIMBUS_ANDROID_KEYSTORE_PATH: ${{ github.event_name != 'pull_request' && steps.keystore.outputs.path || '' }}
+          NIMBUS_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          NIMBUS_ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          NIMBUS_ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          mkdir -p packaging/android/app/build/outputs/nimbus
+          if [ -n "$NIMBUS_ANDROID_KEYSTORE_PATH" ] && [ -n "$NIMBUS_ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$NIMBUS_ANDROID_KEY_ALIAS" ] && [ -n "$NIMBUS_ANDROID_KEY_PASSWORD" ]; then
+            gradle -p packaging/android assembleRelease --no-daemon
+            cp packaging/android/app/build/outputs/apk/release/app-release.apk packaging/android/app/build/outputs/nimbus/app.apk
+          else
+            gradle -p packaging/android assembleDebug --no-daemon
+            cp packaging/android/app/build/outputs/apk/debug/app-debug.apk packaging/android/app/build/outputs/nimbus/app.apk
+          fi
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nimbus-android-arm64
+          path: packaging/android/app/build/outputs/nimbus/app.apk
+          if-no-files-found: error
+
+  release:
+    name: publish versioned release
+    needs: [prepare, build, macos-arm64, android-arm64]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: artifacts
+
+      - name: Publish latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.prepare.outputs.tag }}"
+          mkdir -p dist/windows
+          tar -C artifacts/nimbus-linux-x86_64 -czf dist/nimbus-linux-x86_64.tar.gz nimbus
+          tar -C artifacts/nimbus-linux-aarch64 -czf dist/nimbus-linux-aarch64.tar.gz nimbus
+          cp artifacts/nimbus-windows-x86_64/nimbus.exe dist/windows/nimbus.exe
+          (cd dist/windows && python3 -m zipfile -c ../nimbus-windows-x86_64.zip nimbus.exe)
+          cp artifacts/nimbus-android-arm64/app.apk dist/nimbus-android-arm64.apk
+          cp artifacts/nimbus-macos-arm64/Nimbus-*-macos-arm64.dmg dist/
+          (cd dist && sha256sum nimbus-linux-x86_64.tar.gz nimbus-linux-aarch64.tar.gz nimbus-windows-x86_64.zip nimbus-android-arm64.apk Nimbus-*-macos-arm64.dmg > SHA256SUMS)
+          rm -rf dist/windows
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; bump the version in Cargo.toml to publish." >&2
+            exit 0
+          fi
+          gh release create "$TAG" dist/* --title "$TAG" --generate-notes --target "$GITHUB_SHA" --latest
+

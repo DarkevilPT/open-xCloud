@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=open-xCloud
+Comment=Xbox Remote Play & Cloud Gaming
+Exec=open-xcloud
+Icon=open-xcloud
+Categories=Game;
+Terminal=false

@@ -1,0 +1,46 @@
+[package]
+name = "nimbus-media"
+description = "Low-latency H.264 / Opus decoding: VideoToolbox (Apple Silicon), VA-API (Steam Deck), Media Foundation with OpenH264 fallback (Windows)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+opus-pure.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+opus-decoder = "0.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-core-foundation = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-video-toolbox = "0.3"
+objc2-metal = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ffmpeg-sys-next = { version = "9.1", default-features = false, features = ["avcodec", "swresample", "static"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+openh264 = "0.9"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D10",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", features = ["media", "api-level-26"] }
+openh264 = "0.9"
