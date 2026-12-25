@@ -19,7 +19,27 @@ enum LoginStep {
     Idle,
     Requesting,
     Code,
+    Unavailable,
     Error,
+}
+
+@derive(Copy, Eq)
+enum AuthAdapter {
+    ExistingRustClient,
+    BloodNativePending,
+}
+
+@derive(Copy, Eq)
+enum AccountState {
+    SignedOut,
+    MockPlayer,
+}
+
+@derive(Copy, Eq)
+struct AuthState {
+    adapter: AuthAdapter = AuthAdapter.BloodNativePending,
+    step: LoginStep = LoginStep.Idle,
+    account: AccountState = AccountState.SignedOut,
 }
 
 @derive(Copy, Eq)
@@ -35,8 +55,15 @@ enum Msg {
 struct State {
     tab: Tab = Tab.Library,
     theme: ThemeMode = ThemeMode.Classic,
-    login: LoginStep = LoginStep.Idle,
-    signed_in: bool = false,
+    auth: AuthState = AuthState {},
+}
+
+fn begin_login(mut auth: AuthState) -> AuthState {
+    match auth.adapter {
+        .ExistingRustClient => auth.step = .Requesting,
+        .BloodNativePending => auth.step = .Unavailable,
+    }
+    auth
 }
 
 fn theme_style(mut v: ui.View<Msg>, s: State) -> ui.StyleId {
@@ -60,7 +87,7 @@ fn draw_header(s: State, mut v: ui.View<Msg>) {
         v.button("settings", "Settings", .Tab(.Settings))
         v.button(
             "account",
-            if s.signed_in { "Account" } else { "Sign in" },
+            if s.auth.account == .MockPlayer { "Account" } else { "Sign in" },
             .Tab(.Account),
         )
     }
@@ -71,7 +98,7 @@ fn draw_library(s: State, mut v: ui.View<Msg>) {
         v.text("title", "Your cloud library", ui.StyleId.none())
         v.text(
             "status",
-            if s.signed_in { "Synced with Xbox Cloud Gaming" } else { "Sign in to launch games" },
+            if s.auth.account == .MockPlayer { "Synced with Xbox Cloud Gaming" } else { "Sign in to launch games" },
             ui.StyleId.none(),
         )
         v.row("filters", ui.Box { gap: 8.0 }) { mut v =>
@@ -128,22 +155,23 @@ fn draw_account(s: State, mut v: ui.View<Msg>) {
     let panel = theme_style(mut v, s)
     v.col("account", ui.Box { gap: 14.0, style: panel }) { mut v =>
         v.text("title", "Account", ui.StyleId.none())
-        if s.signed_in {
+        if s.auth.account == .MockPlayer {
             v.text("signed-in", "MockPlayer · Xbox Cloud Gaming", ui.StyleId.none())
             v.button("sign-out", "Sign out", .Login)
         } else {
-            v.text("signed-out", "Connect a Microsoft account to launch games.", ui.StyleId.none())
+            v.text("signed-out", "Connect a Microsoft account through the session adapter.", ui.StyleId.none())
             v.button("sign-in", "Sign in with Microsoft", .Login)
         }
-        match s.login {
-            .Requesting => v.text("requesting", "Contacting Microsoft…", ui.StyleId.none()),
+        match s.auth.step {
+            .Requesting => v.text("requesting", "Preparing the device-code request…", ui.StyleId.none()),
             .Code => {
-                v.text("code", "Go to microsoft.com/link and enter: ABCD-EFGH", ui.StyleId.none())
+                v.text("code", "Device-code exchange is supplied by the active session adapter.", ui.StyleId.none())
                 v.row("login-actions", ui.Box { gap: 8.0 }) {
                     mut v => v.button("copy", "Copy code", .CopyCode)
                     v.button("cancel", "Cancel", .CancelLogin)
                 }
             }
+            .Unavailable => v.text("unavailable", "The Blood authentication adapter is not wired yet.", ui.StyleId.none()),
             .Error => v.text("error", "Sign-in failed. Try again.", ui.StyleId.none()),
             .Idle => {}
         }
@@ -166,17 +194,18 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match move msg {
         .Tab(tab) => {
             s.tab = tab
-            if tab == .Account && !s.signed_in { s.login = .Idle }
+            if tab == .Account && s.auth.account == .SignedOut { s.auth.step = .Idle }
         }
         .Theme(theme) => s.theme = theme
         .Login => {
-            if s.signed_in {
-                s.signed_in = false
+            if s.auth.account == .MockPlayer {
+                s.auth.account = .SignedOut
+                s.auth.step = .Idle
             } else {
-                s.login = .Code
+                s.auth = begin_login(mut s.auth)
             }
         }
-        .CancelLogin => s.login = .Idle
+        .CancelLogin => s.auth.step = .Idle
         .CopyCode => {}
     }
     move cmds
@@ -190,4 +219,16 @@ pub fn main() -> u8 {
 
 test "starts on the library tab" {
     assert State {}.tab == .Library
+}
+
+test "auth starts signed out behind the Blood adapter boundary" {
+    let s = State {}
+    assert s.auth.account == .SignedOut
+    assert s.auth.adapter == .BloodNativePending
+}
+
+test "pending Blood auth never fabricates a session" {
+    let auth = begin_login(mut AuthState {})
+    assert auth.step == .Unavailable
+    assert auth.account == .SignedOut
 }
