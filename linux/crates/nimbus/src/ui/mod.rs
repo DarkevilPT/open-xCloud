@@ -301,7 +301,7 @@ pub fn run(init: UiInit) -> anyhow::Result<()> {
     let (wake_tx, wake_rx) = bounded::<()>(1);
 
     let ctx = egui::Context::default();
-    style::apply(&ctx);
+    style::apply(&ctx, init.settings.theme);
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
     ctx.set_zoom_factor(init.settings.ui_scale);
     style::set_reduce_motion(&ctx, init.settings.reduce_motion);
@@ -309,6 +309,7 @@ pub fn run(init: UiInit) -> anyhow::Result<()> {
     let display_hz = init.display_hz;
     let initial_ui_scale = init.settings.ui_scale;
     let initial_reduce_motion = init.settings.reduce_motion;
+    let initial_theme = init.settings.theme;
     let mut app = App::new(
         init.paths,
         init.settings,
@@ -328,6 +329,7 @@ pub fn run(init: UiInit) -> anyhow::Result<()> {
     let mut scale = init.scale.max(0.5);
     let mut ui_scale = initial_ui_scale;
     let mut reduce_motion = initial_reduce_motion;
+    let mut theme = initial_theme;
     let start = Instant::now();
     let mut events: Vec<Event> = Vec::new();
     let mut deferred: Vec<Event> = Vec::new();
@@ -732,6 +734,11 @@ pub fn run(init: UiInit) -> anyhow::Result<()> {
         if wanted_motion != reduce_motion {
             reduce_motion = wanted_motion;
             style::set_reduce_motion(&ctx, reduce_motion);
+        }
+        let wanted_theme = app.settings.theme;
+        if wanted_theme != theme {
+            theme = wanted_theme;
+            style::apply(&ctx, theme);
         }
 
         let (w, h) = renderer.size();
