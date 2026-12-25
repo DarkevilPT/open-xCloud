@@ -1544,6 +1544,7 @@ class MainActivity : AppCompatActivity() {
                         textSize = 14f
                         setPadding(dp(12), dp(10), dp(12), dp(10))
                         setTextColor(Skin.color(if (active) "#7BE33A" else "#C6D0DC"))
+                        tag = label
                         isClickable = true
                         isFocusable = true
                         defaultFocusHighlightEnabled = false
@@ -2725,7 +2726,7 @@ class MainActivity : AppCompatActivity() {
                 lastAuthError = e.message.orEmpty()
                 Diagnostics.event("device code sign-in failed: ${e.message}")
                 authStatusText.text = "${t("signin.failed")}\n${lastAuthError}"
-                headerStatus.text = "login: " + lastAuthError.take(70)
+                headerStatus.text = t("signin.failed") + " " + lastAuthError.take(50)
                 authRetryBtn.visibility = View.VISIBLE
                 pendingDeviceCode = null
             }
@@ -2958,21 +2959,13 @@ class MainActivity : AppCompatActivity() {
             // close controls unreachable; the nearest control in that direction always is one.
             val next = nearestInDirection(panel, from, direction) ?: return
             if (!next.requestFocus(direction)) next.requestFocusFromTouch()
-            (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
-                next,
-                Rect(0, 0, next.width, next.height),
-                true,
-            )
+            next.requestRectangleOnScreen(Rect(0, 0, next.width, next.height), false)
             return
         }
         val next = from.focusSearch(direction) ?: return
         if (next === from) return
         if (!next.requestFocus(direction)) next.requestFocusFromTouch()
-        (next.parent as? ViewGroup)?.requestChildRectangleOnScreen(
-            next,
-            Rect(0, 0, next.width, next.height),
-            true,
-        )
+        next.requestRectangleOnScreen(Rect(0, 0, next.width, next.height), false)
     }
 
     /** Every control a controller can land on inside [group], in layout order. */

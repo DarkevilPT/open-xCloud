@@ -745,7 +745,7 @@ class StreamActivity : AppCompatActivity() {
 
         // Minimal rounded top-right telemetry pill
         hudView = TextView(this).apply {
-            text = "NATIVE • " + t("stream.connecting")
+            text = t("stream.native") + " • " + t("stream.connecting")
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(Skin.color("#E2E8F0"))
@@ -1115,15 +1115,7 @@ class StreamActivity : AppCompatActivity() {
         }
         val next = best ?: return
         if (!next.requestFocus(direction)) next.requestFocusFromTouch()
-        next.parent?.let { parent ->
-            if (parent is View) {
-                parent.requestChildRectangleOnScreen(
-                    next,
-                    Rect(0, 0, next.width, next.height),
-                    true,
-                )
-            }
-        }
+        next.requestRectangleOnScreen(Rect(0, 0, next.width, next.height), false)
     }
 
     /** Back to the GL renderer, with its window shown again, if the compositor cannot present. */
@@ -1257,6 +1249,8 @@ class StreamActivity : AppCompatActivity() {
     }
 
     private fun rebuildSessionMenu() {
+        val keepTag = (currentFocus as? View)?.tag as? String
+        nextSessionCellTag = 0
         sessionMenuList.removeAllViews()
         // The pad is edited from this menu while a game runs, so the menu must never fall behind it.
         if (::sessionMenuOverlay.isInitialized && sessionMenuOverlay.visibility == View.VISIBLE) {
@@ -1402,7 +1396,18 @@ class StreamActivity : AppCompatActivity() {
                 ),
             ),
         )
+        if (!keepTag.isNullOrBlank() && sessionMenuOverlay.visibility == View.VISIBLE) {
+            sessionMenuList.post {
+                sessionMenuList.findViewWithTag<View>(keepTag)?.let { view ->
+                    view.requestFocus()
+                    view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), false)
+                }
+            }
+        }
     }
+
+    /** Stable tag base so rebuilding the session panel returns focus to the option just used. */
+    private var nextSessionCellTag = 0
 
     /** Rebuilds the pad on the spot, keeping it visible if it already was. */
     private fun redrawPad() {
@@ -1446,6 +1451,7 @@ class StreamActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             isClickable = true
+            tag = "session:${nextSessionCellTag++}"
             setPadding(dp(2), dp(4), dp(2), dp(4))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             addView(
@@ -1520,6 +1526,7 @@ class StreamActivity : AppCompatActivity() {
                 addView(
                     ImageView(this@StreamActivity).apply {
                         setImageResource(iconRes)
+                        tag = "fit:${mode.name}"
                         contentDescription = labels[mode]
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         val selected = fit == mode
@@ -1658,7 +1665,7 @@ class StreamActivity : AppCompatActivity() {
     /** Tap the pill to fold it into a small marker; tap the marker to bring the numbers back. */
     private fun setHudCollapsed(collapsed: Boolean) {
         hudCollapsed = collapsed
-        hudView.text = if (collapsed) "\u25a4" else hudLine.ifBlank { "NATIVE • " + t("stream.connecting") }
+        hudView.text = if (collapsed) "\u25a4" else hudLine.ifBlank { t("stream.native") + " • " + t("stream.connecting") }
         hudView.textSize = if (collapsed) 14f else 11.5f
         hudView.setPadding(
             dp(if (collapsed) 8 else 10),
