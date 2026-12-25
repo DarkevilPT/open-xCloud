@@ -6,7 +6,7 @@ import com.openxcloud.api.CloudTitle
 enum class LibraryFilterMode(val label: String) {
     ALL("Filter: All"),
     FAVORITES("Filter: ♥ Favorites"),
-    RECENT("Filter: ★ Recent"),
+    OWNED("Filter: My games"),
     ;
 
     fun next(): LibraryFilterMode = entries[(ordinal + 1) % entries.size]
@@ -14,7 +14,7 @@ enum class LibraryFilterMode(val label: String) {
 
 /**
  * Pure-Kotlin filter & sort engine for the game library (JVM unit-testable).
- * Priority order: Favorites first -> Recently played -> Alphabetical.
+ * Priority order: Favorites first -> Recently played -> Alphabetical. My games only shows owned titles.
  */
 object TitleLibraryFilter {
     fun filterAndSort(
@@ -30,7 +30,7 @@ object TitleLibraryFilter {
                 when (mode) {
                     LibraryFilterMode.ALL -> true
                     LibraryFilterMode.FAVORITES -> title.productId in favoriteProductIds
-                    LibraryFilterMode.RECENT -> title.isRecent
+                    LibraryFilterMode.OWNED -> title.owned
                 }
             }
             .filter { title ->

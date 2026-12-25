@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The library: every game on Xbox Cloud Gaming, browsable before signing in, with the account,
- * settings and stream entry points on top. Signing in only adds the titles you recently played.
+ * settings and stream entry points on top. Signing in adds the titles the account owns.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -105,7 +105,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var searchToggleBtn: ImageButton
     private lateinit var tabsBar: LinearLayout
     private lateinit var tabAll: TextView
-    private lateinit var tabRecent: TextView
+    private lateinit var tabMine: TextView
     private lateinit var tabFavorites: TextView
     private lateinit var grid: RecyclerView
     private lateinit var emptyState: LinearLayout
@@ -344,11 +344,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tabAll = makeTab(t("library.all"), LibraryFilterMode.ALL)
-        tabRecent = makeTab(t("library.recent"), LibraryFilterMode.RECENT)
+        tabMine = makeTab(t("library.mineShort"), LibraryFilterMode.OWNED)
         tabFavorites = makeTab("♥", LibraryFilterMode.FAVORITES)
         applyTabFaces()
         tabsBar.addView(tabAll)
-        tabsBar.addView(tabRecent)
+        tabsBar.addView(tabMine)
         tabsBar.addView(tabFavorites)
         topBar.addView(tabsBar)
 
@@ -613,7 +613,7 @@ class MainActivity : AppCompatActivity() {
     /** Portrait has no room for two long labels, so the first two tabs become the Xbox glyphs. */
     /** Shoulder buttons walk the library tabs left and right, in the order they are drawn. */
     private fun cycleTab(delta: Int) {
-        val modes = listOf(LibraryFilterMode.ALL, LibraryFilterMode.RECENT, LibraryFilterMode.FAVORITES)
+        val modes = listOf(LibraryFilterMode.ALL, LibraryFilterMode.OWNED, LibraryFilterMode.FAVORITES)
         val index = modes.indexOf(filterMode).coerceAtLeast(0)
         filterMode = modes[(index + delta).mod(modes.size)]
         updateTabs()
@@ -621,17 +621,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyTabFaces() {
-        if (!::tabAll.isInitialized || !::tabRecent.isInitialized) return
+        if (!::tabAll.isInitialized || !::tabMine.isInitialized) return
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         // Landscape has the room for words, and the words are what the tabs actually filter by.
         tabAll.text = if (portrait) "" else t("library.allShort")
         tabAll.contentDescription = t("library.allShort")
-        tabRecent.text = if (portrait) "" else t("library.mineShort")
-        tabRecent.contentDescription = t("library.mineShort")
+        tabMine.text = if (portrait) "" else t("library.mineShort")
+        tabMine.contentDescription = t("library.mineShort")
         tabFavorites.text = if (portrait) "\u2665" else t("library.favourites")
         tabFavorites.contentDescription = t("library.favourites")
         setTabIcon(tabAll, if (portrait) R.drawable.ic_home else 0)
-        setTabIcon(tabRecent, if (portrait) R.drawable.ic_library else 0)
+        setTabIcon(tabMine, if (portrait) R.drawable.ic_library else 0)
         updateTabs()
     }
 
@@ -647,7 +647,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabs() {
-        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabRecent to LibraryFilterMode.RECENT, tabFavorites to LibraryFilterMode.FAVORITES)) {
+        for ((view, mode) in listOf(tabAll to LibraryFilterMode.ALL, tabMine to LibraryFilterMode.OWNED, tabFavorites to LibraryFilterMode.FAVORITES)) {
             val active = filterMode == mode
             val focused = view.hasFocus()
             val tint = Skin.color(if (active || focused) "#FFFFFF" else "#8C97AC")
@@ -2563,7 +2563,7 @@ class MainActivity : AppCompatActivity() {
     private fun filterLabel(): String = when (filterMode) {
         LibraryFilterMode.ALL -> "☰"
         LibraryFilterMode.FAVORITES -> "♥"
-        LibraryFilterMode.RECENT -> "★"
+        LibraryFilterMode.OWNED -> "★"
     }
 
     private fun onTitleSelected(title: CloudTitle) {

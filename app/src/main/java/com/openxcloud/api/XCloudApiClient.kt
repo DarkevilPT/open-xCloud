@@ -29,7 +29,10 @@ data class CloudTitle(
     val entitlement: Boolean? = null,
     /** True when the title is already in the account's library, which counts as ownership too. */
     val inLibrary: Boolean? = null,
-)
+) {
+    /** True when the account can launch this title, whether through ownership or its library. */
+    val owned: Boolean get() = entitlement == true || inLibrary == true
+}
 
 data class PlaySessionInfo(
     val sessionPath: String,
@@ -122,15 +125,19 @@ class XCloudApiClient {
         }
 
         // 1. Immediately resolve & emit recently played titles (< 1s)
+        val accountEntries = allEntries.associateBy { it.productId.lowercase() }
         val recentMeta = resolveProductMetaFast(recentEntries.map { it.productId })
         val recentTitles = recentEntries.map { e ->
             val meta = recentMeta[e.productId]
+            val accountEntry = accountEntries[e.productId.lowercase()]
             CloudTitle(
                 titleId = e.titleId,
                 productId = e.productId,
                 name = meta?.title ?: e.titleId,
                 imageUrl = meta?.imageUrl.orEmpty(),
                 isRecent = true,
+                entitlement = accountEntry?.hasEntitlement,
+                inLibrary = accountEntry?.inLibrary,
             )
         }
         if (recentTitles.isNotEmpty()) {
@@ -150,7 +157,7 @@ class XCloudApiClient {
                 productId = e.productId,
                 name = meta?.title?.takeIf { it.isNotBlank() } ?: e.titleId,
                 imageUrl = meta?.imageUrl.orEmpty(),
-                isRecent = e.hasEntitlement == true,
+                isRecent = false,
                 publisher = meta?.publisher.orEmpty(),
                 cloudPlayable = meta?.xcloudTitleId?.isNotBlank() ?: true,
                 entitlement = e.hasEntitlement,

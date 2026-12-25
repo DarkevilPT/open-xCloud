@@ -7,7 +7,7 @@ import org.junit.Test
 class TitleLibraryFilterTest {
     private val sample = listOf(
         CloudTitle("T1", "P1", "Halo Infinite", isRecent = false),
-        CloudTitle("T2", "P2", "Battlefield 6", isRecent = true),
+        CloudTitle("T2", "P2", "Battlefield 6", isRecent = true, entitlement = true),
         CloudTitle("T3", "P3", "Forza Horizon 5", isRecent = false),
         CloudTitle("T4", "P4", "Apex Legends", isRecent = false),
     )
@@ -33,12 +33,26 @@ class TitleLibraryFilterTest {
         )
         assertEquals(listOf("P3"), favOnly.map { it.productId })
 
-        val recentOnly = TitleLibraryFilter.filterAndSort(
+        val ownedOnly = TitleLibraryFilter.filterAndSort(
             titles = sample,
             favoriteProductIds = emptySet(),
-            mode = LibraryFilterMode.RECENT,
+            mode = LibraryFilterMode.OWNED,
             query = "",
         )
-        assertEquals(listOf("P2"), recentOnly.map { it.productId })
+        assertEquals(listOf("P2"), ownedOnly.map { it.productId })
+    }
+
+    @Test
+    fun ownedTabIgnoresRecentTitlesTheAccountDoesNotOwn() {
+        val result = TitleLibraryFilter.filterAndSort(
+            titles = listOf(
+                CloudTitle("T9", "P9", "Recent Trial", isRecent = true),
+                CloudTitle("T10", "P10", "Owned Library Game", inLibrary = true),
+            ),
+            favoriteProductIds = emptySet(),
+            mode = LibraryFilterMode.OWNED,
+            query = "",
+        )
+        assertEquals(listOf("P10"), result.map { it.productId })
     }
 }
