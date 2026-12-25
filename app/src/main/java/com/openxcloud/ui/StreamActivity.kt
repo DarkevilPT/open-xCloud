@@ -1,5 +1,6 @@
 package com.openxcloud.ui
 
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -17,12 +18,17 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.InputDevice
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.text.InputFilter
+import android.text.InputType
+import android.widget.EditText
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -108,6 +114,9 @@ class StreamActivity : AppCompatActivity() {
     private lateinit var sessionPill: TextView
     private lateinit var touchControls: TouchControlsView
     private lateinit var inputHandler: GamepadInputHandler
+    private var textInputDialog: AlertDialog? = null
+    private var pendingTextInput: com.openxcloud.input.TextInputRequest? = null
+    private var textInputDelivered = false
 
     private var webrtcClient: XCloudWebRtcClient? = null
     private var host = ""
@@ -204,6 +213,8 @@ class StreamActivity : AppCompatActivity() {
                 runOnUiThread { updateStatus(if (msg.startsWith("status.")) t(msg) else msg) }
             },
             onStats = { stats -> runOnUiThread { renderHud(stats) } },
+            onTextInput = { request -> runOnUiThread { showTextInputDialog(request) } },
+            onTextInputCancelled = { id -> runOnUiThread { withdrawTextInput(id) } },
             sharedEglBase = vulkanEgl,
             onSessionEnded = { reason, graceful ->
                 runOnUiThread {
@@ -444,6 +455,9 @@ class StreamActivity : AppCompatActivity() {
         val path = sessionPath
         sessionPath = null
         inputHandler.clearVirtualState()
+        runCatching { textInputDialog?.dismiss() }
+        textInputDialog = null
+        pendingTextInput = null
         Diagnostics.event("stream activity destroyed")
         stopVideoSink()
         webrtcClient?.close()
@@ -515,6 +529,83 @@ class StreamActivity : AppCompatActivity() {
         })
         card.addView(makeMenuButton(t("stream.exitNo")) { dismissQuitPrompt() })
         return card
+    }
+
+    /** Native Android keyboard for an xCloud ShowVirtualKeyboard prompt. */
+    private fun showTextInputDialog(request: com.openxcloud.input.TextInputRequest) {
+        if (exiting) return
+        pendingTextInput?.let { old ->
+            if (!textInputDelivered) webrtcClient?.cancelTextInput(old.id)
+        }
+        runCatching { textInputDialog?.dismiss() }
+        pendingTextInput = request
+        textInputDelivered = false
+        val edit = EditText(this).apply {
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            inputType = when (request.inputScope) {
+                1 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                5 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                29, 32 -> InputType.TYPE_CLASS_NUMBER
+                31 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            if (request.maxLength > 0) {
+                filters = arrayOf(InputFilter.LengthFilter(request.maxLength.coerceAtMost(2048)))
+            }
+            if (request.defaultText.isNotEmpty()) {
+                setText(request.defaultText)
+                setSelection(request.defaultText.length)
+            }
+            if (request.description.isNotBlank()) {
+                hint = request.description
+            }
+            setTextColor(Skin.color("#F8FAFC"))
+            setHintTextColor(Skin.color("#94A3B8"))
+        }
+        textInputDialog = AlertDialog.Builder(this)
+            .setTitle(request.title.ifBlank { request.description.ifBlank { t("stream.textInput") } })
+            .setView(edit)
+            .setPositiveButton(t("stream.textSend")) { _, _ ->
+                val text = edit.text?.toString().orEmpty()
+                finishTextInput(accepted = true, text = text)
+            }
+            .setNegativeButton(t("stream.textCancel")) { _, _ ->
+                finishTextInput(accepted = false, text = "")
+            }
+            .setOnCancelListener { finishTextInput(accepted = false, text = "") }
+            .create()
+        textInputDialog?.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+        )
+        textInputDialog?.show()
+        edit.requestFocus()
+        edit.post {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+        }
+        Diagnostics.event("native keyboard shown for game text prompt")
+    }
+
+    private fun finishTextInput(accepted: Boolean, text: String) {
+        if (textInputDelivered) return
+        val request = pendingTextInput ?: return
+        textInputDelivered = true
+        pendingTextInput = null
+        if (accepted) webrtcClient?.completeTextInput(request.id, text)
+        else webrtcClient?.cancelTextInput(request.id)
+        textInputDialog = null
+        Diagnostics.event("native keyboard " + if (accepted) "sent" else "cancelled")
+    }
+
+    private fun withdrawTextInput(id: String) {
+        if (pendingTextInput?.id != id) return
+        textInputDelivered = true
+        pendingTextInput = null
+        runCatching { textInputDialog?.dismiss() }
+        textInputDialog = null
+        Diagnostics.event("native keyboard withdrawn by the server")
     }
 
     /** Copies the display facts a fit bug needs, so they can be pasted into an issue. */

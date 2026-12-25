@@ -21,12 +21,23 @@ import java.util.concurrent.atomic.AtomicInteger
  *    and enables event-driven binary `input` dispatch (0ms delay on button presses, 8ms coalesce
  *    on analog stick moves, 500ms keepalive when idle).
  */
+data class TextInputRequest(
+    val id: String,
+    val title: String = "",
+    val description: String = "",
+    val defaultText: String = "",
+    val inputScope: Int = 0,
+    val maxLength: Int = 0,
+)
+
 class ControlAndMessageChannels(
     private val width: Int,
     private val height: Int,
     private val inputHandler: GamepadInputHandler,
     private val analogMinIntervalMs: Long = 8L, // max 125 Hz analog sends, 0ms delay on buttons
     private val rumbleEnabled: Boolean = true,
+    private val onTextInput: ((TextInputRequest) -> Unit)? = null,
+    private val onTextInputCancelled: ((String) -> Unit)? = null,
 ) {
     companion object {
         private const val TAG = "XCloudChannels"
@@ -110,6 +121,31 @@ class ControlAndMessageChannels(
         })
     }
 
+    /** Answers the game's native text prompt with what the Android keyboard returned. */
+    fun completeTextInput(id: String, text: String) {
+        val content = JSONObject().put("Text", text)
+        sendText(
+            messageChannel,
+            JSONObject().apply {
+                put("type", "TransactionComplete")
+                put("content", content.toString())
+                put("id", id)
+                put("cv", "")
+            }.toString(),
+        )
+    }
+
+    fun cancelTextInput(id: String) {
+        sendText(
+            messageChannel,
+            JSONObject().apply {
+                put("type", "ReceiverCancel")
+                put("id", id)
+                put("cv", "")
+            }.toString(),
+        )
+    }
+
     fun requestKeyframe() {
         val payload = JSONObject().apply {
             put("message", "videoKeyframeRequested")
@@ -162,6 +198,26 @@ class ControlAndMessageChannels(
                     sendSystemConfig()
                     startInputLoop()
                 }
+                "SenderCancel" -> {
+                    val id = json.optString("id", "")
+                    if (id.isNotBlank()) onTextInputCancelled?.invoke(id)
+                }
+                "Message", "TransactionStart" -> {
+                    if (json.optString("target") == "/streaming/systemUi/messages/ShowVirtualKeyboard") {
+                        val content = runCatching {
+                            JSONObject(json.optString("content", "{}"))
+                        }.getOrNull()
+                        val request = TextInputRequest(
+                            id = json.optString("id", ""),
+                            title = content?.optString("TitleText", "").orEmpty(),
+                            description = content?.optString("DescriptionText", "").orEmpty(),
+                            defaultText = content?.optString("DefaultText", "").orEmpty(),
+                            inputScope = content?.optInt("InputScope", 0) ?: 0,
+                            maxLength = content?.optInt("MaxLength", 0) ?: 0,
+                        )
+                        onTextInput?.invoke(request)
+                    }
+                }
                 else -> Log.d(TAG, "Message channel: ${json.optString("type")} ${json.optString("target")}")
             }
         }.onFailure { Log.w(TAG, "Failed parsing message channel JSON: ${it.message}") }
@@ -198,7 +254,8 @@ class ControlAndMessageChannels(
                 "/streaming/systemUi/configuration",
                 JSONObject().apply {
                     put("version", JSONArray().put(0).put(2).put(0))
-                    put("systemUis", JSONArray())
+                    // 10 = ShowVirtualKeyboard: delegate the text prompt to the Android keyboard.
+                    put("systemUis", JSONArray().put(10))
                 },
             ),
         )

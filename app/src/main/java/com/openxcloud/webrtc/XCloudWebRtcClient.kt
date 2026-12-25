@@ -70,6 +70,8 @@ class XCloudWebRtcClient(
     private val onStatus: (String) -> Unit,
     private val onStats: (StreamStats) -> Unit,
     private val onSessionEnded: (String, Boolean) -> Unit,
+    private val onTextInput: ((com.openxcloud.input.TextInputRequest) -> Unit)? = null,
+    private val onTextInputCancelled: ((String) -> Unit)? = null,
     /** Shared with whoever draws the frames: decoder textures live in this context. */
     sharedEglBase: EglBase? = null,
 ) {
@@ -227,6 +229,8 @@ class XCloudWebRtcClient(
             inputHandler = inputHandler,
             analogMinIntervalMs = 8L,
             rumbleEnabled = rumbleEnabled,
+            onTextInput = onTextInput,
+            onTextInputCancelled = onTextInputCancelled,
         )
         channels = chCoordinator
 
@@ -285,6 +289,14 @@ class XCloudWebRtcClient(
 
     fun sendXboxGuideTap() {
         channels?.sendXboxGuideTap()
+    }
+
+    fun completeTextInput(id: String, text: String) {
+        channels?.completeTextInput(id, text)
+    }
+
+    fun cancelTextInput(id: String) {
+        channels?.cancelTextInput(id)
     }
 
     fun close() {
