@@ -41,6 +41,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.openxcloud.R
 import com.openxcloud.api.AppRelease
 import com.openxcloud.api.CloudTitle
@@ -89,6 +90,7 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery: String = ""
     private var authJob: Job? = null
     private var catalogJob: Job? = null
+    private var refreshJob: Job? = null
     private var expandedSetting: String? = null
     private var diagnosticsVisible = false
     private var catalogueMillis = -1L
@@ -107,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabAll: TextView
     private lateinit var tabMine: TextView
     private lateinit var tabFavorites: TextView
+    private lateinit var refreshLayout: SwipeRefreshLayout
     private lateinit var grid: RecyclerView
     private lateinit var emptyState: LinearLayout
 
@@ -413,6 +416,17 @@ class MainActivity : AppCompatActivity() {
         content.addView(searchRow)
 
         // ---- cover wall
+        refreshLayout = SwipeRefreshLayout(this).apply {
+            setColorSchemeColors(Skin.color("#7BE33A"), Skin.color("#4CC2FF"))
+            setProgressBackgroundColorSchemeColor(Skin.color("#14203A"))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+            visibility = View.GONE
+            setOnRefreshListener { refreshLibrary() }
+        }
         grid = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@MainActivity, gridSpanCount())
             adapter = titleAdapter
@@ -420,14 +434,9 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
             clipChildren = false
             setPadding(0, dp(4), 0, dp(8))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f,
-            )
-            visibility = View.GONE
         }
-        content.addView(grid)
+        refreshLayout.addView(grid)
+        content.addView(refreshLayout)
 
         emptyState = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2443,7 +2452,7 @@ class MainActivity : AppCompatActivity() {
             val started = System.currentTimeMillis()
             if (allTitles.isEmpty()) {
                 emptyState.visibility = View.GONE
-                grid.visibility = View.GONE
+                refreshLayout.visibility = View.GONE
                 headerStatus.text = t("loading")
                 paintLink(LinkState.LOADING)
             }
@@ -2472,16 +2481,88 @@ class MainActivity : AppCompatActivity() {
                 paintLink(LinkState.OFFLINE)
                 if (allTitles.isEmpty()) {
                     emptyState.visibility = View.VISIBLE
-                    grid.visibility = View.GONE
+                    refreshLayout.visibility = View.GONE
                     searchRow.visibility = View.GONE
                 }
             }
         }
     }
 
+    /**
+     * Pull down on the library to ask Xbox for fresh catalogue and account titles. Existing covers
+     * stay on screen while the request runs, so a slow network never blanks the dashboard.
+     */
+    private fun refreshLibrary() {
+        if (refreshJob?.isActive == true) return
+        catalogJob?.cancel()
+        Diagnostics.event("library refresh requested")
+        paintLink(LinkState.LOADING)
+        headerStatus.text = t("status.loading")
+        refreshLayout.isRefreshing = true
+        refreshJob = scope.launch {
+            val started = System.currentTimeMillis()
+            var accountTitles = libraryCache.account()
+            val auth = sessionAuth
+            if (auth != null) {
+                runCatching { api.fetchTitles(auth.host, auth.gsToken) }
+                    .onSuccess { fetched ->
+                        accountTitles = fetched
+                        libraryCache.saveAccount(fetched)
+                        applyAccountTitles(fetched)
+                    }
+                    .onFailure { Diagnostics.event("refresh account titles failed: ${it.message}") }
+            }
+            try {
+                val titles = api.fetchPublicCatalog(
+                    market = settings.resolvedMarket(),
+                    language = settings.resolvedLanguageTag(),
+                    fallbackMarkets = settings.catalogueFallbacks(),
+                    onPartial = { partial ->
+                        runOnUiThread {
+                            allTitles = mergeTitles(partial, accountTitles)
+                            showLibrary()
+                        }
+                    },
+                )
+                allTitles = mergeTitles(titles, accountTitles)
+                gamePassKeys = titles.map { it.productId.lowercase() }.toSet()
+                libraryCache.saveCatalog(catalogueKey(), titles)
+                catalogueMillis = System.currentTimeMillis() - started
+                Diagnostics.event("library refreshed: ${titles.size} catalogue, ${accountTitles.size} account")
+                paintLink(LinkState.SYNCED)
+                showLibrary()
+            } catch (e: Exception) {
+                headerStatus.text = e.message ?: t("stream.failed")
+                Diagnostics.event("library refresh failed: ${e.message}")
+                paintLink(LinkState.OFFLINE)
+                if (allTitles.isEmpty()) {
+                    emptyState.visibility = View.VISIBLE
+                    refreshLayout.visibility = View.GONE
+                    searchRow.visibility = View.GONE
+                } else {
+                    applyFilter()
+                }
+            } finally {
+                refreshLayout.isRefreshing = false
+                refreshJob = null
+            }
+        }
+    }
+
+    /** Account entries come first so their ownership flags survive the public catalogue merge. */
+    private fun mergeTitles(
+        catalogue: List<CloudTitle>,
+        account: List<CloudTitle>,
+    ): List<CloudTitle> {
+        val byId = LinkedHashMap<String, CloudTitle>()
+        account.forEach { byId[it.productId] = it }
+        catalogue.forEach { byId.putIfAbsent(it.productId, it) }
+        return byId.values.sortedBy { it.name.lowercase() }
+    }
+
     private fun showLibrary() {
         emptyState.visibility = View.GONE
-        grid.visibility = View.VISIBLE
+        refreshLayout.visibility = View.VISIBLE
         searchRow.visibility = if (searchRow.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         applyFilter()
     }
@@ -2757,10 +2838,7 @@ class MainActivity : AppCompatActivity() {
                 libraryCache.saveAccount(accountTitles)
                 applyAccountTitles(accountTitles)
                 if (accountTitles.isNotEmpty()) {
-                    val byId = LinkedHashMap<String, CloudTitle>()
-                    accountTitles.forEach { byId[it.productId] = it }
-                    allTitles.forEach { byId.putIfAbsent(it.productId, it) }
-                    allTitles = byId.values.sortedBy { it.name.lowercase() }
+                    allTitles = mergeTitles(allTitles, accountTitles)
                 }
                 paintLink(LinkState.SYNCED)
             }
