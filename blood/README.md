@@ -11,6 +11,20 @@ Native Linux desktop client for **open-xCloud**, built with Blood (`pkg/ui`, nat
 - Working classic **Minimize**, **Maximize**, and **Close** window controls on both Wayland (`xdg_toplevel`) and X11 (ICCCM/EWMH), plus native OS titlebar decorations
 - Microsoft OAuth2 device-code sign-in and manual GitHub Releases update checks using system `libcurl` / OpenSSL TLS
 
+## Toolchain setup
+
+Blood is the primary toolchain for this client. Install the pinned compiler (0.0.23, matching
+CI and `package.lock`) with the official installer and verify check/test/build in one command:
+
+```bash
+make blood-setup
+```
+
+This runs `blood/packaging/linux/setup-toolchain.sh`, which installs Blood into `~/.blood`
+via https://github.com/anomalyco/blood, adds `~/.blood/bin` to your shell profile and
+`~/.local/bin/blood`, then runs `blood check`, `blood test` and `blood build --dev`.
+Use `bash blood/packaging/linux/setup-toolchain.sh verify` to re-verify an existing machine.
+
 ## Build and Test
 
 ```bash

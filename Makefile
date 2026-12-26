@@ -1,7 +1,10 @@
 # Convenience targets for the Blood Linux desktop client development loop.
 BLOOD_DEV := blood/packaging/linux/dev.sh
 
-.PHONY: dev-check dev-test dev-build dev-run dev-logs dev-package dev-smoke
+.PHONY: blood-setup dev-check dev-test dev-build dev-run dev-logs dev-package dev-smoke
+
+blood-setup:
+	bash blood/packaging/linux/setup-toolchain.sh install
 
 dev-check:
 	$(BLOOD_DEV) dev-check

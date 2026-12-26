@@ -4,7 +4,18 @@ set -euo pipefail
 
 ROOT="${OPENXCLOUD_BLOOD_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 REPO_ROOT="$(cd "$ROOT/.." && pwd)"
-BLOOD_BIN="${BLOOD_BIN:-blood}"
+BLOOD_BIN="${BLOOD_BIN:-}"
+if [[ -z "$BLOOD_BIN" ]]; then
+  if command -v blood >/dev/null 2>&1; then
+    BLOOD_BIN="$(command -v blood)"
+  elif [[ -x "$HOME/.blood/bin/blood" ]]; then
+    BLOOD_BIN="$HOME/.blood/bin/blood"
+  elif [[ -x "$ROOT/.tools/blood" ]]; then
+    BLOOD_BIN="$ROOT/.tools/blood"
+  else
+    BLOOD_BIN="blood"
+  fi
+fi
 export BLOOD_CC="${BLOOD_CC:-$ROOT/packaging/linux/blood-clang}"
 
 case "$(uname -m)" in

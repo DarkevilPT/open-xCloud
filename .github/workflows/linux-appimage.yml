@@ -75,17 +75,16 @@ jobs:
           echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  blood/.tools/appimagetool-aarch64.AppImage"             | sha256sum --check
           chmod +x blood/.tools/appimagetool-aarch64.AppImage
 
-      - name: Download pinned Blood compiler
+      - name: Install pinned Blood compiler (official installer)
         run: |
           mkdir -p blood/.tools
-          curl -fL --retry 3             -o blood/.tools/blood.tar.gz             https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-arm64.tar.gz
-          echo "d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e  blood/.tools/blood.tar.gz"             | sha256sum --check
-          tar -xzf blood/.tools/blood.tar.gz -C blood/.tools
-          chmod +x blood/.tools/blood
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o blood/.tools/blood-install.sh
+          sh blood/.tools/blood-install.sh --version 0.0.23 --root "$GITHUB_WORKSPACE/blood/.tools/blood-home"
+          test -x "$GITHUB_WORKSPACE/blood/.tools/blood-home/bin/blood"
 
       - name: Build and verify Linux ARM64 AppImage
         env:
-          BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
+          BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood-home/bin/blood
           BLOOD_CC: ${{ github.workspace }}/blood/packaging/linux/blood-clang
           OPENXCLOUD_CLANG: clang-19
           APPIMAGETOOL: ${{ github.workspace }}/blood/.tools/appimagetool-aarch64.AppImage
