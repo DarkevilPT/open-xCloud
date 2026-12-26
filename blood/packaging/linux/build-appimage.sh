@@ -110,9 +110,12 @@ chmod 755 "$STAGE/open-xcloud"
 cat > "$STAGE/share/open-xcloud/README.md" <<'README'
 # open-xCloud Linux
 
-The `.AppImage` is a self-extracting executable bundle. It does not mount a filesystem and does
+The `.AppImage` is a native ELF self-extracting bundle. It does not mount a filesystem and does
 not require FUSE. On first launch it verifies and extracts its contents to
 `$XDG_CACHE_HOME/open-xcloud-appimage` (or `$HOME/.cache/open-xcloud-appimage`) and runs from there.
+
+If it does not open from the file manager, run it from a terminal to see the error message:
+`./open-xCloud-linux-arm64.AppImage`.
 
 Grant execute permission once if the file manager did not preserve it:
 
@@ -141,115 +144,352 @@ fi
 
 tar -C "$OUT" -czf "$OUT/open-xCloud-linux-$APP_ARCH.tar.gz" "open-xCloud-linux-$APP_ARCH"
 
-# Keep the familiar .AppImage download, but use a shell self-extractor instead of a FUSE mount.
-PAYLOAD="$OUT/open-xCloud-linux-$APP_ARCH.payload.tar.gz"
-cp "$OUT/open-xCloud-linux-$APP_ARCH.tar.gz" "$PAYLOAD"
+# Keep the familiar .AppImage download as a native ELF self-extractor, so it launches like an
+# executable without a FUSE mount and shows a desktop error instead of failing silently.
+PAYLOAD="$OUT/open-xCloud-linux-$APP_ARCH.tar.gz"
 PAYLOAD_SHA="$(sha256sum "$PAYLOAD" | cut -d ' ' -f 1)"
+PAYLOAD_SIZE="$(stat -c %s "$PAYLOAD")"
 BUNDLE_NAME="open-xCloud-linux-$APP_ARCH"
 APPIMAGE="$OUT/open-xCloud-linux-$APP_ARCH.AppImage"
+LAUNCHER_SRC="$OUT/open-xcloud-launcher.c"
+LAUNCHER_BIN="$OUT/open-xcloud-launcher"
 
-sed \
-  -e "s/@ARCHIVE_SHA@/$PAYLOAD_SHA/g" \
-  -e "s/@BUNDLE_NAME@/$BUNDLE_NAME/g" \
-  <<'APPIMAGE_HEADER' > "$APPIMAGE"
-#!/bin/sh
-set -eu
-umask 077
+cat > "$LAUNCHER_SRC" <<'LAUNCHER_C'
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-SELF="$(readlink -f -- "$0")"
-ARCHIVE_SHA="@ARCHIVE_SHA@"
-BUNDLE_NAME="@BUNDLE_NAME@"
-ARCHIVE_START="$(awk '/^__OPENXCLOUD_ARCHIVE_BELOW__$/ { print NR + 1; exit }' "$SELF")"
-if [ -z "$ARCHIVE_START" ]; then
-  echo "open-xCloud bundle is missing its payload" >&2
-  exit 1
-fi
+#define CACHE_NAME "open-xcloud-appimage"
 
-CACHE_PARENT="${XDG_CACHE_HOME:-${HOME:-${TMPDIR:-/tmp}}/.cache}"
-CACHE_ROOT="$CACHE_PARENT/open-xcloud-appimage"
-if ! mkdir -p "$CACHE_ROOT" 2>/dev/null || [ ! -w "$CACHE_ROOT" ]; then
-  CACHE_ROOT="${TMPDIR:-/tmp}/open-xcloud-appimage-${UID:-0}"
-  mkdir -p "$CACHE_ROOT"
-fi
-APP_ROOT="$CACHE_ROOT/$ARCHIVE_SHA"
-APP_LAUNCHER="$APP_ROOT/$BUNDLE_NAME/open-xcloud"
-LOCK_DIR="$APP_ROOT.lock"
-TMP_DIR=""
-LOCK_OWNER=0
+static const char *SELF_PATH = NULL;
 
-cleanup() {
-  if [ -n "$TMP_DIR" ]; then
-    rm -rf "$TMP_DIR"
-  fi
-  if [ "$LOCK_OWNER" -eq 1 ]; then
-    rm -rf "$LOCK_DIR"
-  fi
+static void notify_error(const char *message) {
+    fprintf(stderr, "open-xCloud: %s\n", message);
+    if (isatty(STDERR_FILENO)) return;
+    pid_t pid = fork();
+    if (pid == 0) {
+        execlp("kdialog", "kdialog", "--error", message, (char *)NULL);
+        execlp("zenity", "zenity", "--error", "--text", message, (char *)NULL);
+        _exit(127);
+    }
+    if (pid > 0) waitpid(pid, NULL, 0);
 }
-trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
 
-wait_count=0
-while [ ! -x "$APP_LAUNCHER" ]; do
-  if mkdir "$LOCK_DIR" 2>/dev/null; then
-    LOCK_OWNER=1
-    printf '%s\n' "$$" > "$LOCK_DIR/pid"
-    TMP_DIR="$(mktemp -d "$CACHE_ROOT/.extract.XXXXXX")"
+static void fail(const char *message) {
+    notify_error(message);
+    exit(1);
+}
 
-    payload_file="$TMP_DIR/payload.tar.gz"
-    tail -n +"$ARCHIVE_START" "$SELF" > "$payload_file"
-    actual_sha="$(sha256sum "$payload_file" | cut -d ' ' -f 1)"
-    if [ "$actual_sha" != "$ARCHIVE_SHA" ]; then
-      echo "open-xCloud bundle checksum verification failed" >&2
-      exit 1
-    fi
+/* Minimal SHA-256, used only to refuse a truncated or modified download. */
+static const uint32_t SHA_K[64] = {
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+};
 
-    rm -rf "$APP_ROOT"
-    tar -tzf "$payload_file" >/dev/null
-    tar -xzf "$payload_file" -C "$TMP_DIR"
-    rm "$payload_file"
-    if [ ! -x "$TMP_DIR/$BUNDLE_NAME/open-xcloud" ]; then
-      echo "open-xCloud bundle is incomplete" >&2
-      exit 1
-    fi
-    mkdir -p "$APP_ROOT"
-    mv "$TMP_DIR/$BUNDLE_NAME" "$APP_ROOT/$BUNDLE_NAME"
-    rm -rf "$TMP_DIR"
-    TMP_DIR=""
-    rm -rf "$LOCK_DIR"
-    LOCK_OWNER=0
-    break
-  fi
+typedef struct { uint32_t h[8]; uint64_t total; uint8_t buf[64]; size_t used; } Sha256;
 
-  if [ -r "$LOCK_DIR/pid" ]; then
-    lock_pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
-    case "$lock_pid" in
-      ''|*[!0-9]*) ;;
-      *)
-        if ! kill -0 "$lock_pid" 2>/dev/null; then
-          rm -rf "$LOCK_DIR"
-          continue
-        fi
-        ;;
-    esac
-  elif [ "$wait_count" -gt 20 ]; then
-    rm -rf "$LOCK_DIR"
-    continue
-  fi
+static uint32_t rotr(uint32_t x, unsigned n) { return (x >> n) | (x << (32 - n)); }
 
-  wait_count=$((wait_count + 1))
-  if [ "$wait_count" -gt 120 ]; then
-    echo "Timed out waiting for open-xCloud extraction" >&2
-    exit 1
-  fi
-  sleep 0.25
-done
+static void sha_block(Sha256 *ctx, const uint8_t *p) {
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) {
+        w[i] = ((uint32_t)p[i * 4] << 24) | ((uint32_t)p[i * 4 + 1] << 16) |
+               ((uint32_t)p[i * 4 + 2] << 8) | p[i * 4 + 3];
+    }
+    for (int i = 16; i < 64; i++) {
+        uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+        uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint32_t a = ctx->h[0], b = ctx->h[1], c = ctx->h[2], d = ctx->h[3];
+    uint32_t e = ctx->h[4], f = ctx->h[5], g = ctx->h[6], h = ctx->h[7];
+    for (int i = 0; i < 64; i++) {
+        uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        uint32_t ch = (e & f) ^ ((~e) & g);
+        uint32_t t1 = h + s1 + ch + SHA_K[i] + w[i];
+        uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+        uint32_t t2 = s0 + maj;
+        h = g; g = f; f = e; e = d + t1;
+        d = c; c = b; b = a; a = t1 + t2;
+    }
+    ctx->h[0] += a; ctx->h[1] += b; ctx->h[2] += c; ctx->h[3] += d;
+    ctx->h[4] += e; ctx->h[5] += f; ctx->h[6] += g; ctx->h[7] += h;
+}
 
-exec "$APP_LAUNCHER" "$@"
-__OPENXCLOUD_ARCHIVE_BELOW__
-APPIMAGE_HEADER
+static void sha_init(Sha256 *ctx) {
+    ctx->h[0] = 0x6a09e667; ctx->h[1] = 0xbb67ae85;
+    ctx->h[2] = 0x3c6ef372; ctx->h[3] = 0xa54ff53a;
+    ctx->h[4] = 0x510e527f; ctx->h[5] = 0x9b05688c;
+    ctx->h[6] = 0x1f83d9ab; ctx->h[7] = 0x5be0cd19;
+    ctx->total = 0;
+    ctx->used = 0;
+}
 
-cat "$PAYLOAD" >> "$APPIMAGE"
-rm "$PAYLOAD"
+static void sha_update(Sha256 *ctx, const uint8_t *data, size_t len) {
+    ctx->total += len;
+    while (len > 0) {
+        size_t take = 64 - ctx->used;
+        if (take > len) take = len;
+        memcpy(ctx->buf + ctx->used, data, take);
+        ctx->used += take;
+        data += take;
+        len -= take;
+        if (ctx->used == 64) {
+            sha_block(ctx, ctx->buf);
+            ctx->used = 0;
+        }
+    }
+}
+
+static void sha_final(Sha256 *ctx, char out[65]) {
+    uint64_t bits = ctx->total * 8;
+    uint8_t pad = 0x80;
+    sha_update(ctx, &pad, 1);
+    uint8_t zero = 0;
+    while (ctx->used != 56) sha_update(ctx, &zero, 1);
+    uint8_t lenbuf[8];
+    for (int i = 0; i < 8; i++) lenbuf[i] = (uint8_t)(bits >> (56 - 8 * i));
+    sha_update(ctx, lenbuf, 8);
+    for (int i = 0; i < 8; i++) {
+        snprintf(out + i * 8, 9, "%08x", ctx->h[i]);
+    }
+    out[64] = '\0';
+}
+
+static int ensure_dir(const char *path) {
+    char tmp[PATH_MAX];
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    size_t len = strlen(tmp);
+    if (len && tmp[len - 1] == '/') tmp[len - 1] = '\0';
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p != '/') continue;
+        *p = '\0';
+        if (mkdir(tmp, 0700) != 0 && errno != EEXIST) return -1;
+        *p = '/';
+    }
+    if (mkdir(tmp, 0700) != 0 && errno != EEXIST) return -1;
+    return 0;
+}
+
+static int file_executable(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;
+}
+
+static int read_self(const char *path, uint8_t **out, size_t size) {
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -1;
+    uint8_t *buf = malloc(size);
+    if (!buf) { close(fd); return -1; }
+    size_t done = 0;
+    while (done < size) {
+        ssize_t n = read(fd, buf + done, size - done);
+        if (n <= 0) { free(buf); close(fd); return -1; }
+        done += (size_t)n;
+    }
+    close(fd);
+    *out = buf;
+    return 0;
+}
+
+static off_t self_size(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return -1;
+    return st.st_size;
+}
+
+static int extract_payload(const uint8_t *payload, size_t size, const char *dest) {
+    int fds[2];
+    if (pipe(fds) != 0) return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        dup2(fds[0], STDIN_FILENO);
+        close(fds[0]); close(fds[1]);
+        execlp("tar", "tar", "-xzf", "-", "-C", dest, (char *)NULL);
+        _exit(127);
+    }
+    close(fds[0]);
+    size_t done = 0;
+    while (done < size) {
+        ssize_t n = write(fds[1], payload + done, size - done);
+        if (n <= 0) { close(fds[1]); break; }
+        done += (size_t)n;
+    }
+    close(fds[1]);
+    int status = 0;
+    if (pid < 0 || waitpid(pid, &status, 0) < 0) return -1;
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
+}
+
+static void remove_tree(const char *path) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        execlp("rm", "rm", "-rf", path, (char *)NULL);
+        _exit(127);
+    }
+    if (pid > 0) waitpid(pid, NULL, 0);
+}
+
+int main(int argc, char **argv) {
+    char self[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", self, sizeof(self) - 1);
+    if (len <= 0) {
+        const char *fallback = argv[0];
+        if (!realpath(fallback, self)) fail("could not resolve the AppImage path");
+    } else {
+        self[len] = '\0';
+    }
+    SELF_PATH = self;
+
+    off_t total = self_size(self);
+    if (total < (off_t)ARCHIVE_SIZE) fail("the AppImage payload is incomplete");
+    off_t offset = total - (off_t)ARCHIVE_SIZE;
+
+    int fd = open(self, O_RDONLY);
+    if (fd < 0) fail("could not open the AppImage");
+    if (lseek(fd, offset, SEEK_SET) < 0) fail("could not read the AppImage payload");
+    uint8_t *payload = malloc(ARCHIVE_SIZE);
+    if (!payload) fail("not enough memory to read the AppImage payload");
+    size_t done = 0;
+    while (done < ARCHIVE_SIZE) {
+        ssize_t n = read(fd, payload + done, ARCHIVE_SIZE - done);
+        if (n <= 0) fail("the AppImage payload is truncated");
+        done += (size_t)n;
+    }
+    close(fd);
+
+    Sha256 sha;
+    sha_init(&sha);
+    sha_update(&sha, payload, ARCHIVE_SIZE);
+    char digest[65];
+    sha_final(&sha, digest);
+    if (strcmp(digest, ARCHIVE_SHA) != 0) fail("the AppImage checksum verification failed");
+
+    char cache[PATH_MAX];
+    const char *xdg = getenv("XDG_CACHE_HOME");
+    const char *home = getenv("HOME");
+    const char *tmp = getenv("TMPDIR");
+    if (xdg && *xdg) snprintf(cache, sizeof(cache), "%s/" CACHE_NAME, xdg);
+    else if (home && *home) snprintf(cache, sizeof(cache), "%s/.cache/" CACHE_NAME, home);
+    else snprintf(cache, sizeof(cache), "%s/" CACHE_NAME, (tmp && *tmp) ? tmp : "/tmp");
+    if (ensure_dir(cache) != 0 || access(cache, W_OK) != 0) {
+        snprintf(cache, sizeof(cache), "%s/" CACHE_NAME "-%d", (tmp && *tmp) ? tmp : "/tmp", (int)getuid());
+        if (ensure_dir(cache) != 0) fail("could not create the open-xCloud cache directory");
+    }
+
+    char app_root[PATH_MAX];
+    char app_launcher[PATH_MAX];
+    snprintf(app_root, sizeof(app_root), "%s/%s", cache, ARCHIVE_SHA);
+    snprintf(app_launcher, sizeof(app_launcher), "%s/%s/open-xcloud", app_root, BUNDLE_NAME);
+
+    if (!file_executable(app_launcher)) {
+        char lock[PATH_MAX];
+        snprintf(lock, sizeof(lock), "%s.lock", app_root);
+        int holder = 0;
+        for (int attempt = 0; attempt < 240 && !holder; attempt++) {
+            if (mkdir(lock, 0700) == 0) {
+                holder = 1;
+                char pidfile[PATH_MAX];
+                snprintf(pidfile, sizeof(pidfile), "%s/pid", lock);
+                FILE *f = fopen(pidfile, "w");
+                if (f) { fprintf(f, "%d\n", (int)getpid()); fclose(f); }
+            } else {
+                char pidfile[PATH_MAX];
+                snprintf(pidfile, sizeof(pidfile), "%s/pid", lock);
+                FILE *f = fopen(pidfile, "r");
+                if (f) {
+                    int pid = 0;
+                    if (fscanf(f, "%d", &pid) == 1 && pid > 0 && kill(pid, 0) != 0 && errno == ESRCH) {
+                        fclose(f);
+                        remove_tree(lock);
+                        continue;
+                    }
+                    fclose(f);
+                } else if (attempt > 20) {
+                    remove_tree(lock);
+                    continue;
+                }
+                usleep(250 * 1000);
+            }
+        }
+        if (!holder) fail("timed out waiting for the AppImage extraction");
+
+        char stage_template[PATH_MAX];
+        snprintf(stage_template, sizeof(stage_template), "%s/.extract.XXXXXX", cache);
+        char *stage = mkdtemp(stage_template);
+        if (!stage) { remove_tree(lock); fail("could not create the extraction directory"); }
+        if (extract_payload(payload, ARCHIVE_SIZE, stage) != 0) {
+            remove_tree(stage);
+            remove_tree(lock);
+            fail("could not extract the AppImage payload");
+        }
+        char staged_root[PATH_MAX];
+        snprintf(staged_root, sizeof(staged_root), "%s/%s", stage, BUNDLE_NAME);
+        if (!file_executable(staged_root)) {
+            char staged[PATH_MAX];
+            snprintf(staged, sizeof(staged), "%s/open-xcloud", staged_root);
+            if (!file_executable(staged)) {
+                remove_tree(stage);
+                remove_tree(lock);
+                fail("the AppImage payload is incomplete");
+            }
+        }
+        remove_tree(app_root);
+        if (ensure_dir(app_root) != 0) {
+            remove_tree(stage);
+            remove_tree(lock);
+            fail("could not create the AppImage cache directory");
+        }
+        char target[PATH_MAX];
+        snprintf(target, sizeof(target), "%s/%s", app_root, BUNDLE_NAME);
+        if (rename(staged_root, target) != 0) {
+            remove_tree(stage);
+            remove_tree(lock);
+            fail("could not move the extracted AppImage into its cache");
+        }
+        remove_tree(stage);
+        remove_tree(lock);
+    }
+    free(payload);
+
+    char **args = calloc((size_t)argc + 1, sizeof(char *));
+    if (!args) fail("not enough memory to launch open-xCloud");
+    args[0] = app_launcher;
+    for (int i = 1; i < argc; i++) args[i] = argv[i];
+    args[argc] = NULL;
+    execv(app_launcher, args);
+    fail("could not launch the extracted open-xCloud");
+    return 1;
+}
+LAUNCHER_C
+
+LAUNCHER_CC="${CC:-cc}"
+command -v "$LAUNCHER_CC" >/dev/null
+"$LAUNCHER_CC" -O2 -s \
+  -DARCHIVE_SHA="\"$PAYLOAD_SHA\"" \
+  -DARCHIVE_SIZE="${PAYLOAD_SIZE}UL" \
+  -DBUNDLE_NAME="\"$BUNDLE_NAME\"" \
+  -o "$LAUNCHER_BIN" "$LAUNCHER_SRC"
+rm "$LAUNCHER_SRC"
+
+cat "$LAUNCHER_BIN" "$PAYLOAD" > "$APPIMAGE"
+rm "$LAUNCHER_BIN"
 chmod 755 "$APPIMAGE"
 
 (cd "$OUT" && sha256sum "open-xCloud-linux-$APP_ARCH.AppImage" "open-xCloud-linux-$APP_ARCH.tar.gz") > "$OUT/SHA256SUMS"

@@ -85,7 +85,7 @@ jobs:
         run: |
           ./blood/packaging/linux/build-appimage.sh
           # The self-extracting executable must launch without FUSE or an opt-in environment variable.
-          file blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage | grep -q "shell script"
+          file blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage | grep -q "ELF"
           env -u APPIMAGE_EXTRACT_AND_RUN ./blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage             --headless-render /tmp/arm64-smoke.png --frames 2
           test -s /tmp/arm64-smoke.png
           file /tmp/arm64-smoke.png | grep -q "PNG image data"
