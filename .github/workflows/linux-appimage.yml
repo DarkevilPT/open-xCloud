@@ -79,6 +79,18 @@ jobs:
           echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  .tools/appimagetool-aarch64.AppImage" | sha256sum --check
           chmod +x .tools/appimagetool-aarch64.AppImage
 
+      - name: Download pinned Blood compiler
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p blood/.tools
+          curl -fL --retry 3 \
+            -o blood/.tools/blood.tar.gz \
+            https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-arm64.tar.gz
+          echo "d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e  blood/.tools/blood.tar.gz" \
+            | sha256sum --check
+          tar -xzf blood/.tools/blood.tar.gz -C blood/.tools
+          chmod +x blood/.tools/blood
+
       - name: Build AppImage
         env:
           APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
@@ -90,6 +102,14 @@ jobs:
           export FFMPEG_DIR="$PWD/.deps/ffmpeg-linux-arm64"
           mise run package
 
+      - name: Build Blood AppImage
+        working-directory: ${{ github.workspace }}
+        env:
+          BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
+          APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
+          BLOOD_TARGET_DIR: ${{ github.workspace }}/linux/target
+        run: ./blood/packaging/linux/build-appimage.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: open-xcloud-linux-arm64
@@ -97,6 +117,9 @@ jobs:
             linux/target/linux-arm64/open-xCloud-linux-arm64.AppImage
             linux/target/linux-arm64/open-xCloud-linux-arm64.tar.gz
             linux/target/linux-arm64/SHA256SUMS
+            linux/target/linux-arm64/open-xCloud-blood-linux-arm64.AppImage
+            linux/target/linux-arm64/open-xCloud-blood-linux-arm64.tar.gz
+            linux/target/linux-arm64/BLOOD-SHA256SUMS
           if-no-files-found: error
 
   publish:
