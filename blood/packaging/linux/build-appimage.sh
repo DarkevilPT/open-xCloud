@@ -114,6 +114,20 @@ bundle_lib '^libcrypto\.so'
 bundle_lib '^libstdc\+\+\.so'
 bundle_lib '^libgcc_s\.so'
 
+# Copy the transitive user-space libraries reported by ldd as well. KDE Plasma
+# runtimes often omit curl's optional protocol libraries even when the desktop
+# itself is complete; leaving those outside the AppImage makes startup fail
+# before the application can print a diagnostic.
+while read -r soname arrow resolved _; do
+  [[ "$arrow" == "=>" && "$resolved" = /* && -f "$resolved" ]] || continue
+  case "$soname" in
+    linux-vdso*|ld-linux*|libc.so*|libm.so*|libpthread*|libdl*|librt*|libresolv*) continue ;;
+    libvulkan*|libGL*|libEGL*|libdrm*) continue ;;
+  esac
+  cp -L "$resolved" "$APPDIR/usr/lib/$soname"
+  chmod 644 "$APPDIR/usr/lib/$soname"
+done <<< "$LDD_OUT"
+
 test -f "$APPDIR/usr/lib/libwgpu_native.so"
 
 if command -v patchelf >/dev/null 2>&1; then
