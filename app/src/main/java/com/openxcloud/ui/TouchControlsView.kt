@@ -198,6 +198,9 @@ class TouchControlsView(
     private var leftStickThumbLocked = false
     private var rightStickThumbLocked = false
 
+    /** Locks each touching finger to the discrete button it landed on until that finger lifts,
+     *  so slight thumb drift during a long press never releases or switches the button. */
+    private val buttonPointers = HashMap<Int, String>()
     private val held = mutableSetOf<String>()
     private val pressedAt = HashMap<String, Long>()
 
@@ -244,6 +247,7 @@ class TouchControlsView(
 
     private fun clearAllInput() {
         held.clear()
+        buttonPointers.clear()
         leftStickX = 0f
         leftStickY = 0f
         rightStickX = 0f
@@ -1005,6 +1009,7 @@ class TouchControlsView(
             if (liftedId == dpadPointerId) {
                 dpadPointerId = MotionEvent.INVALID_POINTER_ID
             }
+            buttonPointers.remove(liftedId)
         }
 
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
@@ -1039,8 +1044,15 @@ class TouchControlsView(
                     markPressed("DPAD")
                 }
                 hypot(dx - gx, dy - gy) <= systemRadius("GUIDE") * 1.35f -> {
+                    buttonPointers[downId] = "GUIDE"
                     markPressed("GUIDE")
                     onGuide()
+                }
+                else -> {
+                    buttonAt(dx, dy)?.let { btn ->
+                        buttonPointers[downId] = btn
+                        markPressed(btn)
+                    }
                 }
             }
         }
@@ -1081,10 +1093,8 @@ class TouchControlsView(
                     held.addAll(TouchPad.computeDpadDirections(x - dpx, y - dpy, dpRad))
                 }
                 else -> {
-                    if (hypot(x - dpx, y - dpy) <= dpRad * 1.15f) {
-                        held.addAll(TouchPad.computeDpadDirections(x - dpx, y - dpy, dpRad))
-                    } else {
-                        buttonAt(x, y)?.let { held.add(it) }
+                    buttonPointers[pid]?.let { lockedBtn ->
+                        held.add(lockedBtn)
                     }
                 }
             }
