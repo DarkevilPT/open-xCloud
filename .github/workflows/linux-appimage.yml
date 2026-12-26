@@ -44,7 +44,7 @@ jobs:
           sudo apt-get install -y cmake ninja-build libavcodec-dev libswscale-dev libavutil-dev libopus-dev
           mkdir -p /tmp/libdatachannel
           curl -fL --retry 3             -o /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz             https://github.com/paullouisageneau/libdatachannel/archive/refs/tags/v0.24.9.tar.gz
-          echo "8ac109b6b490942d9b4852885f6269fd4718332069acf8b5c0339d935fa7f0fe8  /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz"             | sha256sum --check
+          echo "8ac109b6b490942d9b4852885f6269fd4718332069acf8b5c0339d935fa7f0fe  /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz"             | sha256sum --check
           tar -xzf /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz -C /tmp/libdatachannel
           cmake -S /tmp/libdatachannel/libdatachannel-0.24.9 -B /tmp/libdatachannel/build -G Ninja             -DCMAKE_BUILD_TYPE=Release             -DCMAKE_INSTALL_PREFIX=/usr/local             -DPLOG_BUILD_TESTS=OFF             -DPLOG_BUILD_SAMPLES=OFF             -DBUILD_SHARED_DEPS_LIBS=OFF
           cmake --build /tmp/libdatachannel/build --parallel
