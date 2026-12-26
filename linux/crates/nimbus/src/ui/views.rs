@@ -17,7 +17,7 @@ use super::style::{
 };
 use crate::settings::{
     FrameGeneration, HdrMode, KeyAction, Keybinds, MouseMode, PresentPref, Preset, ScalingMode,
-    Settings, UI_SCALES, Upscaling,
+    Settings, Theme, UI_SCALES, Upscaling,
 };
 use crate::shared::MainMsg;
 use crate::update::{self, UpdateState};
@@ -162,7 +162,16 @@ fn login(app: &mut App, ui: &mut Ui) {
     let mut action_cancel = false;
     let mut action_select: Option<String> = None;
     let mut open_url = None;
+    let mut code_copied = false;
     let focus_reset = app.request_focus_reset;
+    let card = ui.max_rect().shrink2(vec2(24.0, 28.0));
+    ui.painter().rect_filled(card, 20.0, BG_CARD);
+    ui.painter().rect_stroke(
+        card,
+        20.0,
+        Stroke::new(1.0, Color32::from_rgb(48, 54, 51)),
+        egui::StrokeKind::Outside,
+    );
     egui::ScrollArea::vertical()
         .id_salt("login")
         .auto_shrink([false, false])
@@ -292,10 +301,10 @@ fn login(app: &mut App, ui: &mut Ui) {
                         }
                         ui.add_space(if compact { 6.0 } else { 12.0 });
                         ui.horizontal(|ui| {
-                            let w = 2.0 * 220.0 + ui.spacing().item_spacing.x;
+                            let w = 3.0 * 180.0 + 2.0 * ui.spacing().item_spacing.x;
                             ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
                             let b = ui.add(
-                                egui::Button::new("Open in browser").min_size(vec2(220.0, 44.0)),
+                                egui::Button::new("Open in browser").min_size(vec2(180.0, 44.0)),
                             );
                             focus_scroll(ui, &b);
                             if focus_reset {
@@ -304,8 +313,15 @@ fn login(app: &mut App, ui: &mut Ui) {
                             if b.clicked() {
                                 open_url = Some(code.verification_uri_complete());
                             }
+                            let copy =
+                                ui.add(egui::Button::new("Copy code").min_size(vec2(180.0, 44.0)));
+                            focus_scroll(ui, &copy);
+                            if copy.clicked() {
+                                ui.ctx().copy_text(code.user_code.clone());
+                                code_copied = true;
+                            }
                             let cancel =
-                                ui.add(egui::Button::new("Cancel").min_size(vec2(220.0, 44.0)));
+                                ui.add(egui::Button::new("Cancel").min_size(vec2(180.0, 44.0)));
                             focus_scroll(ui, &cancel);
                             if cancel.clicked() {
                                 action_cancel = true;
@@ -342,6 +358,9 @@ fn login(app: &mut App, ui: &mut Ui) {
         });
     if let Some(url) = open_url {
         let _ = webbrowser::open(&url);
+    }
+    if code_copied {
+        app.toast("Sign-in code copied.");
     }
     if let Some(id) = action_select {
         app.switch_account(&id);
@@ -404,6 +423,25 @@ fn tab_button(app: &mut App, ui: &mut Ui, tab: Tab, width: f32) {
     }
 }
 
+fn shell_action(ui: &mut Ui, glyph: &str, label: &str, compact: bool) -> egui::Response {
+    let text = if compact {
+        RichText::new(glyph).size(19.0).strong()
+    } else {
+        RichText::new(format!("{glyph}  {label}"))
+            .size(15.0)
+            .strong()
+    };
+    ui.add(
+        egui::Button::new(text)
+            .min_size(if compact {
+                vec2(42.0, 40.0)
+            } else {
+                vec2(0.0, 40.0)
+            })
+            .corner_radius(20.0),
+    )
+}
+
 fn session_info(app: &App, ui: &mut Ui) {
     if let Some(tag) = &app.gamertag {
         let r = ui.add(egui::Label::new(RichText::new(tag).size(18.0).strong()).truncate());
@@ -426,6 +464,9 @@ fn session_info(app: &App, ui: &mut Ui) {
 }
 
 fn home(app: &mut App, ui: &mut Ui) {
+    let mut open_account = false;
+    let mut open_search = false;
+    let mut open_settings = false;
     egui::Panel::top("top")
         .frame(
             Frame::new()
@@ -433,11 +474,20 @@ fn home(app: &mut App, ui: &mut Ui) {
                 .fill(BG_SHELL),
         )
         .show(ui, |ui| {
-            let narrow = ui.available_width() < 950.0;
+            let narrow = ui.available_width() < 1500.0;
             if narrow {
                 ui.horizontal(|ui| {
                     brand(app, ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if shell_action(ui, "SET", "Settings", true).clicked() {
+                            open_settings = true;
+                        }
+                        if shell_action(ui, "FIND", "Search", true).clicked() {
+                            open_search = true;
+                        }
+                        if shell_action(ui, "ME", "Account", true).clicked() {
+                            open_account = true;
+                        }
                         session_info(app, ui);
                     });
                 });
@@ -458,11 +508,40 @@ fn home(app: &mut App, ui: &mut Ui) {
                         tab_button(app, ui, tab, 150.0);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if shell_action(ui, "SET", "Settings", false).clicked() {
+                            open_settings = true;
+                        }
+                        if shell_action(ui, "FIND", "Search", false).clicked() {
+                            open_search = true;
+                        }
+                        if shell_action(ui, "ME", "Account", false).clicked() {
+                            open_account = true;
+                        }
+                        ui.add_space(8.0);
                         session_info(app, ui);
                     });
                 });
             }
         });
+    if open_settings {
+        app.tab = Tab::Settings;
+        app.scroll_to_top = true;
+        app.request_focus_reset = true;
+    } else if open_search {
+        app.tab = Tab::Cloud;
+        app.scroll_to_top = true;
+        ui.ctx()
+            .memory_mut(|memory| memory.request_focus(egui::Id::unique("cloud-search")));
+    } else if open_account {
+        if app.account.is_some() {
+            app.tab = Tab::Settings;
+            app.scroll_to_top = true;
+            app.request_focus_reset = true;
+        } else {
+            app.begin_login();
+            app.request_focus_reset = true;
+        }
+    }
     egui::Panel::bottom("hints")
         .frame(
             Frame::new()
@@ -880,6 +959,7 @@ fn cloud(app: &mut App, ui: &mut Ui) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut app.search)
+                    .id(egui::Id::unique("cloud-search"))
                     .hint_text("Search games")
                     .text_color(Color32::WHITE)
                     .desired_width(190.0),
@@ -1242,6 +1322,17 @@ struct SettingsUi {
 impl SettingsUi {
     fn interface(&mut self, ui: &mut Ui) {
         settings_card(ui, "Interface & region", |ui| {
+            let themes: Vec<(Theme, &str)> = Theme::ALL
+                .iter()
+                .map(|theme| (*theme, theme.label()))
+                .collect();
+            self.changed |= choice_focus(
+                ui,
+                "Theme",
+                &mut self.settings.theme,
+                &themes,
+                self.focus_reset,
+            );
             let scales: Vec<(f32, &str)> = UI_SCALES
                 .iter()
                 .map(|s| {

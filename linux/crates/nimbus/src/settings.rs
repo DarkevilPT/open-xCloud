@@ -8,6 +8,26 @@ use xcloud::stream::CodecPreference;
 use crate::touch_gamepad::TouchLayoutPreset;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum Theme {
+    #[default]
+    Classic,
+    Glass,
+    MaterialYou,
+}
+
+impl Theme {
+    pub const ALL: [Theme; 3] = [Self::Classic, Self::Glass, Self::MaterialYou];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Classic => "Classic",
+            Self::Glass => "Glass",
+            Self::MaterialYou => "Material You",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum PresentPref {
     #[default]
     LowLatency,
@@ -377,6 +397,8 @@ impl Preset {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(default)]
+    pub theme: Theme,
     pub resolution: Resolution,
     pub codec: CodecPreference,
     pub max_bitrate_mbps: u32,
@@ -431,6 +453,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            theme: Theme::Classic,
             resolution: if cfg!(target_os = "android") {
                 Resolution::P720
             } else {

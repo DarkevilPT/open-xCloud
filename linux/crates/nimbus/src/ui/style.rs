@@ -1,3 +1,4 @@
+use crate::settings::Theme;
 use egui::{Color32, Stroke};
 
 pub const ACCENT: Color32 = Color32::from_rgb(91, 205, 42);
@@ -8,7 +9,7 @@ pub const BG_CARD: Color32 = Color32::from_rgb(17, 26, 43);
 pub const BG_CARD_HOVER: Color32 = Color32::from_rgb(27, 41, 61);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(147, 161, 182);
 
-pub fn apply(ctx: &egui::Context) {
+pub fn apply(ctx: &egui::Context, theme: Theme) {
     ctx.all_styles_mut(|style| {
         use egui::{FontFamily, FontId, TextStyle};
         style.text_styles = [
@@ -39,9 +40,35 @@ pub fn apply(ctx: &egui::Context) {
 
         let v = &mut style.visuals;
         *v = egui::Visuals::dark();
-        v.panel_fill = BG;
-        v.window_fill = Color32::from_rgb(11, 17, 32);
-        v.extreme_bg_color = Color32::from_rgb(9, 14, 26);
+        let (panel, window, extreme, inactive, hover, active) = match theme {
+            Theme::Classic => (
+                BG,
+                Color32::from_rgb(11, 17, 32),
+                Color32::from_rgb(9, 14, 26),
+                Color32::from_rgb(20, 32, 55),
+                Color32::from_rgb(35, 54, 39),
+                ACCENT,
+            ),
+            Theme::Glass => (
+                Color32::from_rgb(5, 8, 16),
+                Color32::from_rgb(13, 22, 37),
+                Color32::from_rgb(4, 7, 13),
+                Color32::from_rgb(22, 36, 58),
+                Color32::from_rgb(37, 67, 51),
+                Color32::from_rgb(106, 210, 61),
+            ),
+            Theme::MaterialYou => (
+                Color32::from_rgb(18, 16, 23),
+                Color32::from_rgb(35, 31, 41),
+                Color32::from_rgb(18, 16, 23),
+                Color32::from_rgb(50, 44, 60),
+                Color32::from_rgb(73, 60, 88),
+                Color32::from_rgb(208, 188, 255),
+            ),
+        };
+        v.panel_fill = panel;
+        v.window_fill = window;
+        v.extreme_bg_color = extreme;
         v.selection.bg_fill = ACCENT;
         v.selection.stroke = Stroke::new(2.0, Color32::WHITE);
         v.hyperlink_color = ACCENT_BRIGHT;
@@ -50,15 +77,15 @@ pub fn apply(ctx: &egui::Context) {
 
         let w = &mut v.widgets;
         w.noninteractive.fg_stroke = Stroke::new(1.0, Color32::from_gray(220));
-        w.inactive.weak_bg_fill = Color32::from_rgb(20, 32, 55);
-        w.inactive.bg_fill = Color32::from_rgb(20, 32, 55);
+        w.inactive.weak_bg_fill = inactive;
+        w.inactive.bg_fill = inactive;
         w.inactive.bg_stroke = Stroke::new(1.0, Color32::from_rgb(38, 52, 76));
         w.inactive.fg_stroke = Stroke::new(1.0, Color32::from_gray(225));
-        w.hovered.weak_bg_fill = Color32::from_rgb(35, 54, 39);
-        w.hovered.bg_fill = Color32::from_rgb(35, 54, 39);
+        w.hovered.weak_bg_fill = hover;
+        w.hovered.bg_fill = hover;
         w.hovered.bg_stroke = Stroke::new(2.0, ACCENT_BRIGHT);
-        w.active.weak_bg_fill = ACCENT;
-        w.active.bg_fill = ACCENT;
+        w.active.weak_bg_fill = active;
+        w.active.bg_fill = active;
         w.active.bg_stroke = Stroke::new(3.0, Color32::WHITE);
         w.active.fg_stroke = Stroke::new(1.5, Color32::WHITE);
     });
