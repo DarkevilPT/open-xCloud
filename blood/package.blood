@@ -6,10 +6,19 @@ Package {
     ffi: .Some { value: Ffi {
         symbols: ["oxc_*"]
         linux: Link {
-            c_sources: ["native/open_xcloud_native.c"]
+            c_sources: [
+                "native/open_xcloud_native.c",
+                "native/open_xcloud_stream.c",
+                "native/ffmpeg_compat.c",
+            ]
             include_dirs: ["native"]
             c_flags: ["-std=c23", "-D_GNU_SOURCE"]
             libs: [
+                "datachannel",
+                "avcodec",
+                "swscale",
+                "avutil",
+                "opus",
                 "curl",
                 "png",
                 "jpeg",

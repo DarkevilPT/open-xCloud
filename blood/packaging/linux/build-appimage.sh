@@ -83,6 +83,11 @@ bundle_lib '^libpng16\.so'
 bundle_lib '^libjpeg\.so'
 bundle_lib '^libxkbcommon\.so'
 bundle_lib '^libxcb-randr\.so'
+bundle_lib '^libdatachannel\.so'
+bundle_lib '^libavcodec\.so'
+bundle_lib '^libswscale\.so'
+bundle_lib '^libavutil\.so'
+bundle_lib '^libopus\.so'
 
 test -f "$APPDIR/usr/lib/libwgpu_native.so"
 

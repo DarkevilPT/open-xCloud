@@ -22,11 +22,30 @@ pub struct GameEntry {
     badge: str
     owned: bool
     favorite: bool
+    is_recent: bool = false
+    has_launch_id: bool = false
+    is_gamepass: bool = false
+    is_byog_only: bool = false
     image: ui.ImageId = ui.ImageId.none()
     has_real_cover: bool = false
     c1: u32 = 0x102038u32
     c2: u32 = 0x070C18u32
     accent: u32 = 0x4CC2FFu32
+}
+
+pub fn compute_badge(
+    product_id: str,
+    owned: bool,
+    is_recent: bool,
+    is_gamepass: bool,
+    is_byog_only: bool,
+) -> str {
+    if ascii_eq_ci(product_id, "BT5P2X999VH2") { return "FREE TO PLAY" }
+    if is_recent { return "RECENT" }
+    if owned && is_byog_only { return "OWNED" }
+    if is_gamepass && !is_byog_only { return "GAME PASS" }
+    if owned { return "OWNED" }
+    "CLOUD READY"
 }
 
 priv fn make_starter(
@@ -35,8 +54,7 @@ priv fn make_starter(
     name: str,
     publisher: str,
     badge: str,
-    owned: bool,
-    favorite: bool,
+    is_gamepass: bool,
     c1: u32,
     c2: u32,
     accent: u32,
@@ -47,8 +65,12 @@ priv fn make_starter(
         name: name.clone()
         publisher: publisher.clone()
         badge: badge.clone()
-        owned
-        favorite
+        owned: false
+        favorite: false
+        is_recent: false
+        has_launch_id: false
+        is_gamepass
+        is_byog_only: !is_gamepass
         c1
         c2
         accent
@@ -57,23 +79,47 @@ priv fn make_starter(
 
 pub fn default_catalog() -> Vec<GameEntry> {
     let out: Vec<GameEntry> = []
-    out.push(make_starter("9NNX1VVR3KNQ", "FORZAHORIZON5", "Forza Horizon 5", "Xbox Game Studios", "GAME PASS", true, true, 0x7A2442u32, 0x140E2Bu32, 0xFF8A3Du32))
-    out.push(make_starter("9PP5G1F0C2B6", "HALOINFINITE", "Halo Infinite", "343 Industries", "GAME PASS", true, true, 0x13384Au32, 0x0A1526u32, 0x7BE33Au32))
-    out.push(make_starter("9NCJSXWWTPMT", "STARFIELD", "Starfield", "Bethesda Softworks", "GAME PASS", true, false, 0x1C2548u32, 0x090D1Eu32, 0xE7B03Bu32))
-    out.push(make_starter("9N201DBXJ5HS", "HELLBLADE2", "Senua's Saga: Hellblade II", "Ninja Theory", "GAME PASS", true, false, 0x2F2329u32, 0x0D0A10u32, 0x7BAED6u32))
-    out.push(make_starter("9N9KP9KTKZC7", "INDIANAJONES", "Indiana Jones & The Great Circle", "Bethesda Softworks", "GAME PASS", true, true, 0x5E3418u32, 0x140D0Au32, 0xF5B942u32))
-    out.push(make_starter("9P2N57MC619K", "SEAOFTHIEVES", "Sea of Thieves", "Rare Ltd.", "GAME PASS", true, false, 0x0D424Au32, 0x071822u32, 0x34D399u32))
-    out.push(make_starter("9N86B89T164B", "PALWORLD", "Palworld", "Pocketpair", "GAME PASS", true, false, 0x1A486Eu32, 0x0C1A34u32, 0x5BD4FFu32))
-    out.push(make_starter("9P5S26314HWQ", "DOOMETERNAL", "DOOM Eternal", "id Software", "GAME PASS", true, false, 0x6B1818u32, 0x16090Bu32, 0xFF5A36u32))
-    out.push(make_starter("9NJDD0JGPP2Q", "GROUNDED", "Grounded", "Obsidian Entertainment", "GAME PASS", true, false, 0x1B4D2Eu32, 0x0B1E18u32, 0x7BE33Au32))
-    out.push(make_starter("9N54CX9XJBP6", "HIFIRUSH", "Hi-Fi RUSH", "Tango Gameworks", "GAME PASS", true, false, 0x5C1B5Au32, 0x150D2Cu32, 0xFF4D8Du32))
-    out.push(make_starter("9ND0CG3LM22K", "LIESOFP", "Lies of P", "NEOWIZ", "CLOUD READY", false, false, 0x242A3Eu32, 0x0A0D18u32, 0x9BB8E8u32))
-    out.push(make_starter("BT5P2X999VH2", "FORTNITE", "Fortnite", "Epic Games", "FREE TO PLAY", true, false, 0x243B82u32, 0x0E1338u32, 0x4CC2FFu32))
-    out.push(make_starter("9PMQDM08SNK9", "MSFS2024", "Microsoft Flight Simulator", "Asobo Studio", "GAME PASS", true, false, 0x193B5Cu32, 0x081526u32, 0x90D5FFu32))
-    out.push(make_starter("C3KLDKZBHNCZ", "FALLOUT4", "Fallout 4", "Bethesda Game Studios", "GAME PASS", true, false, 0x1C3A4Cu32, 0x0C1520u32, 0xF5C842u32))
-    out.push(make_starter("9P43J3N15N0G", "MINECRAFT", "Minecraft Legends", "Mojang Studios", "GAME PASS", true, false, 0x1E4C32u32, 0x0A1B16u32, 0x62E86Au32))
-    out.push(make_starter("BX3M8L83BBRW", "CYBERPUNK2077", "Cyberpunk 2077", "CD PROJEKT RED", "CLOUD READY", false, false, 0x685412u32, 0x141022u32, 0xFCE300u32))
+    out.push(make_starter("9NNX1VVR3KNQ", "FORZAHORIZON5", "Forza Horizon 5", "Xbox Game Studios", "GAME PASS", true, 0x7A2442u32, 0x140E2Bu32, 0xFF8A3Du32))
+    out.push(make_starter("9PP5G1F0C2B6", "HALOINFINITE", "Halo Infinite", "343 Industries", "GAME PASS", true, 0x13384Au32, 0x0A1526u32, 0x7BE33Au32))
+    out.push(make_starter("9NCJSXWWTPMT", "STARFIELD", "Starfield", "Bethesda Softworks", "GAME PASS", true, 0x1C2548u32, 0x090D1Eu32, 0xE7B03Bu32))
+    out.push(make_starter("9N201DBXJ5HS", "HELLBLADE2", "Senua's Saga: Hellblade II", "Ninja Theory", "GAME PASS", true, 0x2F2329u32, 0x0D0A10u32, 0x7BAED6u32))
+    out.push(make_starter("9N9KP9KTKZC7", "INDIANAJONES", "Indiana Jones & The Great Circle", "Bethesda Softworks", "GAME PASS", true, 0x5E3418u32, 0x140D0Au32, 0xF5B942u32))
+    out.push(make_starter("9P2N57MC619K", "SEAOFTHIEVES", "Sea of Thieves", "Rare Ltd.", "GAME PASS", true, 0x0D424Au32, 0x071822u32, 0x34D399u32))
+    out.push(make_starter("9N86B89T164B", "PALWORLD", "Palworld", "Pocketpair", "GAME PASS", true, 0x1A486Eu32, 0x0C1A34u32, 0x5BD4FFu32))
+    out.push(make_starter("9P5S26314HWQ", "DOOMETERNAL", "DOOM Eternal", "id Software", "GAME PASS", true, 0x6B1818u32, 0x16090Bu32, 0xFF5A36u32))
+    out.push(make_starter("9NJDD0JGPP2Q", "GROUNDED", "Grounded", "Obsidian Entertainment", "GAME PASS", true, 0x1B4D2Eu32, 0x0B1E18u32, 0x7BE33Au32))
+    out.push(make_starter("9N54CX9XJBP6", "HIFIRUSH", "Hi-Fi RUSH", "Tango Gameworks", "GAME PASS", true, 0x5C1B5Au32, 0x150D2Cu32, 0xFF4D8Du32))
+    out.push(make_starter("9ND0CG3LM22K", "LIESOFP", "Lies of P", "NEOWIZ", "CLOUD READY", false, 0x242A3Eu32, 0x0A0D18u32, 0x9BB8E8u32))
+    out.push(make_starter("BT5P2X999VH2", "FORTNITE", "Fortnite", "Epic Games", "FREE TO PLAY", true, 0x243B82u32, 0x0E1338u32, 0x4CC2FFu32))
+    out.push(make_starter("9PMQDM08SNK9", "MSFS2024", "Microsoft Flight Simulator", "Asobo Studio", "GAME PASS", true, 0x193B5Cu32, 0x081526u32, 0x90D5FFu32))
+    out.push(make_starter("C3KLDKZBHNCZ", "FALLOUT4", "Fallout 4", "Bethesda Game Studios", "GAME PASS", true, 0x1C3A4Cu32, 0x0C1520u32, 0xF5C842u32))
+    out.push(make_starter("9P43J3N15N0G", "MINECRAFT", "Minecraft Legends", "Mojang Studios", "GAME PASS", true, 0x1E4C32u32, 0x0A1B16u32, 0x62E86Au32))
+    out.push(make_starter("BX3M8L83BBRW", "CYBERPUNK2077", "Cyberpunk 2077", "CD PROJEKT RED", "CLOUD READY", false, 0x685412u32, 0x141022u32, 0xFCE300u32))
     move out
+}
+
+pub fn ascii_eq_ci(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        let ca = a.byte(i)
+        let cb = b.byte(i)
+        let la = if ca >= 65u8 && ca <= 90u8 { ca + 32u8 } else { ca }
+        let lb = if cb >= 65u8 && cb <= 90u8 { cb + 32u8 } else { cb }
+        if la != lb { return false }
+    }
+    true
+}
+
+pub fn ascii_less_ci(a: str, b: str) -> bool {
+    let min_len = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..min_len {
+        let ca = a.byte(i)
+        let cb = b.byte(i)
+        let la = if ca >= 65u8 && ca <= 90u8 { ca + 32u8 } else { ca }
+        let lb = if cb >= 65u8 && cb <= 90u8 { cb + 32u8 } else { cb }
+        if la != lb { return la < lb }
+    }
+    a.len() < b.len()
 }
 
 pub fn ascii_lower_contains(haystack: str, needle: str) -> bool {
@@ -99,6 +145,12 @@ pub fn ascii_lower_contains(haystack: str, needle: str) -> bool {
     false
 }
 
+priv fn game_comes_before(a: GameEntry, b: GameEntry) -> bool {
+    if a.favorite != b.favorite { return a.favorite }
+    if a.is_recent != b.is_recent { return a.is_recent }
+    ascii_less_ci(a.name, b.name)
+}
+
 pub fn filter_indices(games: [GameEntry], tab: LibraryTab, query: str) -> Vec<u64> {
     let out: Vec<u64> = []
     let q = query.trim()
@@ -116,7 +168,38 @@ pub fn filter_indices(games: [GameEntry], tab: LibraryTab, query: str) -> Vec<u6
         }
         out.push(i)
     }
+
+    for i in 1..out.len() {
+        let key_idx = out[i]
+        let j = i
+        while j > 0u64 {
+            let prev_idx = out[j - 1u64]
+            if game_comes_before(games[key_idx], games[prev_idx]) {
+                out[j] = prev_idx
+                j = j - 1u64
+            } else {
+                break
+            }
+        }
+        out[j] = key_idx
+    }
     move out
+}
+
+pub fn count_owned(games: [GameEntry]) -> u64 {
+    let n: u64 = 0u64
+    for i in 0..games.len() {
+        if games[i].owned { n = n + 1u64 }
+    }
+    n
+}
+
+pub fn count_favorites(games: [GameEntry]) -> u64 {
+    let n: u64 = 0u64
+    for i in 0..games.len() {
+        if games[i].favorite { n = n + 1u64 }
+    }
+    n
 }
 
 pub fn color_triplet_for_index(idx: u64) -> (u32, u32, u32) {

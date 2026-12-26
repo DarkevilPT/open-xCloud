@@ -1,4 +1,6 @@
 #define _GNU_SOURCE
+#include "open_xcloud_internal.h"
+
 #include <ctype.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -13,6 +15,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <curl/curl.h>
@@ -44,7 +47,6 @@ static bool g_win_maximized = false;
 static struct wl_display *g_wl_dpy = NULL;
 static struct wl_proxy *g_wl_toplevel = NULL;
 
-/* XDG-shell v1 opcodes (stable protocol, never change) */
 #define OXC_XDG_TOPLEVEL_SET_MAXIMIZED   9u
 #define OXC_XDG_TOPLEVEL_UNSET_MAXIMIZED 10u
 #define OXC_XDG_TOPLEVEL_SET_MINIMIZED   13u
@@ -179,7 +181,7 @@ static uint64_t oxc_x11_minimize(void) {
             ev.format = 32;
             ev.window = win;
             ev.type = change_state;
-            ev.data.data32[0] = 3u; /* IconicState */
+            ev.data.data32[0] = 3u;
             xcb_send_event(c, 0, root,
                            XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
                            (const char *)&ev);
@@ -216,7 +218,7 @@ static uint64_t oxc_x11_toggle_maximize(void) {
             ev.format = 32;
             ev.window = win;
             ev.type = net_state;
-            ev.data.data32[0] = 2u; /* _NET_WM_STATE_TOGGLE */
+            ev.data.data32[0] = 2u;
             ev.data.data32[1] = max_h;
             ev.data.data32[2] = max_v;
             ev.data.data32[3] = 1u;
@@ -283,7 +285,7 @@ uint64_t oxc_window_toggle_maximize(void) {
  * Directory / Path Helpers
  * ------------------------------------------------------------------------- */
 
-static void oxc_mkdir_p(const char *path) {
+void oxc_mkdir_p(const char *path) {
     char tmp[512];
     size_t n = strlen(path);
     if (n == 0 || n >= sizeof(tmp)) return;
@@ -298,7 +300,7 @@ static void oxc_mkdir_p(const char *path) {
     mkdir(tmp, 0700);
 }
 
-static bool oxc_get_home_sub(const char *env_xdg, const char *fallback_rel, const char *leaf, char *out, size_t cap) {
+bool oxc_get_home_sub(const char *env_xdg, const char *fallback_rel, const char *leaf, char *out, size_t cap) {
     const char *base = getenv(env_xdg);
     if (base && base[0] == '/') {
         int r = snprintf(out, cap, "%s/%s", base, leaf);
@@ -363,10 +365,6 @@ uint64_t oxc_find_logo_path(uint8_t *out, uint64_t cap) {
     return 0;
 }
 
-/* -------------------------------------------------------------------------
- * Safe OS Actions (xdg-open, clipboard)
- * ------------------------------------------------------------------------- */
-
 uint64_t oxc_open_url(const uint8_t *url, uint64_t len) {
     if (!url || len == 0 || len >= 1024) return 0;
     char buf[1024];
@@ -421,7 +419,7 @@ uint64_t oxc_copy_clipboard(const uint8_t *text, uint64_t len) {
 }
 
 /* -------------------------------------------------------------------------
- * Image Decoding (PNG + JPEG) + Center-Crop Bilinear Resampler -> RGBA8888
+ * Image Decoding (PNG + JPEG) + Center-Crop Bilinear Resampler + Circle Mask
  * ------------------------------------------------------------------------- */
 
 static uint8_t *oxc_decode_png_bytes(const uint8_t *data, size_t len, uint32_t *out_w, uint32_t *out_h) {
@@ -518,7 +516,6 @@ static uint8_t *oxc_decode_jpeg_bytes(const uint8_t *data, size_t len, uint32_t 
     return rgba;
 }
 
-/* Center-crop cover resize with bilinear filtering */
 static void oxc_resize_cover_rgba(
     const uint8_t *src, uint32_t sw, uint32_t sh,
     uint8_t *dst, uint32_t dw, uint32_t dh
@@ -567,18 +564,41 @@ static void oxc_resize_cover_rgba(
     }
 }
 
-static uint8_t *oxc_read_entire_file(const char *path, size_t *out_len) {
+static void oxc_apply_circle_mask_rgba(uint8_t *rgba, uint32_t w, uint32_t h) {
+    float cx = (float)w * 0.5f;
+    float cy = (float)h * 0.5f;
+    float r = ((float)(w < h ? w : h) * 0.5f) - 1.0f;
+    for (uint32_t y = 0; y < h; y++) {
+        float dy = ((float)y + 0.5f) - cy;
+        for (uint32_t x = 0; x < w; x++) {
+            float dx = ((float)x + 0.5f) - cx;
+            float dist = sqrtf(dx * dx + dy * dy);
+            uint8_t *px = rgba + ((size_t)y * w + x) * 4u;
+            if (dist >= r + 1.0f) {
+                px[0] = px[1] = px[2] = px[3] = 0;
+            } else if (dist > r - 0.5f) {
+                float cov = (r + 1.0f - dist) / 1.5f;
+                if (cov < 0.0f) cov = 0.0f;
+                if (cov > 1.0f) cov = 1.0f;
+                px[3] = (uint8_t)((float)px[3] * cov + 0.5f);
+            }
+        }
+    }
+}
+
+uint8_t *oxc_read_entire_file(const char *path, size_t *out_len) {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
     long sz = ftell(f);
     if (sz <= 0 || sz > 16 * 1024 * 1024) { fclose(f); return NULL; }
     rewind(f);
-    uint8_t *buf = (uint8_t *)malloc((size_t)sz);
+    uint8_t *buf = (uint8_t *)malloc((size_t)sz + 1u);
     if (!buf) { fclose(f); return NULL; }
     size_t got = fread(buf, 1, (size_t)sz, f);
     fclose(f);
     if (got != (size_t)sz) { free(buf); return NULL; }
+    buf[got] = '\0';
     *out_len = got;
     return buf;
 }
@@ -611,23 +631,23 @@ uint64_t oxc_load_image_rgba(
 }
 
 /* -------------------------------------------------------------------------
- * System libcurl HTTPS Client (uses system OpenSSL TLS, never unaudited TLS)
+ * libcurl HTTP Client (system TLS / OpenSSL)
  * ------------------------------------------------------------------------- */
 
-typedef struct {
-    uint8_t *data;
-    size_t len;
-    size_t cap;
-    size_t max_bytes;
-} OxcBuf;
+static pthread_once_t g_curl_once = PTHREAD_ONCE_INIT;
+static void oxc_curl_init_once(void) {
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+}
 
 static size_t oxc_curl_write_cb(void *ptr, size_t size, size_t nmemb, void *userdata) {
     OxcBuf *b = (OxcBuf *)userdata;
     size_t add = size * nmemb;
+    if (add == 0) return 0;
     if (b->len + add > b->max_bytes) return 0;
     if (b->len + add + 1 > b->cap) {
-        size_t ncap = b->cap ? b->cap * 2 : 16384;
+        size_t ncap = b->cap ? b->cap * 2 : 8192;
         while (ncap < b->len + add + 1) ncap *= 2;
+        if (ncap > b->max_bytes + 1) ncap = b->max_bytes + 1;
         uint8_t *nb = (uint8_t *)realloc(b->data, ncap);
         if (!nb) return 0;
         b->data = nb;
@@ -639,15 +659,19 @@ static size_t oxc_curl_write_cb(void *ptr, size_t size, size_t nmemb, void *user
     return add;
 }
 
-static bool oxc_curl_request(
+bool oxc_curl_request_ex(
     const char *url,
+    const char *method,
     const char *post_body,
     const char *content_type,
+    const char *const *extra_headers,
     size_t max_bytes,
     long timeout_sec,
+    bool keep_error_body,
     OxcBuf *out,
     long *http_code
 ) {
+    pthread_once(&g_curl_once, oxc_curl_init_once);
     memset(out, 0, sizeof(*out));
     out->max_bytes = max_bytes;
     if (http_code) *http_code = 0;
@@ -658,9 +682,14 @@ static bool oxc_curl_request(
     struct curl_slist *hdrs = NULL;
     hdrs = curl_slist_append(hdrs, "User-Agent: open-xCloud/0.15.12 (Linux)");
     if (content_type) {
-        char ct[128];
+        char ct[160];
         snprintf(ct, sizeof(ct), "Content-Type: %s", content_type);
         hdrs = curl_slist_append(hdrs, ct);
+    }
+    if (extra_headers) {
+        for (int i = 0; extra_headers[i]; i++) {
+            hdrs = curl_slist_append(hdrs, extra_headers[i]);
+        }
     }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
@@ -670,14 +699,18 @@ static bool oxc_curl_request(
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, timeout_sec);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-    if (post_body) {
+
+    if (method && strcmp(method, "DELETE") == 0) {
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "DELETE");
+    } else if (post_body || (method && strcmp(method, "POST") == 0)) {
+        const char *body = post_body ? post_body : "";
         curl_easy_setopt(curl, CURLOPT_POST, 1L);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post_body);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)strlen(post_body));
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)strlen(body));
     }
 
     CURLcode res = curl_easy_perform(curl);
@@ -688,25 +721,51 @@ static bool oxc_curl_request(
     curl_slist_free_all(hdrs);
     curl_easy_cleanup(curl);
 
-    if (res != CURLE_OK || code < 200 || code >= 300) {
+    if (res != CURLE_OK) {
         free(out->data);
         out->data = NULL;
         out->len = 0;
         return false;
     }
-    return out->data != NULL;
+    if (code < 200 || code >= 300) {
+        if (!keep_error_body) {
+            free(out->data);
+            out->data = NULL;
+            out->len = 0;
+        }
+        return false;
+    }
+    if (!out->data) {
+        out->data = (uint8_t *)calloc(1, 1);
+        out->len = 0;
+        out->cap = 1;
+    }
+    return true;
+}
+
+static bool oxc_curl_request(
+    const char *url,
+    const char *post_body,
+    const char *content_type,
+    size_t max_bytes,
+    long timeout_sec,
+    OxcBuf *out,
+    long *http_code
+) {
+    return oxc_curl_request_ex(url, post_body ? "POST" : "GET", post_body, content_type,
+                               NULL, max_bytes, timeout_sec, false, out, http_code);
 }
 
 /* -------------------------------------------------------------------------
- * Minimal Safe JSON String Extractor (for GamePass & OAuth2 responses)
+ * Minimal Safe JSON Helpers
  * ------------------------------------------------------------------------- */
 
-static const char *oxc_json_skip_ws(const char *p, const char *end) {
+const char *oxc_json_skip_ws(const char *p, const char *end) {
     while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) p++;
     return p;
 }
 
-static const char *oxc_json_parse_string(const char *p, const char *end, char *out, size_t cap) {
+const char *oxc_json_parse_string(const char *p, const char *end, char *out, size_t cap) {
     if (p >= end || *p != '"') return NULL;
     p++;
     size_t o = 0;
@@ -760,7 +819,7 @@ static const char *oxc_json_parse_string(const char *p, const char *end, char *o
     return (p < end && *p == '"') ? (p + 1) : NULL;
 }
 
-static bool oxc_json_find_string_in_span(const char *start, const char *end, const char *key, char *out, size_t cap) {
+static const char *oxc_json_find_value_in_span(const char *start, const char *end, const char *key) {
     size_t klen = strlen(key);
     const char *p = start;
     while (p < end) {
@@ -773,23 +832,48 @@ static bool oxc_json_find_string_in_span(const char *start, const char *end, con
             }
             if (ke >= end) break;
             bool match = ((size_t)(ke - ks) == klen && memcmp(ks, key, klen) == 0);
+            p = oxc_json_skip_ws(ke + 1, end);
+            if (match && p < end && *p == ':') return oxc_json_skip_ws(p + 1, end);
             p = ke + 1;
-            p = oxc_json_skip_ws(p, end);
-            if (match && p < end && *p == ':') {
-                p = oxc_json_skip_ws(p + 1, end);
-                if (p < end && *p == '"') {
-                    return oxc_json_parse_string(p, end, out, cap) != NULL;
-                }
-            }
         } else {
             p++;
         }
     }
+    return NULL;
+}
+
+bool oxc_json_find_string_in_span(const char *start, const char *end, const char *key, char *out, size_t cap) {
+    const char *v = oxc_json_find_value_in_span(start, end, key);
+    if (!v || v >= end || *v != '"') return false;
+    return oxc_json_parse_string(v, end, out, cap) != NULL;
+}
+
+bool oxc_json_find_bool_in_span(const char *start, const char *end, const char *key, bool *out_val) {
+    const char *v = oxc_json_find_value_in_span(start, end, key);
+    if (!v || v >= end) return false;
+    if (end - v >= 4 && memcmp(v, "true", 4) == 0) {
+        if (out_val) *out_val = true;
+        return true;
+    }
+    if (end - v >= 5 && memcmp(v, "false", 5) == 0) {
+        if (out_val) *out_val = false;
+        return true;
+    }
     return false;
 }
 
-/* Finds the matching closing brace for '{' at open_brace */
-static const char *oxc_json_match_brace(const char *open_brace, const char *end) {
+bool oxc_json_find_int64_in_span(const char *start, const char *end, const char *key, int64_t *out_val) {
+    const char *v = oxc_json_find_value_in_span(start, end, key);
+    if (!v || v >= end) return false;
+    if (*v != '-' && !isdigit((unsigned char)*v)) return false;
+    char *ep = NULL;
+    long long n = strtoll(v, &ep, 10);
+    if (ep == v) return false;
+    if (out_val) *out_val = (int64_t)n;
+    return true;
+}
+
+const char *oxc_json_match_brace(const char *open_brace, const char *end) {
     if (open_brace >= end || *open_brace != '{') return NULL;
     int depth = 0;
     bool in_str = false;
@@ -809,33 +893,90 @@ static const char *oxc_json_match_brace(const char *open_brace, const char *end)
     return NULL;
 }
 
-/* -------------------------------------------------------------------------
- * Live Xbox Cloud Gaming Catalog + Cover Art Worker
- * ------------------------------------------------------------------------- */
+const char *oxc_json_match_bracket(const char *open_bracket, const char *end) {
+    if (open_bracket >= end || *open_bracket != '[') return NULL;
+    int depth = 0;
+    bool in_str = false;
+    for (const char *p = open_bracket; p < end; p++) {
+        if (in_str) {
+            if (*p == '\\' && p + 1 < end) p++;
+            else if (*p == '"') in_str = false;
+        } else {
+            if (*p == '"') in_str = true;
+            else if (*p == '[') depth++;
+            else if (*p == ']') {
+                depth--;
+                if (depth == 0) return p + 1;
+            }
+        }
+    }
+    return NULL;
+}
 
-#define OXC_MAX_TITLES 40
-#define OXC_COVER_W    300u
-#define OXC_COVER_H    200u
-#define OXC_COVER_SIZE (OXC_COVER_W * OXC_COVER_H * 4u)
+void oxc_json_escape(const char *in, char *out, size_t cap) {
+    if (!out || cap == 0) return;
+    size_t o = 0;
+    for (size_t i = 0; in && in[i] && o + 2 < cap; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '"' || c == '\\') {
+            if (o + 2 >= cap) break;
+            out[o++] = '\\';
+            out[o++] = (char)c;
+        } else if (c == '\n') {
+            if (o + 2 >= cap) break;
+            out[o++] = '\\';
+            out[o++] = 'n';
+        } else if (c == '\r') {
+            if (o + 2 >= cap) break;
+            out[o++] = '\\';
+            out[o++] = 'r';
+        } else if (c == '\t') {
+            if (o + 2 >= cap) break;
+            out[o++] = '\\';
+            out[o++] = 't';
+        } else if (c >= 0x20) {
+            out[o++] = (char)c;
+        }
+    }
+    out[o] = '\0';
+}
 
-typedef struct {
-    char product_id[32];
-    char title_id[64];
-    char name[128];
-    char publisher[96];
-    char image_url[320];
-    uint8_t *cover_rgba;
-    int cover_state; /* 0 = pending, 1 = ready for GPU upload, 2 = uploaded, 3 = failed */
-} OxcLiveTitle;
+void oxc_url_encode(const char *in, char *out, size_t cap) {
+    static const char hex[] = "0123456789ABCDEF";
+    if (!out || cap == 0) return;
+    size_t o = 0;
+    for (size_t i = 0; in && in[i] && o + 1 < cap; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out[o++] = (char)c;
+        else {
+            if (o + 3 >= cap) break;
+            out[o++] = '%';
+            out[o++] = hex[c >> 4];
+            out[o++] = hex[c & 0x0F];
+        }
+    }
+    out[o] = '\0';
+}
 
-static pthread_mutex_t g_cat_mu = PTHREAD_MUTEX_INITIALIZER;
-static int g_cat_status = 0; /* 0 = idle, 1 = loading, 2 = synced, 3 = error */
-static int g_cat_count = 0;
-static int g_cat_loaded_covers = 0;
-static char g_cat_market[16] = "US";
-static char g_cat_lang[16] = "en-US";
-static OxcLiveTitle g_cat_titles[OXC_MAX_TITLES];
-static bool g_cat_worker_running = false;
+static bool oxc_str_eq_ci(const char *a, const char *b) {
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+static bool oxc_str_contains_ci(const char *haystack, const char *needle) {
+    if (!needle[0]) return true;
+    size_t nl = strlen(needle);
+    for (const char *p = haystack; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return true;
+    }
+    return false;
+}
 
 static void oxc_sanitize_id(const char *id, char *out, size_t cap) {
     size_t o = 0;
@@ -846,407 +987,857 @@ static void oxc_sanitize_id(const char *id, char *out, size_t cap) {
     out[o] = '\0';
 }
 
-static bool oxc_fetch_cover_for_slot(int idx, const char *cache_dir) {
-    char pid[32], url[320];
-    pthread_mutex_lock(&g_cat_mu);
-    if (idx < 0 || idx >= g_cat_count) {
-        pthread_mutex_unlock(&g_cat_mu);
-        return false;
+/* -------------------------------------------------------------------------
+ * Local Entitlement Persistence (matching Android EntitlementStore)
+ * ------------------------------------------------------------------------- */
+
+#define OXC_MAX_ENT_KEYS 256
+static pthread_mutex_t g_ent_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_ent_owned[OXC_MAX_ENT_KEYS][64];
+static int g_ent_owned_n = 0;
+static char g_ent_blocked[OXC_MAX_ENT_KEYS][64];
+static int g_ent_blocked_n = 0;
+static bool g_ent_loaded = false;
+
+static void oxc_ent_load_locked(void) {
+    if (g_ent_loaded) return;
+    g_ent_loaded = true;
+    char cfg[512], path[560];
+    if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) return;
+    snprintf(path, sizeof(path), "%s/entitlements.conf", cfg);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[128];
+    while (fgets(line, sizeof(line), f)) {
+        size_t l = strlen(line);
+        while (l > 0 && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = '\0';
+        if (strncmp(line, "owned=", 6) == 0 && g_ent_owned_n < OXC_MAX_ENT_KEYS) snprintf(g_ent_owned[g_ent_owned_n++], 64, "%s", line + 6);
+        else if (strncmp(line, "blocked=", 8) == 0 && g_ent_blocked_n < OXC_MAX_ENT_KEYS) snprintf(g_ent_blocked[g_ent_blocked_n++], 64, "%s", line + 8);
     }
-    snprintf(pid, sizeof(pid), "%s", g_cat_titles[idx].product_id);
-    snprintf(url, sizeof(url), "%s", g_cat_titles[idx].image_url);
-    pthread_mutex_unlock(&g_cat_mu);
+    fclose(f);
+}
 
-    if (!url[0] || !pid[0]) return false;
+static void oxc_ent_save_locked(void) {
+    char cfg[512], path[560];
+    if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) return;
+    snprintf(path, sizeof(path), "%s/entitlements.conf", cfg);
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    for (int i = 0; i < g_ent_owned_n; i++) fprintf(f, "owned=%s\n", g_ent_owned[i]);
+    for (int i = 0; i < g_ent_blocked_n; i++) fprintf(f, "blocked=%s\n", g_ent_blocked[i]);
+    fclose(f);
+}
 
-    char safe_pid[32];
-    oxc_sanitize_id(pid, safe_pid, sizeof(safe_pid));
-    char path[600];
-    snprintf(path, sizeof(path), "%s/%s.img", cache_dir, safe_pid);
-
-    uint8_t *raw = NULL;
-    size_t rlen = 0;
-    if (access(path, R_OK) == 0) {
-        raw = oxc_read_entire_file(path, &rlen);
+static void oxc_ent_add_key(char list[][64], int *count, const char *key) {
+    if (!key || !key[0]) return;
+    for (int i = 0; i < *count; i++) {
+        if (oxc_str_eq_ci(list[i], key)) return;
     }
-    if (!raw) {
-        OxcBuf dl;
-        if (oxc_curl_request(url, NULL, NULL, 4 * 1024 * 1024, 10L, &dl, NULL)) {
-            raw = dl.data;
-            rlen = dl.len;
-            char tmp_path[640];
-            snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%d", path, (int)getpid());
-            FILE *f = fopen(tmp_path, "wb");
-            if (f) {
-                fwrite(raw, 1, rlen, f);
-                fclose(f);
-                rename(tmp_path, path);
-            }
+    if (*count < OXC_MAX_ENT_KEYS) {
+        snprintf(list[(*count)++], 64, "%s", key);
+    }
+}
+
+static void oxc_ent_rem_key(char list[][64], int *count, const char *key) {
+    if (!key || !key[0]) return;
+    for (int i = 0; i < *count; i++) {
+        if (oxc_str_eq_ci(list[i], key)) {
+            list[i][0] = '\0';
+            if (i != *count - 1) memcpy(list[i], list[*count - 1], 64);
+            (*count)--;
+            return;
         }
     }
-    if (!raw) {
-        pthread_mutex_lock(&g_cat_mu);
-        if (idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
-        pthread_mutex_unlock(&g_cat_mu);
-        return false;
-    }
+}
 
+void oxc_entitlement_record(const char *product_id, const char *title_id, bool owned) {
+    pthread_mutex_lock(&g_ent_mu);
+    oxc_ent_load_locked();
+    if (owned) {
+        oxc_ent_add_key(g_ent_owned, &g_ent_owned_n, product_id);
+        oxc_ent_add_key(g_ent_owned, &g_ent_owned_n, title_id);
+        oxc_ent_rem_key(g_ent_blocked, &g_ent_blocked_n, product_id);
+        oxc_ent_rem_key(g_ent_blocked, &g_ent_blocked_n, title_id);
+    } else {
+        oxc_ent_add_key(g_ent_blocked, &g_ent_blocked_n, product_id);
+        oxc_ent_add_key(g_ent_blocked, &g_ent_blocked_n, title_id);
+        oxc_ent_rem_key(g_ent_owned, &g_ent_owned_n, product_id);
+        oxc_ent_rem_key(g_ent_owned, &g_ent_owned_n, title_id);
+    }
+    oxc_ent_save_locked();
+    pthread_mutex_unlock(&g_ent_mu);
+}
+
+static int oxc_entitlement_check(const char *product_id, const char *title_id) {
+    pthread_mutex_lock(&g_ent_mu);
+    oxc_ent_load_locked();
+    for (int i = 0; i < g_ent_blocked_n; i++) {
+        if ((product_id[0] && oxc_str_eq_ci(g_ent_blocked[i], product_id)) ||
+            (title_id[0] && oxc_str_eq_ci(g_ent_blocked[i], title_id))) {
+            pthread_mutex_unlock(&g_ent_mu);
+            return 0;
+        }
+    }
+    for (int i = 0; i < g_ent_owned_n; i++) {
+        if ((product_id[0] && oxc_str_eq_ci(g_ent_owned[i], product_id)) ||
+            (title_id[0] && oxc_str_eq_ci(g_ent_owned[i], title_id))) {
+            pthread_mutex_unlock(&g_ent_mu);
+            return 1;
+        }
+    }
+    pthread_mutex_unlock(&g_ent_mu);
+    return -1;
+}
+
+static void oxc_entitlement_clear_all(void) {
+    pthread_mutex_lock(&g_ent_mu);
+    g_ent_owned_n = 0;
+    g_ent_blocked_n = 0;
+    g_ent_loaded = true;
+    char cfg[512], path[560];
+    if (oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) {
+        snprintf(path, sizeof(path), "%s/entitlements.conf", cfg);
+        unlink(path);
+    }
+    pthread_mutex_unlock(&g_ent_mu);
+}
+
+/* -------------------------------------------------------------------------
+ * Microsoft MSAL -> XBL -> XSTS -> GSSV + Xbox Profile & Gamerpic
+ * ------------------------------------------------------------------------- */
+
+static pthread_mutex_t g_auth_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_auth_status = 0; /* 0=signed_out, 1=requesting, 2=showing_code, 3=signed_in, 4=error */
+static bool g_auth_running = false;
+static bool g_auth_cancel = false;
+static char g_auth_user_code[32] = "";
+static char g_auth_verify_uri[256] = "https://www.microsoft.com/link";
+static char g_auth_gamertag[96] = "";
+static char g_auth_gamerpic_url[512] = "";
+static char g_auth_error[256] = "";
+static char g_auth_refresh_token[4096] = "";
+static char g_auth_gs_token[8192] = "";
+static char g_auth_host[160] = "";
+static char g_auth_region_name[64] = "";
+static char g_auth_offering[32] = "";
+static char g_auth_pref_region[32] = "auto";
+static int64_t g_auth_expires_at = 0;
+static uint8_t *g_auth_avatar_rgba = NULL;
+static int g_auth_avatar_state = 0; /* 0=none, 1=ready for GPU upload, 2=uploaded */
+
+void oxc_auth_set_preferred_region(const char *region_code) {
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(g_auth_pref_region, sizeof(g_auth_pref_region), "%s",
+             (region_code && region_code[0]) ? region_code : "auto");
+    pthread_mutex_unlock(&g_auth_mu);
+}
+
+void oxc_auth_get_preferred_region(char *out, size_t cap) {
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(out, cap, "%s", g_auth_pref_region);
+    pthread_mutex_unlock(&g_auth_mu);
+}
+
+uint64_t oxc_set_preferred_region(const uint8_t *reg, uint64_t len) {
+    char buf[32] = "auto";
+    if (reg && len > 0 && len < sizeof(buf)) {
+        memcpy(buf, reg, (size_t)len);
+        buf[len] = '\0';
+    }
+    oxc_auth_set_preferred_region(buf);
+    return 1u;
+}
+
+static void oxc_auth_save_account_locked(void) {
+    char cfg[512], path[560];
+    if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) return;
+    snprintf(path, sizeof(path), "%s/account.json", cfg);
+
+    char *esc_ref = (char *)malloc(8192);
+    char *esc_gs = (char *)malloc(16384);
+    char esc_host[320], esc_reg[128], esc_tag[192], esc_pic[1024], esc_off[64];
+    if (!esc_ref || !esc_gs) {
+        free(esc_ref);
+        free(esc_gs);
+        return;
+    }
+    oxc_json_escape(g_auth_refresh_token, esc_ref, 8192);
+    oxc_json_escape(g_auth_gs_token, esc_gs, 16384);
+    oxc_json_escape(g_auth_host, esc_host, sizeof(esc_host));
+    oxc_json_escape(g_auth_region_name, esc_reg, sizeof(esc_reg));
+    oxc_json_escape(g_auth_gamertag, esc_tag, sizeof(esc_tag));
+    oxc_json_escape(g_auth_gamerpic_url, esc_pic, sizeof(esc_pic));
+    oxc_json_escape(g_auth_offering, esc_off, sizeof(esc_off));
+
+    char *json = (char *)malloc(28672);
+    if (json) {
+        int n = snprintf(json, 28672,
+            "{\n"
+            "  \"version\": 2,\n"
+            "  \"refresh_token\": \"%s\",\n"
+            "  \"gs_token\": \"%s\",\n"
+            "  \"host\": \"%s\",\n"
+            "  \"region_name\": \"%s\",\n"
+            "  \"gamertag\": \"%s\",\n"
+            "  \"gamerpic_url\": \"%s\",\n"
+            "  \"offering\": \"%s\",\n"
+            "  \"expires_at\": %lld\n"
+            "}\n",
+            esc_ref, esc_gs, esc_host, esc_reg, esc_tag, esc_pic, esc_off,
+            (long long)g_auth_expires_at);
+        if (n > 0) {
+            int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+            if (fd >= 0) {
+                ssize_t ignored = write(fd, json, (size_t)n);
+                (void)ignored;
+                close(fd);
+            }
+        }
+        free(json);
+    }
+    free(esc_ref);
+    free(esc_gs);
+}
+
+static bool oxc_decode_avatar_bytes_to_slot(const uint8_t *raw, size_t rlen) {
     uint32_t sw = 0, sh = 0;
-    uint8_t *decoded = oxc_decode_jpeg_bytes(raw, rlen, &sw, &sh);
-    if (!decoded) decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
-    free(raw);
-    if (!decoded) {
-        pthread_mutex_lock(&g_cat_mu);
-        if (idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
-        pthread_mutex_unlock(&g_cat_mu);
-        return false;
-    }
-
-    uint8_t *scaled = (uint8_t *)malloc(OXC_COVER_SIZE);
+    uint8_t *decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
+    if (!decoded) decoded = oxc_decode_jpeg_bytes(raw, rlen, &sw, &sh);
+    if (!decoded) return false;
+    uint8_t *scaled = (uint8_t *)malloc(OXC_AVATAR_SIZE);
     if (!scaled) {
         free(decoded);
         return false;
     }
-    oxc_resize_cover_rgba(decoded, sw, sh, scaled, OXC_COVER_W, OXC_COVER_H);
+    oxc_resize_cover_rgba(decoded, sw, sh, scaled, OXC_AVATAR_W, OXC_AVATAR_H);
     free(decoded);
+    oxc_apply_circle_mask_rgba(scaled, OXC_AVATAR_W, OXC_AVATAR_H);
 
-    pthread_mutex_lock(&g_cat_mu);
-    if (idx < g_cat_count) {
-        free(g_cat_titles[idx].cover_rgba);
-        g_cat_titles[idx].cover_rgba = scaled;
-        g_cat_titles[idx].cover_state = 1;
-        g_cat_loaded_covers++;
-    } else {
-        free(scaled);
-    }
-    pthread_mutex_unlock(&g_cat_mu);
+    pthread_mutex_lock(&g_auth_mu);
+    free(g_auth_avatar_rgba);
+    g_auth_avatar_rgba = scaled;
+    g_auth_avatar_state = 1;
+    pthread_mutex_unlock(&g_auth_mu);
     return true;
 }
 
-static void *oxc_catalog_worker(void *arg) {
-    (void)arg;
-    char market[16], lang[16];
-    pthread_mutex_lock(&g_cat_mu);
-    snprintf(market, sizeof(market), "%s", g_cat_market);
-    snprintf(lang, sizeof(lang), "%s", g_cat_lang);
-    pthread_mutex_unlock(&g_cat_mu);
+static void oxc_download_gamerpic(const char *raw_url) {
+    if (!raw_url || !raw_url[0]) return;
+    char url[600];
+    if (strncmp(raw_url, "//", 2) == 0) {
+        snprintf(url, sizeof(url), "https:%s", raw_url);
+    } else if (strncmp(raw_url, "http://", 7) == 0) {
+        snprintf(url, sizeof(url), "https://%s", raw_url + 7);
+    } else {
+        snprintf(url, sizeof(url), "%s", raw_url);
+    }
 
-    char sigl_url[320];
-    snprintf(sigl_url, sizeof(sigl_url),
-        "https://catalog.gamepass.com/sigls/v3?id=29a81209-df6f-41fd-a528-2ae6b91f719c"
-        "&market=%s&language=%s&subscriptionContext=none&platformContext=PC",
-        market, lang);
-
-    OxcBuf sigl;
-    if (!oxc_curl_request(sigl_url, NULL, NULL, 512 * 1024, 12L, &sigl, NULL)) {
-        if (strcmp(market, "US") != 0) {
-            snprintf(sigl_url, sizeof(sigl_url),
-                "https://catalog.gamepass.com/sigls/v3?id=29a81209-df6f-41fd-a528-2ae6b91f719c"
-                "&market=US&language=en-US&subscriptionContext=none&platformContext=PC");
-            if (!oxc_curl_request(sigl_url, NULL, NULL, 512 * 1024, 12L, &sigl, NULL)) {
-                pthread_mutex_lock(&g_cat_mu);
-                g_cat_status = 3;
-                g_cat_worker_running = false;
-                pthread_mutex_unlock(&g_cat_mu);
-                return NULL;
-            }
-            snprintf(market, sizeof(market), "US");
-            snprintf(lang, sizeof(lang), "en-US");
+    OxcBuf dl;
+    if (!oxc_curl_request(url, NULL, NULL, 4 * 1024 * 1024, 12L, &dl, NULL)) {
+        /* Try with Xbox CDN square sizing query if bare URL failed */
+        if (strchr(url, '?') == NULL) {
+            char sized[640];
+            snprintf(sized, sizeof(sized), "%s?w=192&h=192&mode=crop", url);
+            if (!oxc_curl_request(sized, NULL, NULL, 4 * 1024 * 1024, 12L, &dl, NULL)) return;
         } else {
-            pthread_mutex_lock(&g_cat_mu);
-            g_cat_status = 3;
-            g_cat_worker_running = false;
-            pthread_mutex_unlock(&g_cat_mu);
-            return NULL;
+            return;
         }
     }
 
-    char pids[OXC_MAX_TITLES][32];
-    int n_pids = 0;
-    const char *p = (const char *)sigl.data;
-    const char *end = p + sigl.len;
-    while (p < end && n_pids < OXC_MAX_TITLES) {
-        const char *hit = strstr(p, "\"id\"");
-        if (!hit || hit >= end) break;
-        const char *colon = hit + 4;
-        colon = oxc_json_skip_ws(colon, end);
-        if (colon < end && *colon == ':') {
-            colon = oxc_json_skip_ws(colon + 1, end);
-            char idbuf[32] = "";
-            const char *after = oxc_json_parse_string(colon, end, idbuf, sizeof(idbuf));
-            if (after) {
-                /* Skip the shelf metadata UUID (36 chars with dashes); product IDs are 12-char alphanumeric */
-                if (strlen(idbuf) >= 10 && strlen(idbuf) <= 16 && strchr(idbuf, '-') == NULL) {
-                    bool dup = false;
-                    for (int k = 0; k < n_pids; k++) {
-                        if (strcmp(pids[k], idbuf) == 0) { dup = true; break; }
+    if (oxc_decode_avatar_bytes_to_slot(dl.data, dl.len)) {
+        char cache[512], path[560];
+        if (oxc_get_home_sub("XDG_CACHE_HOME", ".cache", "open-xcloud", cache, sizeof(cache))) {
+            snprintf(path, sizeof(path), "%s/avatar.img", cache);
+            FILE *f = fopen(path, "wb");
+            if (f) {
+                fwrite(dl.data, 1, dl.len, f);
+                fclose(f);
+            }
+        }
+    }
+    free(dl.data);
+}
+
+static bool oxc_parse_profile_response(const char *s, const char *e, char *tag_out, size_t tag_cap, char *pic_out, size_t pic_cap) {
+    tag_out[0] = '\0';
+    pic_out[0] = '\0';
+    char fallback_pic[512] = "";
+    const char *p = s;
+    while (p < e) {
+        const char *brace = strchr(p, '{');
+        if (!brace || brace >= e) break;
+        const char *obj_end = oxc_json_match_brace(brace, e);
+        if (!obj_end) break;
+        char id[64] = "";
+        char val[512] = "";
+        if (oxc_json_find_string_in_span(brace, obj_end, "id", id, sizeof(id)) &&
+            oxc_json_find_string_in_span(brace, obj_end, "value", val, sizeof(val))) {
+            if (strcmp(id, "Gamertag") == 0 && val[0]) {
+                snprintf(tag_out, tag_cap, "%s", val);
+            } else if (strcmp(id, "GameDisplayPicRaw") == 0 && val[0]) {
+                snprintf(pic_out, pic_cap, "%s", val);
+            } else if (strcmp(id, "DisplayPicRaw") == 0 && val[0]) {
+                snprintf(fallback_pic, sizeof(fallback_pic), "%s", val);
+            }
+        }
+        p = brace + 1;
+    }
+    if (!pic_out[0] && fallback_pic[0]) {
+        snprintf(pic_out, pic_cap, "%s", fallback_pic);
+    }
+    return tag_out[0] != '\0' || pic_out[0] != '\0';
+}
+
+static bool oxc_xsts_authorize(const char *user_token, const char *relying_party, char *token_out, size_t tok_cap, char *uhs_out, size_t uhs_cap) {
+    char *esc_tok = (char *)malloc(8192);
+    char *payload = (char *)malloc(9216);
+    if (!esc_tok || !payload) {
+        free(esc_tok);
+        free(payload);
+        return false;
+    }
+    oxc_json_escape(user_token, esc_tok, 8192);
+    snprintf(payload, 9216,
+        "{\"Properties\":{\"SandboxId\":\"RETAIL\",\"UserTokens\":[\"%s\"]},"
+        "\"RelyingParty\":\"%s\",\"TokenType\":\"JWT\"}",
+        esc_tok, relying_party);
+    free(esc_tok);
+
+    const char *hdrs[] = {
+        "x-xbl-contract-version: 1",
+        "Origin: https://www.xbox.com",
+        "Referer: https://www.xbox.com/",
+        NULL
+    };
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex("https://xsts.auth.xboxlive.com/xsts/authorize",
+                                  "POST", payload, "application/json; charset=utf-8",
+                                  hdrs, 64 * 1024, 15L, false, &resp, &code);
+    free(payload);
+    if (!ok) return false;
+
+    const char *s = (const char *)resp.data;
+    const char *e = s + resp.len;
+    bool got_tok = oxc_json_find_string_in_span(s, e, "Token", token_out, tok_cap);
+    if (uhs_out && uhs_cap > 0) {
+        uhs_out[0] = '\0';
+        oxc_json_find_string_in_span(s, e, "uhs", uhs_out, uhs_cap);
+    }
+    free(resp.data);
+    return got_tok && token_out[0] != '\0';
+}
+
+static bool oxc_request_profile_once(const char *url, const char *token, const char *uhs, const char *contract, char *tag_out, size_t tag_cap, char *pic_out, size_t pic_cap) {
+    char *auth_hdr = (char *)malloc(8192);
+    if (!auth_hdr) return false;
+    snprintf(auth_hdr, 8192, "Authorization: XBL3.0 x=%s;%s", uhs, token);
+    char ver_hdr[64];
+    snprintf(ver_hdr, sizeof(ver_hdr), "x-xbl-contract-version: %s", contract);
+    const char *hdrs[] = {
+        auth_hdr,
+        ver_hdr,
+        "Accept: application/json",
+        NULL
+    };
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex(url, "GET", NULL, NULL, hdrs, 64 * 1024, 15L, false, &resp, &code);
+    free(auth_hdr);
+    if (!ok) return false;
+    bool parsed = oxc_parse_profile_response((const char *)resp.data, (const char *)resp.data + resp.len,
+                                             tag_out, tag_cap, pic_out, pic_cap);
+    free(resp.data);
+    return parsed;
+}
+
+static void oxc_fetch_xbox_profile(const char *user_token, const char *user_uhs) {
+    char tag[96] = "";
+    char pic[512] = "";
+
+    /* 1. Preferred: XSTS token minted for http://xboxlive.com (exact Android flow) */
+    char *xbl_tok = (char *)malloc(4096);
+    char xbl_uhs[64] = "";
+    if (xbl_tok && oxc_xsts_authorize(user_token, "http://xboxlive.com", xbl_tok, 4096, xbl_uhs, sizeof(xbl_uhs))) {
+        const char *uhs = xbl_uhs[0] ? xbl_uhs : user_uhs;
+        if (oxc_request_profile_once(
+                "https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,GameDisplayPicRaw",
+                xbl_tok, uhs, "3", tag, sizeof(tag), pic, sizeof(pic))) {
+            if (tag[0] || pic[0]) {
+                pthread_mutex_lock(&g_auth_mu);
+                if (tag[0]) snprintf(g_auth_gamertag, sizeof(g_auth_gamertag), "%s", tag);
+                if (pic[0]) snprintf(g_auth_gamerpic_url, sizeof(g_auth_gamerpic_url), "%s", pic);
+                pthread_mutex_unlock(&g_auth_mu);
+                if (pic[0]) {
+                    free(xbl_tok);
+                    oxc_download_gamerpic(pic);
+                    return;
+                }
+            }
+        }
+    }
+    free(xbl_tok);
+
+    /* 2. Fallbacks matching Android AuthRepository.fetchProfile */
+    struct { const char *url; const char *ver; } attempts[3] = {
+        { "https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,GameDisplayPicRaw", "2" },
+        { "https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,GameDisplayPicRaw", "3" },
+        { "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw", "2" },
+    };
+    for (int i = 0; i < 3; i++) {
+        char t2[96] = "", p2[512] = "";
+        if (oxc_request_profile_once(attempts[i].url, user_token, user_uhs, attempts[i].ver,
+                                     t2, sizeof(t2), p2, sizeof(p2))) {
+            pthread_mutex_lock(&g_auth_mu);
+            if (t2[0]) snprintf(g_auth_gamertag, sizeof(g_auth_gamertag), "%s", t2);
+            if (p2[0]) snprintf(g_auth_gamerpic_url, sizeof(g_auth_gamerpic_url), "%s", p2);
+            pthread_mutex_unlock(&g_auth_mu);
+            if (p2[0]) {
+                oxc_download_gamerpic(p2);
+                return;
+            }
+        }
+    }
+}
+
+static bool oxc_parse_gssv_login(
+    const char *fallback_host,
+    const char *offering,
+    const char *s,
+    const char *e,
+    char *gs_out, size_t gs_cap,
+    char *host_out, size_t host_cap,
+    char *reg_out, size_t reg_cap,
+    int64_t *exp_out,
+    char *err_out, size_t err_cap
+) {
+    if (!oxc_json_find_string_in_span(s, e, "gsToken", gs_out, gs_cap) || !gs_out[0]) {
+        char msg[200] = "";
+        oxc_json_find_string_in_span(s, e, "message", msg, sizeof(msg));
+        if (err_out && err_cap > 0) {
+            snprintf(err_out, err_cap, "GSSV %s refused: %s", offering, msg[0] ? msg : "no token");
+        }
+        return false;
+    }
+
+    int64_t dur = 3600;
+    oxc_json_find_int64_in_span(s, e, "durationInSeconds", &dur);
+    if (dur < 300) dur = 3600;
+    *exp_out = (int64_t)time(NULL) + dur;
+
+    /* Pick default region from offeringSettings.regions[] */
+    char first_host[160] = "", first_reg[64] = "";
+    char def_host[160] = "", def_reg[64] = "";
+    char pref_code[32] = "";
+    oxc_auth_get_preferred_region(pref_code, sizeof(pref_code));
+    char pref_host[160] = "", pref_reg[64] = "";
+
+    const char *rkey = strstr(s, "\"regions\"");
+    if (rkey && rkey < e) {
+        const char *br = strchr(rkey, '[');
+        const char *brend = br ? oxc_json_match_bracket(br, e) : NULL;
+        if (br && brend) {
+            const char *p = br + 1;
+            while (p < brend) {
+                const char *ob = strchr(p, '{');
+                if (!ob || ob >= brend) break;
+                const char *oe = oxc_json_match_brace(ob, brend);
+                if (!oe) break;
+                char name[64] = "", uri[192] = "";
+                bool is_def = false;
+                oxc_json_find_string_in_span(ob, oe, "name", name, sizeof(name));
+                oxc_json_find_string_in_span(ob, oe, "baseUri", uri, sizeof(uri));
+                oxc_json_find_bool_in_span(ob, oe, "isDefault", &is_def);
+                const char *clean = uri;
+                if (strncmp(clean, "https://", 8) == 0) clean += 8;
+                size_t cl = strlen(clean);
+                char hbuf[160];
+                snprintf(hbuf, sizeof(hbuf), "%s", clean);
+                while (cl > 0 && hbuf[cl - 1] == '/') hbuf[--cl] = '\0';
+                if (hbuf[0]) {
+                    if (!first_host[0]) {
+                        snprintf(first_host, sizeof(first_host), "%s", hbuf);
+                        snprintf(first_reg, sizeof(first_reg), "%s", name[0] ? name : hbuf);
                     }
-                    if (!dup) {
-                        snprintf(pids[n_pids++], 32, "%s", idbuf);
+                    if (is_def) {
+                        snprintf(def_host, sizeof(def_host), "%s", hbuf);
+                        snprintf(def_reg, sizeof(def_reg), "%s", name[0] ? name : hbuf);
+                    }
+                    if (pref_code[0] && strcmp(pref_code, "auto") != 0 &&
+                        strncmp(hbuf, pref_code, strlen(pref_code)) == 0 && hbuf[strlen(pref_code)] == '.') {
+                        snprintf(pref_host, sizeof(pref_host), "%s", hbuf);
+                        snprintf(pref_reg, sizeof(pref_reg), "%s", name[0] ? name : hbuf);
                     }
                 }
-                p = after;
-                continue;
+                p = oe;
             }
         }
-        p = hit + 4;
-    }
-    free(sigl.data);
-
-    if (n_pids == 0) {
-        pthread_mutex_lock(&g_cat_mu);
-        g_cat_status = 3;
-        g_cat_worker_running = false;
-        pthread_mutex_unlock(&g_cat_mu);
-        return NULL;
     }
 
-    /* Build hydration JSON body */
-    char body[4096];
-    size_t blen = 0;
-    blen += (size_t)snprintf(body + blen, sizeof(body) - blen, "{\"Products\":[");
-    for (int i = 0; i < n_pids; i++) {
-        blen += (size_t)snprintf(body + blen, sizeof(body) - blen, "%s\"%s\"", i ? "," : "", pids[i]);
+    if (pref_host[0]) {
+        snprintf(host_out, host_cap, "%s", pref_host);
+        snprintf(reg_out, reg_cap, "%s", pref_reg);
+    } else if (def_host[0]) {
+        snprintf(host_out, host_cap, "%s", def_host);
+        snprintf(reg_out, reg_cap, "%s", def_reg);
+    } else if (first_host[0]) {
+        snprintf(host_out, host_cap, "%s", first_host);
+        snprintf(reg_out, reg_cap, "%s", first_reg);
+    } else {
+        snprintf(host_out, host_cap, "%s", fallback_host);
+        snprintf(reg_out, reg_cap, "Auto");
     }
-    snprintf(body + blen, sizeof(body) - blen, "]}");
+    return true;
+}
 
-    char hyd_url[256];
-    snprintf(hyd_url, sizeof(hyd_url),
-        "https://catalog.gamepass.com/products?market=%s&language=%s&hydration=RemoteLowJade0",
-        market, lang);
-
-    OxcBuf hyd;
-    if (!oxc_curl_request(hyd_url, body, "application/json; charset=utf-8", 2 * 1024 * 1024, 15L, &hyd, NULL)) {
-        pthread_mutex_lock(&g_cat_mu);
-        g_cat_status = 3;
-        g_cat_worker_running = false;
-        pthread_mutex_unlock(&g_cat_mu);
-        return NULL;
+static bool oxc_gssv_login_offering(
+    const char *gssv_xsts,
+    const char *offering,
+    char *gs_out, size_t gs_cap,
+    char *host_out, size_t host_cap,
+    char *reg_out, size_t reg_cap,
+    int64_t *exp_out,
+    char *err_out, size_t err_cap
+) {
+    char *esc = (char *)malloc(8192);
+    char *payload = (char *)malloc(9216);
+    if (!esc || !payload) {
+        free(esc);
+        free(payload);
+        return false;
     }
+    oxc_json_escape(gssv_xsts, esc, 8192);
+    snprintf(payload, 9216, "{\"token\":\"%s\",\"offeringId\":\"%s\"}", esc, offering);
+    free(esc);
 
-    const char *hstart = (const char *)hyd.data;
-    const char *hend = hstart + hyd.len;
+    char host[128], url[256];
+    snprintf(host, sizeof(host), "%s.gssv-play-prod.xboxlive.com", offering);
+    snprintf(url, sizeof(url), "https://%s/v2/login/user", host);
 
-    OxcLiveTitle parsed[OXC_MAX_TITLES];
-    memset(parsed, 0, sizeof(parsed));
-    int count = 0;
-
-    for (int i = 0; i < n_pids && count < OXC_MAX_TITLES; i++) {
-        char needle[40];
-        snprintf(needle, sizeof(needle), "\"%s\"", pids[i]);
-        const char *pos = strstr(hstart, needle);
-        if (!pos || pos >= hend) continue;
-        const char *q = oxc_json_skip_ws(pos + strlen(needle), hend);
-        if (q >= hend || *q != ':') continue;
-        q = oxc_json_skip_ws(q + 1, hend);
-        if (q >= hend || *q != '{') continue;
-        const char *obj_end = oxc_json_match_brace(q, hend);
-        if (!obj_end) continue;
-
-        OxcLiveTitle *t = &parsed[count];
-        snprintf(t->product_id, sizeof(t->product_id), "%s", pids[i]);
-        if (!oxc_json_find_string_in_span(q, obj_end, "ProductTitle", t->name, sizeof(t->name)) || !t->name[0]) {
-            continue;
+    /* Try direct first, then served-country X-Forwarded-For fallbacks (matches Android SignInCountry) */
+    const char *xff_ips[] = { NULL, "4.2.2.2", "81.2.69.142", "85.214.132.117", "200.147.67.142" };
+    for (int i = 0; i < 5; i++) {
+        char xff_hdr[64];
+        const char *hdrs[7];
+        int hi = 0;
+        hdrs[hi++] = "x-gssv-client: XboxComBrowser";
+        hdrs[hi++] = "Origin: https://www.xbox.com";
+        hdrs[hi++] = "Referer: https://www.xbox.com/";
+        hdrs[hi++] = "Cache-Control: no-store, must-revalidate, no-cache";
+        if (xff_ips[i]) {
+            snprintf(xff_hdr, sizeof(xff_hdr), "X-Forwarded-For: %s", xff_ips[i]);
+            hdrs[hi++] = xff_hdr;
         }
-        oxc_json_find_string_in_span(q, obj_end, "PublisherName", t->publisher, sizeof(t->publisher));
-        if (!oxc_json_find_string_in_span(q, obj_end, "XCloudTitleId", t->title_id, sizeof(t->title_id))) {
-            snprintf(t->title_id, sizeof(t->title_id), "%s", pids[i]);
-        }
+        hdrs[hi] = NULL;
 
-        /* Prefer Image_Tile -> URL, fallback to Image_Poster -> URL */
-        char raw_img[256] = "";
-        const char *tile_key = strstr(q, "\"Image_Tile\"");
-        if (tile_key && tile_key < obj_end) {
-            const char *tb = strchr(tile_key, '{');
-            if (tb && tb < obj_end) {
-                const char *te = oxc_json_match_brace(tb, obj_end);
-                if (te) oxc_json_find_string_in_span(tb, te, "URL", raw_img, sizeof(raw_img));
+        OxcBuf resp;
+        long code = 0;
+        bool ok = oxc_curl_request_ex(url, "POST", payload, "application/json; charset=utf-8",
+                                      hdrs, 128 * 1024, 15L, true, &resp, &code);
+        if (resp.data && resp.len > 0) {
+            bool got = oxc_parse_gssv_login(host, offering,
+                                            (const char *)resp.data, (const char *)resp.data + resp.len,
+                                            gs_out, gs_cap, host_out, host_cap, reg_out, reg_cap,
+                                            exp_out, err_out, err_cap);
+            free(resp.data);
+            if (got) {
+                free(payload);
+                return true;
             }
+        } else {
+            free(resp.data);
+            if (err_out && err_cap > 0) snprintf(err_out, err_cap, "GSSV %s HTTP %ld", offering, code);
         }
-        if (!raw_img[0]) {
-            const char *poster_key = strstr(q, "\"Image_Poster\"");
-            if (poster_key && poster_key < obj_end) {
-                const char *pb = strchr(poster_key, '{');
-                if (pb && pb < obj_end) {
-                    const char *pe = oxc_json_match_brace(pb, obj_end);
-                    if (pe) oxc_json_find_string_in_span(pb, pe, "URL", raw_img, sizeof(raw_img));
-                }
-            }
+        (void)ok;
+    }
+    free(payload);
+    return false;
+}
+
+static bool oxc_exchange_msa_for_xcloud(const char *msa_access_token, char *err_out, size_t err_cap) {
+    /* 1. Xbox Live User Authenticate */
+    char *esc_msa = (char *)malloc(8192);
+    char *xbl_payload = (char *)malloc(9216);
+    if (!esc_msa || !xbl_payload) {
+        free(esc_msa);
+        free(xbl_payload);
+        snprintf(err_out, err_cap, "Out of memory");
+        return false;
+    }
+    oxc_json_escape(msa_access_token, esc_msa, 8192);
+    snprintf(xbl_payload, 9216,
+        "{\"Properties\":{\"AuthMethod\":\"RPS\",\"RpsTicket\":\"d=%s\",\"SiteName\":\"user.auth.xboxlive.com\"},"
+        "\"RelyingParty\":\"http://auth.xboxlive.com\",\"TokenType\":\"JWT\"}",
+        esc_msa);
+    free(esc_msa);
+
+    const char *xbl_hdrs[] = {
+        "x-xbl-contract-version: 1",
+        "Origin: https://www.xbox.com",
+        "Referer: https://www.xbox.com/",
+        NULL
+    };
+    OxcBuf xbl_resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex("https://user.auth.xboxlive.com/user/authenticate",
+                                  "POST", xbl_payload, "application/json; charset=utf-8",
+                                  xbl_hdrs, 64 * 1024, 15L, true, &xbl_resp, &code);
+    free(xbl_payload);
+    if (!ok || !xbl_resp.data) {
+        free(xbl_resp.data);
+        snprintf(err_out, err_cap, "Xbox Live authentication failed (HTTP %ld)", code);
+        return false;
+    }
+
+    char *user_token = (char *)malloc(4096);
+    char uhs[64] = "";
+    bool has_ut = user_token && oxc_json_find_string_in_span((const char *)xbl_resp.data,
+                                                             (const char *)xbl_resp.data + xbl_resp.len,
+                                                             "Token", user_token, 4096);
+    oxc_json_find_string_in_span((const char *)xbl_resp.data,
+                                 (const char *)xbl_resp.data + xbl_resp.len,
+                                 "uhs", uhs, sizeof(uhs));
+    free(xbl_resp.data);
+    if (!has_ut || !user_token[0]) {
+        free(user_token);
+        snprintf(err_out, err_cap, "Xbox Live returned no user token");
+        return false;
+    }
+
+    /* 2. Fetch Xbox Live Profile (Gamertag + GameDisplayPicRaw gamerpic) */
+    if (uhs[0]) {
+        oxc_fetch_xbox_profile(user_token, uhs);
+    }
+
+    /* 3. XSTS Authorize for GSSV */
+    char *gssv_xsts = (char *)malloc(4096);
+    if (!gssv_xsts || !oxc_xsts_authorize(user_token, "http://gssv.xboxlive.com/", gssv_xsts, 4096, NULL, 0)) {
+        free(user_token);
+        free(gssv_xsts);
+        snprintf(err_out, err_cap, "XSTS authorization for Xbox Cloud Gaming failed");
+        return false;
+    }
+    free(user_token);
+
+    /* 4. Exchange for GSSV gsToken (xgpuweb first, fallback xgpuwebf2p) */
+    char *gs_token = (char *)malloc(8192);
+    char host[160] = "", region_name[64] = "", offering[32] = "xgpuweb";
+    int64_t expires_at = 0;
+    bool got_gs = false;
+    if (gs_token) {
+        got_gs = oxc_gssv_login_offering(gssv_xsts, "xgpuweb", gs_token, 8192,
+                                         host, sizeof(host), region_name, sizeof(region_name),
+                                         &expires_at, err_out, err_cap);
+        if (!got_gs) {
+            snprintf(offering, sizeof(offering), "xgpuwebf2p");
+            got_gs = oxc_gssv_login_offering(gssv_xsts, "xgpuwebf2p", gs_token, 8192,
+                                             host, sizeof(host), region_name, sizeof(region_name),
+                                             &expires_at, err_out, err_cap);
         }
-        if (strncmp(raw_img, "//", 2) == 0) {
-            snprintf(t->image_url, sizeof(t->image_url), "https:%s?w=360&h=240&q=85&mode=crop", raw_img);
-        } else if (strncmp(raw_img, "http", 4) == 0) {
-            snprintf(t->image_url, sizeof(t->image_url), "%s?w=360&h=240&q=85&mode=crop", raw_img);
-        }
-        count++;
     }
-    free(hyd.data);
-
-    pthread_mutex_lock(&g_cat_mu);
-    for (int i = 0; i < g_cat_count; i++) {
-        free(g_cat_titles[i].cover_rgba);
-        g_cat_titles[i].cover_rgba = NULL;
-    }
-    g_cat_count = count;
-    g_cat_loaded_covers = 0;
-    for (int i = 0; i < count; i++) {
-        g_cat_titles[i] = parsed[i];
-    }
-    g_cat_status = count > 0 ? 2 : 3;
-    pthread_mutex_unlock(&g_cat_mu);
-
-    char cache_dir[512];
-    if (!oxc_get_home_sub("XDG_CACHE_HOME", ".cache", "open-xcloud/covers", cache_dir, sizeof(cache_dir))) {
-        snprintf(cache_dir, sizeof(cache_dir), "/tmp/open-xcloud-covers");
-        oxc_mkdir_p(cache_dir);
+    free(gssv_xsts);
+    if (!got_gs) {
+        free(gs_token);
+        return false;
     }
 
-    /* Download and decode cover art images sequentially/cleanly; UI picks them up as each finishes */
-    for (int i = 0; i < count; i++) {
-        oxc_fetch_cover_for_slot(i, cache_dir);
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(g_auth_gs_token, sizeof(g_auth_gs_token), "%s", gs_token);
+    snprintf(g_auth_host, sizeof(g_auth_host), "%s", host);
+    snprintf(g_auth_region_name, sizeof(g_auth_region_name), "%s", region_name);
+    snprintf(g_auth_offering, sizeof(g_auth_offering), "%s", offering);
+    g_auth_expires_at = expires_at;
+    oxc_auth_save_account_locked();
+    pthread_mutex_unlock(&g_auth_mu);
+    free(gs_token);
+    return true;
+}
+
+bool oxc_auth_get_session(
+    char *host_out, size_t host_cap,
+    char *gs_token_out, size_t tok_cap,
+    char *refresh_out, size_t ref_cap,
+    int64_t *expires_at_out
+) {
+    pthread_mutex_lock(&g_auth_mu);
+    bool ok = (g_auth_status == 3 && g_auth_gs_token[0] != '\0' && g_auth_host[0] != '\0');
+    if (host_out && host_cap > 0) snprintf(host_out, host_cap, "%s", g_auth_host);
+    if (gs_token_out && tok_cap > 0) snprintf(gs_token_out, tok_cap, "%s", g_auth_gs_token);
+    if (refresh_out && ref_cap > 0) snprintf(refresh_out, ref_cap, "%s", g_auth_refresh_token);
+    if (expires_at_out) *expires_at_out = g_auth_expires_at;
+    pthread_mutex_unlock(&g_auth_mu);
+    return ok;
+}
+
+bool oxc_auth_refresh_gs_token(char *host_out, size_t host_cap, char *gs_token_out, size_t tok_cap) {
+    char refresh[4096] = "";
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(refresh, sizeof(refresh), "%s", g_auth_refresh_token);
+    pthread_mutex_unlock(&g_auth_mu);
+    if (!refresh[0]) return false;
+
+    char *enc_ref = (char *)malloc(12288);
+    char *enc_scope = (char *)malloc(256);
+    char *body = (char *)malloc(13312);
+    if (!enc_ref || !enc_scope || !body) {
+        free(enc_ref); free(enc_scope); free(body);
+        return false;
+    }
+    oxc_url_encode(refresh, enc_ref, 12288);
+    oxc_url_encode(OXC_SCOPE, enc_scope, 256);
+    snprintf(body, 13312,
+        "client_id=%s&grant_type=refresh_token&refresh_token=%s&scope=%s",
+        OXC_CLIENT_ID, enc_ref, enc_scope);
+    free(enc_ref);
+    free(enc_scope);
+
+    const char *hdrs[] = { "Cache-Control: no-store, must-revalidate, no-cache", NULL };
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex("https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+                                  "POST", body, "application/x-www-form-urlencoded",
+                                  hdrs, 64 * 1024, 15L, true, &resp, &code);
+    free(body);
+    if (!ok || !resp.data) {
+        free(resp.data);
+        return false;
     }
 
-    pthread_mutex_lock(&g_cat_mu);
-    g_cat_worker_running = false;
-    pthread_mutex_unlock(&g_cat_mu);
+    char *access_tok = (char *)malloc(4096);
+    char *new_ref = (char *)malloc(4096);
+    bool got = access_tok && oxc_json_find_string_in_span((const char *)resp.data,
+                                                          (const char *)resp.data + resp.len,
+                                                          "access_token", access_tok, 4096);
+    if (new_ref && oxc_json_find_string_in_span((const char *)resp.data,
+                                                (const char *)resp.data + resp.len,
+                                                "refresh_token", new_ref, 4096) && new_ref[0]) {
+        pthread_mutex_lock(&g_auth_mu);
+        snprintf(g_auth_refresh_token, sizeof(g_auth_refresh_token), "%s", new_ref);
+        pthread_mutex_unlock(&g_auth_mu);
+    }
+    free(new_ref);
+    free(resp.data);
+    if (!got || !access_tok[0]) {
+        free(access_tok);
+        return false;
+    }
+
+    char err[256] = "";
+    bool ex_ok = oxc_exchange_msa_for_xcloud(access_tok, err, sizeof(err));
+    free(access_tok);
+    if (ex_ok) {
+        pthread_mutex_lock(&g_auth_mu);
+        if (host_out && host_cap > 0) snprintf(host_out, host_cap, "%s", g_auth_host);
+        if (gs_token_out && tok_cap > 0) snprintf(gs_token_out, tok_cap, "%s", g_auth_gs_token);
+        pthread_mutex_unlock(&g_auth_mu);
+    }
+    return ex_ok;
+}
+
+bool oxc_auth_fetch_msal_transfer_token(char *out_lpt, size_t cap) {
+    char refresh[4096] = "";
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(refresh, sizeof(refresh), "%s", g_auth_refresh_token);
+    pthread_mutex_unlock(&g_auth_mu);
+    if (!refresh[0]) return false;
+
+    char *enc_ref = (char *)malloc(12288);
+    char *enc_scope = (char *)malloc(256);
+    char *body = (char *)malloc(13312);
+    if (!enc_ref || !enc_scope || !body) {
+        free(enc_ref); free(enc_scope); free(body);
+        return false;
+    }
+    oxc_url_encode(refresh, enc_ref, 12288);
+    oxc_url_encode("service::http://Passport.NET/purpose::PURPOSE_XBOX_CLOUD_CONSOLE_TRANSFER_TOKEN",
+                   enc_scope, 256);
+    snprintf(body, 13312,
+        "client_id=%s&scope=%s&grant_type=refresh_token&refresh_token=%s",
+        OXC_CLIENT_ID, enc_scope, enc_ref);
+    free(enc_ref);
+    free(enc_scope);
+
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex("https://login.live.com/oauth20_token.srf",
+                                  "POST", body, "application/x-www-form-urlencoded",
+                                  NULL, 64 * 1024, 15L, false, &resp, &code);
+    free(body);
+    if (!ok || !resp.data) {
+        free(resp.data);
+        return false;
+    }
+    bool got = oxc_json_find_string_in_span((const char *)resp.data,
+                                            (const char *)resp.data + resp.len,
+                                            "access_token", out_lpt, cap);
+    free(resp.data);
+    return got && out_lpt[0] != '\0';
+}
+
+static void *oxc_auth_silent_worker(void *arg) {
+    (void)arg;
+    bool ok = oxc_auth_refresh_gs_token(NULL, 0, NULL, 0);
+    pthread_mutex_lock(&g_auth_mu);
+    if (ok) {
+        g_auth_status = 3;
+        g_auth_error[0] = '\0';
+    } else if (!g_auth_gs_token[0] || g_auth_expires_at <= (int64_t)time(NULL)) {
+        /* Saved token could not refresh (e.g. legacy client_id or revoked): clear cleanly */
+        g_auth_status = 0;
+        g_auth_refresh_token[0] = '\0';
+        g_auth_gs_token[0] = '\0';
+        g_auth_gamertag[0] = '\0';
+        g_auth_gamerpic_url[0] = '\0';
+    }
+    g_auth_running = false;
+    pthread_mutex_unlock(&g_auth_mu);
     return NULL;
 }
 
-uint64_t oxc_catalog_start(const uint8_t *market, uint64_t market_len, const uint8_t *lang, uint64_t lang_len) {
-    pthread_mutex_lock(&g_cat_mu);
-    if (g_cat_worker_running) {
-        pthread_mutex_unlock(&g_cat_mu);
-        return 1u;
-    }
-    if (market && market_len > 0 && market_len < sizeof(g_cat_market)) {
-        memcpy(g_cat_market, market, (size_t)market_len);
-        g_cat_market[market_len] = '\0';
-    }
-    if (lang && lang_len > 0 && lang_len < sizeof(g_cat_lang)) {
-        memcpy(g_cat_lang, lang, (size_t)lang_len);
-        g_cat_lang[lang_len] = '\0';
-    }
-    g_cat_status = 1;
-    g_cat_worker_running = true;
-    pthread_mutex_unlock(&g_cat_mu);
-
-    pthread_t th;
-    if (pthread_create(&th, NULL, oxc_catalog_worker, NULL) == 0) {
-        pthread_detach(th);
-        return 1u;
-    }
-    pthread_mutex_lock(&g_cat_mu);
-    g_cat_worker_running = false;
-    g_cat_status = 3;
-    pthread_mutex_unlock(&g_cat_mu);
-    return 0u;
-}
-
-uint64_t oxc_catalog_status(void) {
-    pthread_mutex_lock(&g_cat_mu);
-    uint64_t st = (uint64_t)g_cat_status;
-    pthread_mutex_unlock(&g_cat_mu);
-    return st;
-}
-
-uint64_t oxc_catalog_count(void) {
-    pthread_mutex_lock(&g_cat_mu);
-    uint64_t n = (uint64_t)g_cat_count;
-    pthread_mutex_unlock(&g_cat_mu);
-    return n;
-}
-
-uint64_t oxc_catalog_covers_loaded(void) {
-    pthread_mutex_lock(&g_cat_mu);
-    uint64_t n = (uint64_t)g_cat_loaded_covers;
-    pthread_mutex_unlock(&g_cat_mu);
-    return n;
-}
-
-uint64_t oxc_catalog_get_field(uint64_t idx, uint64_t field, uint8_t *out, uint64_t cap) {
-    pthread_mutex_lock(&g_cat_mu);
-    if ((int)idx < 0 || (int)idx >= g_cat_count) {
-        pthread_mutex_unlock(&g_cat_mu);
-        return 0;
-    }
-    const char *src = "";
-    switch (field) {
-        case 0: src = g_cat_titles[idx].product_id; break;
-        case 1: src = g_cat_titles[idx].title_id; break;
-        case 2: src = g_cat_titles[idx].name; break;
-        case 3: src = g_cat_titles[idx].publisher; break;
-        case 4: src = g_cat_titles[idx].image_url; break;
-        default: src = ""; break;
-    }
-    size_t n = strlen(src);
-    if (n > cap) n = (size_t)cap;
-    if (out && n > 0) memcpy(out, src, n);
-    pthread_mutex_unlock(&g_cat_mu);
-    return (uint64_t)n;
-}
-
-uint64_t oxc_catalog_take_cover(uint64_t idx, uint8_t *dst, uint64_t cap) {
-    if (!dst || cap < OXC_COVER_SIZE) return 0;
-    pthread_mutex_lock(&g_cat_mu);
-    if ((int)idx < 0 || (int)idx >= g_cat_count || g_cat_titles[idx].cover_state != 1 || !g_cat_titles[idx].cover_rgba) {
-        pthread_mutex_unlock(&g_cat_mu);
-        return 0;
-    }
-    memcpy(dst, g_cat_titles[idx].cover_rgba, OXC_COVER_SIZE);
-    free(g_cat_titles[idx].cover_rgba);
-    g_cat_titles[idx].cover_rgba = NULL;
-    g_cat_titles[idx].cover_state = 2;
-    pthread_mutex_unlock(&g_cat_mu);
-    return OXC_COVER_SIZE;
-}
-
-/* -------------------------------------------------------------------------
- * Microsoft Xbox Live OAuth2 Device-Code Auth (via system libcurl TLS)
- * ------------------------------------------------------------------------- */
-
-static pthread_mutex_t g_auth_mu = PTHREAD_MUTEX_INITIALIZER;
-/* 0=signed_out, 1=requesting_code, 2=showing_code, 3=signed_in, 4=error */
-static int g_auth_status = 0;
-static bool g_auth_cancel = false;
-static bool g_auth_running = false;
-static char g_auth_user_code[32] = "";
-static char g_auth_verify_uri[160] = "https://www.microsoft.com/link";
-static char g_auth_label[96] = "";
-static char g_auth_error[160] = "";
-
 static void *oxc_auth_worker(void *arg) {
     (void)arg;
-    const char *form = "client_id=000000004C20A908&scope=service::user.auth.xboxlive.com::MBI_SSL&response_type=device_code";
-    OxcBuf resp;
-    if (!oxc_curl_request("https://login.live.com/oauth20_connect.srf",
-                          form, "application/x-www-form-urlencoded",
-                          64 * 1024, 15L, &resp, NULL)) {
+    char enc_scope[256], req_body[512];
+    oxc_url_encode(OXC_SCOPE, enc_scope, sizeof(enc_scope));
+    snprintf(req_body, sizeof(req_body), "client_id=%s&scope=%s", OXC_CLIENT_ID, enc_scope);
+
+    OxcBuf dc;
+    long http_code = 0;
+    if (!oxc_curl_request_ex("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode",
+                             "POST", req_body, "application/x-www-form-urlencoded",
+                             NULL, 32 * 1024, 15L, true, &dc, &http_code) || !dc.data) {
+        free(dc.data);
         pthread_mutex_lock(&g_auth_mu);
         g_auth_status = 4;
-        snprintf(g_auth_error, sizeof(g_auth_error), "Could not reach Microsoft sign-in service");
+        snprintf(g_auth_error, sizeof(g_auth_error), "Could not reach Microsoft sign-in (HTTP %ld)", http_code);
         g_auth_running = false;
         pthread_mutex_unlock(&g_auth_mu);
         return NULL;
     }
 
     char user_code[32] = "";
-    char device_code[256] = "";
-    char verify_uri[160] = "https://www.microsoft.com/link";
-    const char *s = (const char *)resp.data;
-    const char *e = s + resp.len;
+    char device_code[512] = "";
+    char verify_uri[256] = "https://www.microsoft.com/link";
+    int64_t interval_s = 5;
+    int64_t expires_in = 900;
+
+    const char *s = (const char *)dc.data;
+    const char *e = s + dc.len;
     oxc_json_find_string_in_span(s, e, "user_code", user_code, sizeof(user_code));
     oxc_json_find_string_in_span(s, e, "device_code", device_code, sizeof(device_code));
     oxc_json_find_string_in_span(s, e, "verification_uri", verify_uri, sizeof(verify_uri));
-    free(resp.data);
+    oxc_json_find_int64_in_span(s, e, "interval", &interval_s);
+    oxc_json_find_int64_in_span(s, e, "expires_in", &expires_in);
+    free(dc.data);
 
     if (!user_code[0] || !device_code[0]) {
         pthread_mutex_lock(&g_auth_mu);
         g_auth_status = 4;
-        snprintf(g_auth_error, sizeof(g_auth_error), "Unexpected sign-in response from Microsoft");
+        snprintf(g_auth_error, sizeof(g_auth_error), "Unexpected device-code response from Microsoft");
         g_auth_running = false;
         pthread_mutex_unlock(&g_auth_mu);
         return NULL;
     }
+    if (interval_s < 2) interval_s = 2;
 
     pthread_mutex_lock(&g_auth_mu);
     snprintf(g_auth_user_code, sizeof(g_auth_user_code), "%s", user_code);
@@ -1254,13 +1845,19 @@ static void *oxc_auth_worker(void *arg) {
     g_auth_status = 2;
     pthread_mutex_unlock(&g_auth_mu);
 
-    char poll_body[512];
+    char enc_dc[1536], poll_body[2048];
+    oxc_url_encode(device_code, enc_dc, sizeof(enc_dc));
     snprintf(poll_body, sizeof(poll_body),
-        "client_id=000000004C20A908&grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=%s",
-        device_code);
+        "grant_type=urn:ietf:params:oauth:grant-type:device_code&client_id=%s&device_code=%s",
+        OXC_CLIENT_ID, enc_dc);
 
-    for (int attempt = 0; attempt < 90; attempt++) {
-        for (int s_wait = 0; s_wait < 5; s_wait++) {
+    time_t deadline = time(NULL) + (time_t)expires_in;
+    bool first = true;
+
+    while (time(NULL) < deadline) {
+        int wait_sec = first ? 1 : (int)interval_s;
+        first = false;
+        for (int w = 0; w < wait_sec; w++) {
             pthread_mutex_lock(&g_auth_mu);
             bool stop = g_auth_cancel;
             pthread_mutex_unlock(&g_auth_mu);
@@ -1276,32 +1873,64 @@ static void *oxc_auth_worker(void *arg) {
 
         OxcBuf tok;
         long code = 0;
-        if (oxc_curl_request("https://login.live.com/oauth20_token.srf",
-                             poll_body, "application/x-www-form-urlencoded",
-                             64 * 1024, 15L, &tok, &code)) {
-            char access_token[64] = "";
-            bool has_tok = oxc_json_find_string_in_span((const char *)tok.data,
-                                                        (const char *)tok.data + tok.len,
-                                                        "access_token", access_token, sizeof(access_token));
-            if (has_tok && access_token[0]) {
-                char cfg[512], path[560];
-                if (oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) {
-                    snprintf(path, sizeof(path), "%s/account.json", cfg);
-                    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-                    if (fd >= 0) {
-                        ssize_t ignored = write(fd, tok.data, tok.len);
-                        (void)ignored;
-                        close(fd);
-                    }
-                }
-                free(tok.data);
+        bool ok = oxc_curl_request_ex("https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+                                      "POST", poll_body, "application/x-www-form-urlencoded",
+                                      NULL, 64 * 1024, 15L, true, &tok, &code);
+        if (ok && tok.data) {
+            char *access_tok = (char *)malloc(4096);
+            char *refresh_tok = (char *)malloc(4096);
+            const char *ts = (const char *)tok.data;
+            const char *te = ts + tok.len;
+            bool has_at = access_tok && oxc_json_find_string_in_span(ts, te, "access_token", access_tok, 4096);
+            if (refresh_tok && oxc_json_find_string_in_span(ts, te, "refresh_token", refresh_tok, 4096) && refresh_tok[0]) {
                 pthread_mutex_lock(&g_auth_mu);
-                snprintf(g_auth_label, sizeof(g_auth_label), "Xbox Account Connected");
-                g_auth_status = 3;
+                snprintf(g_auth_refresh_token, sizeof(g_auth_refresh_token), "%s", refresh_tok);
+                pthread_mutex_unlock(&g_auth_mu);
+            }
+            free(refresh_tok);
+            free(tok.data);
+
+            if (has_at && access_tok[0]) {
+                char err[256] = "";
+                bool ex_ok = false;
+                for (int tries = 0; tries < 3 && !ex_ok; tries++) {
+                    ex_ok = oxc_exchange_msa_for_xcloud(access_tok, err, sizeof(err));
+                    if (!ex_ok && tries < 2) sleep(1);
+                }
+                free(access_tok);
+                pthread_mutex_lock(&g_auth_mu);
+                if (ex_ok) {
+                    g_auth_status = 3;
+                    g_auth_error[0] = '\0';
+                } else {
+                    g_auth_status = 4;
+                    snprintf(g_auth_error, sizeof(g_auth_error), "%s",
+                             err[0] ? err : "Xbox Cloud Gaming token exchange failed");
+                }
                 g_auth_running = false;
                 pthread_mutex_unlock(&g_auth_mu);
                 return NULL;
             }
+            free(access_tok);
+        } else if (tok.data && tok.len > 0) {
+            char err_code[64] = "";
+            oxc_json_find_string_in_span((const char *)tok.data, (const char *)tok.data + tok.len,
+                                         "error", err_code, sizeof(err_code));
+            free(tok.data);
+            if (strcmp(err_code, "authorization_pending") == 0) {
+                continue;
+            } else if (strcmp(err_code, "slow_down") == 0) {
+                interval_s += 2;
+                continue;
+            } else if (err_code[0]) {
+                pthread_mutex_lock(&g_auth_mu);
+                g_auth_status = 4;
+                snprintf(g_auth_error, sizeof(g_auth_error), "Sign-in failed (%s)", err_code);
+                g_auth_running = false;
+                pthread_mutex_unlock(&g_auth_mu);
+                return NULL;
+            }
+        } else {
             free(tok.data);
         }
     }
@@ -1318,14 +1947,79 @@ uint64_t oxc_auth_init_saved(void) {
     char cfg[512], path[560];
     if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", cfg, sizeof(cfg))) return 0;
     snprintf(path, sizeof(path), "%s/account.json", cfg);
-    if (access(path, R_OK) == 0) {
-        pthread_mutex_lock(&g_auth_mu);
-        snprintf(g_auth_label, sizeof(g_auth_label), "Xbox Account Connected");
-        g_auth_status = 3;
-        pthread_mutex_unlock(&g_auth_mu);
-        return 1u;
+
+    size_t flen = 0;
+    uint8_t *raw = oxc_read_entire_file(path, &flen);
+    if (!raw) return 0;
+
+    const char *s = (const char *)raw;
+    const char *e = s + flen;
+    int64_t ver = 0;
+    oxc_json_find_int64_in_span(s, e, "version", &ver);
+
+    char *ref = (char *)calloc(1, 4096);
+    char *gs = (char *)calloc(1, 8192);
+    char host[160] = "", reg[64] = "", tag[96] = "", pic[512] = "", off[32] = "";
+    int64_t exp = 0;
+
+    if (ref) oxc_json_find_string_in_span(s, e, "refresh_token", ref, 4096);
+    if (gs) oxc_json_find_string_in_span(s, e, "gs_token", gs, 8192);
+    oxc_json_find_string_in_span(s, e, "host", host, sizeof(host));
+    oxc_json_find_string_in_span(s, e, "region_name", reg, sizeof(reg));
+    oxc_json_find_string_in_span(s, e, "gamertag", tag, sizeof(tag));
+    oxc_json_find_string_in_span(s, e, "gamerpic_url", pic, sizeof(pic));
+    oxc_json_find_string_in_span(s, e, "offering", off, sizeof(off));
+    oxc_json_find_int64_in_span(s, e, "expires_at", &exp);
+    free(raw);
+
+    if (ver < 2 || (!ref || !ref[0])) {
+        /* Legacy v1 account.json from old client_id cannot mint GSSV tokens */
+        free(ref);
+        free(gs);
+        unlink(path);
+        return 0;
     }
-    return 0u;
+
+    /* Load cached gamerpic from disk immediately so avatar shows on frame 1 */
+    char cache[512], apath[560];
+    if (oxc_get_home_sub("XDG_CACHE_HOME", ".cache", "open-xcloud", cache, sizeof(cache))) {
+        snprintf(apath, sizeof(apath), "%s/avatar.img", cache);
+        size_t alen = 0;
+        uint8_t *araw = oxc_read_entire_file(apath, &alen);
+        if (araw) {
+            oxc_decode_avatar_bytes_to_slot(araw, alen);
+            free(araw);
+        }
+    }
+
+    int64_t now = (int64_t)time(NULL);
+    bool valid_gs = (gs && gs[0] && host[0] && exp > now + 120);
+    bool need_refresh = !valid_gs || !tag[0] || !pic[0];
+
+    pthread_mutex_lock(&g_auth_mu);
+    snprintf(g_auth_refresh_token, sizeof(g_auth_refresh_token), "%s", ref);
+    if (gs && gs[0]) snprintf(g_auth_gs_token, sizeof(g_auth_gs_token), "%s", gs);
+    if (host[0]) snprintf(g_auth_host, sizeof(g_auth_host), "%s", host);
+    if (reg[0]) snprintf(g_auth_region_name, sizeof(g_auth_region_name), "%s", reg);
+    if (tag[0]) snprintf(g_auth_gamertag, sizeof(g_auth_gamertag), "%s", tag);
+    if (pic[0]) snprintf(g_auth_gamerpic_url, sizeof(g_auth_gamerpic_url), "%s", pic);
+    if (off[0]) snprintf(g_auth_offering, sizeof(g_auth_offering), "%s", off);
+    g_auth_expires_at = exp;
+    g_auth_status = valid_gs ? 3 : 1;
+    if (need_refresh && !g_auth_running) {
+        g_auth_running = true;
+        pthread_t th;
+        if (pthread_create(&th, NULL, oxc_auth_silent_worker, NULL) == 0) {
+            pthread_detach(th);
+        } else {
+            g_auth_running = false;
+        }
+    }
+    pthread_mutex_unlock(&g_auth_mu);
+
+    free(ref);
+    free(gs);
+    return valid_gs ? 1u : 2u; /* 1 = immediately signed in, 2 = silent refresh running */
 }
 
 uint64_t oxc_auth_start(void) {
@@ -1367,11 +2061,29 @@ uint64_t oxc_auth_sign_out(void) {
         snprintf(path, sizeof(path), "%s/account.json", cfg);
         unlink(path);
     }
+    char cache[512], apath[560];
+    if (oxc_get_home_sub("XDG_CACHE_HOME", ".cache", "open-xcloud", cache, sizeof(cache))) {
+        snprintf(apath, sizeof(apath), "%s/avatar.img", cache);
+        unlink(apath);
+    }
+    oxc_entitlement_clear_all();
+
     pthread_mutex_lock(&g_auth_mu);
     g_auth_cancel = true;
     g_auth_status = 0;
-    g_auth_label[0] = '\0';
+    g_auth_gamertag[0] = '\0';
+    g_auth_gamerpic_url[0] = '\0';
     g_auth_user_code[0] = '\0';
+    g_auth_error[0] = '\0';
+    g_auth_refresh_token[0] = '\0';
+    g_auth_gs_token[0] = '\0';
+    g_auth_host[0] = '\0';
+    g_auth_region_name[0] = '\0';
+    g_auth_offering[0] = '\0';
+    g_auth_expires_at = 0;
+    free(g_auth_avatar_rgba);
+    g_auth_avatar_rgba = NULL;
+    g_auth_avatar_state = 0;
     pthread_mutex_unlock(&g_auth_mu);
     return 1u;
 }
@@ -1389,8 +2101,12 @@ uint64_t oxc_auth_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     switch (field) {
         case 0: src = g_auth_user_code; break;
         case 1: src = g_auth_verify_uri; break;
-        case 2: src = g_auth_label; break;
+        case 2: src = g_auth_gamertag[0] ? g_auth_gamertag : "Xbox Account Connected"; break;
         case 3: src = g_auth_error; break;
+        case 4: src = g_auth_host; break;
+        case 5: src = g_auth_region_name; break;
+        case 6: src = strcmp(g_auth_offering, "xgpuweb") == 0 ? "Game Pass Ultimate"
+                    : (strcmp(g_auth_offering, "xgpuwebf2p") == 0 ? "Xbox Cloud Free-to-Play" : ""); break;
         default: src = ""; break;
     }
     size_t n = strlen(src);
@@ -1398,6 +2114,774 @@ uint64_t oxc_auth_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     if (out && n > 0) memcpy(out, src, n);
     pthread_mutex_unlock(&g_auth_mu);
     return (uint64_t)n;
+}
+
+uint64_t oxc_auth_avatar_ready(void) {
+    pthread_mutex_lock(&g_auth_mu);
+    uint64_t r = (uint64_t)g_auth_avatar_state;
+    pthread_mutex_unlock(&g_auth_mu);
+    return r;
+}
+
+uint64_t oxc_auth_take_avatar(uint8_t *dst, uint64_t dst_cap) {
+    if (!dst || dst_cap < OXC_AVATAR_SIZE) return 0;
+    pthread_mutex_lock(&g_auth_mu);
+    uint64_t copied = 0;
+    if (g_auth_avatar_state == 1 && g_auth_avatar_rgba) {
+        memcpy(dst, g_auth_avatar_rgba, OXC_AVATAR_SIZE);
+        g_auth_avatar_state = 2;
+        copied = OXC_AVATAR_SIZE;
+    }
+    pthread_mutex_unlock(&g_auth_mu);
+    return copied;
+}
+
+/* -------------------------------------------------------------------------
+ * Account-Synced Xbox Cloud Gaming Catalog + Priority Parallel Cover Worker
+ * ------------------------------------------------------------------------- */
+
+#define OXC_MAX_TITLES 512
+#define OXC_COVER_WORKERS 4
+#define OXC_MAX_STAGED_COVERS 20
+
+typedef struct {
+    char product_id[32];
+    char title_id[64];
+    char name[128];
+    char publisher[96];
+    char image_url[320];
+    bool is_recent;
+    bool has_launch_id;
+    int entitlement; /* -1=unknown, 0=false, 1=true */
+    bool in_library;
+    bool is_gamepass;
+    bool is_byog_only;
+    bool owned;
+    uint8_t *cover_rgba;
+    int cover_state; /* 0=pending, 1=ready, 2=uploaded, 3=failed, 4=in_flight */
+    int priority;
+} OxcLiveTitle;
+
+static pthread_mutex_t g_cat_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_cat_status = 0; /* 0=idle, 1=loading, 2=synced, 3=error */
+static uint64_t g_cat_generation = 0;
+static int g_cat_count = 0;
+static int g_cat_account_count = 0;
+static int g_cat_loaded_covers = 0;
+static int g_cat_staged_covers = 0;
+static char g_cat_market[16] = "US";
+static char g_cat_lang[16] = "en-US";
+static char g_cat_working_host[160] = "";
+static OxcLiveTitle g_cat_titles[OXC_MAX_TITLES];
+static bool g_cat_worker_running = false;
+static bool g_cat_cover_threads_started = false;
+static int g_cat_prio_seq = 1;
+
+typedef struct {
+    char title_id[64];
+    char product_id[32];
+    int entitlement; /* -1=unknown, 0=false, 1=true */
+    bool in_library;
+    bool is_recent;
+} OxcRawAccountEntry;
+
+static int oxc_find_title_by_pid(OxcLiveTitle *arr, int count, const char *pid) {
+    for (int i = 0; i < count; i++) {
+        if (oxc_str_eq_ci(arr[i].product_id, pid)) return i;
+    }
+    return -1;
+}
+
+static void oxc_hydrate_batch(
+    const char pids[][32],
+    int start_idx,
+    int batch_n,
+    const char *market,
+    const char *lang,
+    bool mark_gamepass,
+    OxcLiveTitle *out,
+    int *out_count
+) {
+    if (batch_n <= 0) return;
+    char body[2048];
+    size_t blen = (size_t)snprintf(body, sizeof(body), "{\"Products\":[");
+    for (int i = 0; i < batch_n && blen + 40 < sizeof(body); i++) {
+        blen += (size_t)snprintf(body + blen, sizeof(body) - blen, "%s\"%s\"",
+                                 i ? "," : "", pids[start_idx + i]);
+    }
+    snprintf(body + blen, sizeof(body) - blen, "]}");
+
+    char hyd_url[256];
+    snprintf(hyd_url, sizeof(hyd_url),
+        "https://catalog.gamepass.com/products?market=%s&language=%s&hydration=RemoteLowJade0",
+        market, lang);
+
+    OxcBuf hyd;
+    if (!oxc_curl_request(hyd_url, body, "application/json; charset=utf-8",
+                          2 * 1024 * 1024, 15L, &hyd, NULL)) {
+        return;
+    }
+
+    const char *hstart = (const char *)hyd.data;
+    const char *hend = hstart + hyd.len;
+
+    for (int i = 0; i < batch_n; i++) {
+        const char *pid = pids[start_idx + i];
+        char needle[40];
+        snprintf(needle, sizeof(needle), "\"%s\"", pid);
+        const char *pos = strstr(hstart, needle);
+        if (!pos || pos >= hend) continue;
+        const char *q = oxc_json_skip_ws(pos + strlen(needle), hend);
+        if (q >= hend || *q != ':') continue;
+        q = oxc_json_skip_ws(q + 1, hend);
+        if (q >= hend || *q != '{') continue;
+        const char *obj_end = oxc_json_match_brace(q, hend);
+        if (!obj_end) continue;
+
+        char name[128] = "";
+        if (!oxc_json_find_string_in_span(q, obj_end, "ProductTitle", name, sizeof(name)) || !name[0]) {
+            continue;
+        }
+
+        int slot = oxc_find_title_by_pid(out, *out_count, pid);
+        if (slot < 0) {
+            if (*out_count >= OXC_MAX_TITLES) continue;
+            slot = (*out_count)++;
+            memset(&out[slot], 0, sizeof(OxcLiveTitle));
+            out[slot].entitlement = -1;
+            snprintf(out[slot].product_id, sizeof(out[slot].product_id), "%s", pid);
+        }
+        OxcLiveTitle *t = &out[slot];
+        snprintf(t->name, sizeof(t->name), "%s", name);
+        oxc_json_find_string_in_span(q, obj_end, "PublisherName", t->publisher, sizeof(t->publisher));
+        if (!t->title_id[0]) {
+            char xtid[64] = "";
+            if (oxc_json_find_string_in_span(q, obj_end, "XCloudTitleId", xtid, sizeof(xtid)) && xtid[0]) {
+                snprintf(t->title_id, sizeof(t->title_id), "%s", xtid);
+            }
+        }
+        if (mark_gamepass) t->is_gamepass = true;
+
+        /* Check BYOG-only in XCloudOfferings.XGPU.Programs */
+        const char *prog = strstr(q, "\"Programs\"");
+        if (prog && prog < obj_end) {
+            const char *br = strchr(prog, '[');
+            const char *brend = br ? oxc_json_match_bracket(br, obj_end) : NULL;
+            if (br && brend) {
+                bool has_byog = oxc_str_contains_ci(br, "BYOG") && (strstr(br, "BYOG") < brend);
+                bool has_non_byog = (strstr(br, "GPULTIMATE") && strstr(br, "GPULTIMATE") < brend) ||
+                                    (strstr(br, "XGPU") && strstr(br, "XGPU") < brend) ||
+                                    (strstr(br, "CORE") && strstr(br, "CORE") < brend) ||
+                                    (strstr(br, "STANDARD") && strstr(br, "STANDARD") < brend);
+                if (has_byog && !has_non_byog) t->is_byog_only = true;
+            }
+        }
+
+        /* Extract Image_Tile or Image_Poster URL */
+        char raw_url[260] = "";
+        const char *img_sec = strstr(q, "\"Image_Tile\"");
+        if (!img_sec || img_sec >= obj_end) img_sec = strstr(q, "\"Image_Poster\"");
+        if (img_sec && img_sec < obj_end) {
+            const char *ib = strchr(img_sec, '{');
+            const char *ie = ib ? oxc_json_match_brace(ib, obj_end) : NULL;
+            if (ib && ie) {
+                oxc_json_find_string_in_span(ib, ie, "URL", raw_url, sizeof(raw_url));
+            }
+        }
+        if (raw_url[0]) {
+            if (strncmp(raw_url, "//", 2) == 0) {
+                snprintf(t->image_url, sizeof(t->image_url), "https:%s?w=360&h=240&q=80&mode=crop", raw_url);
+            } else if (strncmp(raw_url, "http", 4) == 0) {
+                snprintf(t->image_url, sizeof(t->image_url), "%s?w=360&h=240&q=80&mode=crop", raw_url);
+            }
+        }
+    }
+    free(hyd.data);
+}
+
+static int oxc_fetch_gssv_title_list(
+    const char *url,
+    const char *gs_token,
+    bool is_recent,
+    OxcRawAccountEntry *out,
+    int max_out
+) {
+    char *auth_hdr = (char *)malloc(8400);
+    if (!auth_hdr) return 0;
+    snprintf(auth_hdr, 8400, "Authorization: Bearer %s", gs_token);
+    const char *hdrs[] = {
+        auth_hdr,
+        "x-gssv-client: XboxComBrowser",
+        "Accept: application/json",
+        NULL
+    };
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex(url, "GET", NULL, NULL, hdrs, 4 * 1024 * 1024, 15L, false, &resp, &code);
+    free(auth_hdr);
+    if (!ok || !resp.data) {
+        free(resp.data);
+        return 0;
+    }
+
+    int count = 0;
+    const char *s = (const char *)resp.data;
+    const char *e = s + resp.len;
+    const char *rkey = strstr(s, "\"results\"");
+    if (rkey && rkey < e) {
+        const char *br = strchr(rkey, '[');
+        const char *brend = br ? oxc_json_match_bracket(br, e) : NULL;
+        if (br && brend) {
+            const char *p = br + 1;
+            while (p < brend && count < max_out) {
+                const char *ob = strchr(p, '{');
+                if (!ob || ob >= brend) break;
+                const char *oe = oxc_json_match_brace(ob, brend);
+                if (!oe) break;
+
+                char tid[64] = "", pid[32] = "";
+                oxc_json_find_string_in_span(ob, oe, "titleId", tid, sizeof(tid));
+
+                const char *dkey = strstr(ob, "\"details\"");
+                const char *ds = ob, *de = oe;
+                if (dkey && dkey < oe) {
+                    const char *db = strchr(dkey, '{');
+                    const char *dbe = db ? oxc_json_match_brace(db, oe) : NULL;
+                    if (db && dbe) { ds = db; de = dbe; }
+                }
+                oxc_json_find_string_in_span(ds, de, "productId", pid, sizeof(pid));
+                if (!pid[0]) oxc_json_find_string_in_span(ob, oe, "productId", pid, sizeof(pid));
+
+                if (tid[0] && pid[0]) {
+                    OxcRawAccountEntry *ent = &out[count++];
+                    memset(ent, 0, sizeof(*ent));
+                    snprintf(ent->title_id, sizeof(ent->title_id), "%s", tid);
+                    snprintf(ent->product_id, sizeof(ent->product_id), "%s", pid);
+                    ent->entitlement = -1;
+                    ent->is_recent = is_recent;
+
+                    bool bval = false;
+                    if (oxc_json_find_bool_in_span(ds, de, "hasEntitlement", &bval) ||
+                        oxc_json_find_bool_in_span(ob, oe, "hasEntitlement", &bval)) {
+                        ent->entitlement = bval ? 1 : 0;
+                    }
+                    bool libval = false;
+                    if (oxc_json_find_bool_in_span(ds, de, "inLibrary", &libval) ||
+                        oxc_json_find_bool_in_span(ob, oe, "inLibrary", &libval)) {
+                        ent->in_library = libval;
+                    }
+                }
+                p = oe;
+            }
+        }
+    }
+    free(resp.data);
+    return count;
+}
+
+static bool oxc_fetch_cover_for_slot(int idx, const char *cache_dir) {
+    char pid[32], url[320];
+    uint64_t my_gen = 0;
+    pthread_mutex_lock(&g_cat_mu);
+    if (idx < 0 || idx >= g_cat_count) {
+        pthread_mutex_unlock(&g_cat_mu);
+        return false;
+    }
+    my_gen = g_cat_generation;
+    snprintf(pid, sizeof(pid), "%s", g_cat_titles[idx].product_id);
+    snprintf(url, sizeof(url), "%s", g_cat_titles[idx].image_url);
+    pthread_mutex_unlock(&g_cat_mu);
+
+    if (!url[0] || !pid[0]) {
+        pthread_mutex_lock(&g_cat_mu);
+        if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
+        pthread_mutex_unlock(&g_cat_mu);
+        return false;
+    }
+
+    char safe_pid[32];
+    oxc_sanitize_id(pid, safe_pid, sizeof(safe_pid));
+    char path[600];
+    snprintf(path, sizeof(path), "%s/%s.img", cache_dir, safe_pid);
+
+    uint8_t *raw = NULL;
+    size_t rlen = 0;
+    if (access(path, R_OK) == 0) {
+        raw = oxc_read_entire_file(path, &rlen);
+    }
+    if (!raw) {
+        OxcBuf dl;
+        if (oxc_curl_request(url, NULL, NULL, 4 * 1024 * 1024, 10L, &dl, NULL)) {
+            raw = dl.data;
+            rlen = dl.len;
+            char tmp_path[640];
+            snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%d.%d", path, (int)getpid(), idx);
+            FILE *f = fopen(tmp_path, "wb");
+            if (f) {
+                fwrite(raw, 1, rlen, f);
+                fclose(f);
+                rename(tmp_path, path);
+            }
+        }
+    }
+    if (!raw) {
+        pthread_mutex_lock(&g_cat_mu);
+        if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
+        pthread_mutex_unlock(&g_cat_mu);
+        return false;
+    }
+
+    uint32_t sw = 0, sh = 0;
+    uint8_t *decoded = oxc_decode_jpeg_bytes(raw, rlen, &sw, &sh);
+    if (!decoded) decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
+    free(raw);
+    if (!decoded) {
+        pthread_mutex_lock(&g_cat_mu);
+        if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
+        pthread_mutex_unlock(&g_cat_mu);
+        return false;
+    }
+
+    uint8_t *scaled = (uint8_t *)malloc(OXC_COVER_SIZE);
+    if (!scaled) {
+        free(decoded);
+        return false;
+    }
+    oxc_resize_cover_rgba(decoded, sw, sh, scaled, OXC_COVER_W, OXC_COVER_H);
+    free(decoded);
+
+    pthread_mutex_lock(&g_cat_mu);
+    if (g_cat_generation == my_gen && idx < g_cat_count) {
+        if (!g_cat_titles[idx].cover_rgba) g_cat_staged_covers++;
+        free(g_cat_titles[idx].cover_rgba);
+        g_cat_titles[idx].cover_rgba = scaled;
+        g_cat_titles[idx].cover_state = 1;
+        g_cat_loaded_covers++;
+    } else {
+        free(scaled);
+    }
+    pthread_mutex_unlock(&g_cat_mu);
+    return true;
+}
+
+static void *oxc_cover_pool_worker(void *arg) {
+    (void)arg;
+    char cache_dir[512] = "/tmp/open-xcloud-covers";
+    oxc_get_home_sub("XDG_CACHE_HOME", ".cache", "open-xcloud/covers", cache_dir, sizeof(cache_dir));
+
+    while (true) {
+        int best_idx = -1;
+        int best_prio = -1;
+
+        pthread_mutex_lock(&g_cat_mu);
+        if (g_cat_status == 2 && g_cat_staged_covers < OXC_MAX_STAGED_COVERS) {
+            for (int i = 0; i < g_cat_count; i++) {
+                if (g_cat_titles[i].cover_state == 0 && g_cat_titles[i].image_url[0]) {
+                    int pr = g_cat_titles[i].priority;
+                    if (best_idx < 0 || pr > best_prio) {
+                        best_idx = i;
+                        best_prio = pr;
+                    }
+                }
+            }
+            if (best_idx >= 0) {
+                g_cat_titles[best_idx].cover_state = 4; /* in_flight */
+            }
+        }
+        pthread_mutex_unlock(&g_cat_mu);
+
+        if (best_idx >= 0) {
+            oxc_fetch_cover_for_slot(best_idx, cache_dir);
+        } else {
+            struct timespec ts = { 0, 80 * 1000 * 1000L };
+            nanosleep(&ts, NULL);
+        }
+    }
+    return NULL;
+}
+
+static void oxc_ensure_cover_pool_locked(void) {
+    if (g_cat_cover_threads_started) return;
+    g_cat_cover_threads_started = true;
+    for (int i = 0; i < OXC_COVER_WORKERS; i++) {
+        pthread_t th;
+        if (pthread_create(&th, NULL, oxc_cover_pool_worker, NULL) == 0) {
+            pthread_detach(th);
+        }
+    }
+}
+
+static void *oxc_catalog_worker(void *arg) {
+    (void)arg;
+    char market[16], lang[16];
+    pthread_mutex_lock(&g_cat_mu);
+    snprintf(market, sizeof(market), "%s", g_cat_market);
+    snprintf(lang, sizeof(lang), "%s", g_cat_lang);
+    pthread_mutex_unlock(&g_cat_mu);
+
+    OxcLiveTitle *parsed = (OxcLiveTitle *)calloc(OXC_MAX_TITLES, sizeof(OxcLiveTitle));
+    if (!parsed) {
+        pthread_mutex_lock(&g_cat_mu);
+        g_cat_status = 3;
+        g_cat_worker_running = false;
+        pthread_mutex_unlock(&g_cat_mu);
+        return NULL;
+    }
+    int count = 0;
+
+    /* 1. Fetch public Game Pass Cloud SIGL shelf (300+ titles) */
+    char sigl_url[320];
+    snprintf(sigl_url, sizeof(sigl_url),
+        "https://catalog.gamepass.com/sigls/v3?id=29a81209-df6f-41fd-a528-2ae6b91f719c"
+        "&market=%s&language=%s&subscriptionContext=none&platformContext=PC",
+        market, lang);
+
+    OxcBuf sigl;
+    bool got_sigl = oxc_curl_request(sigl_url, NULL, NULL, 512 * 1024, 12L, &sigl, NULL);
+    if (!got_sigl && strcmp(market, "US") != 0) {
+        snprintf(market, sizeof(market), "US");
+        snprintf(lang, sizeof(lang), "en-US");
+        snprintf(sigl_url, sizeof(sigl_url),
+            "https://catalog.gamepass.com/sigls/v3?id=29a81209-df6f-41fd-a528-2ae6b91f719c"
+            "&market=US&language=en-US&subscriptionContext=none&platformContext=PC");
+        got_sigl = oxc_curl_request(sigl_url, NULL, NULL, 512 * 1024, 12L, &sigl, NULL);
+    }
+
+    char (*pids)[32] = (char (*)[32])calloc(OXC_MAX_TITLES, 32);
+    int n_pids = 0;
+    if (got_sigl && sigl.data && pids) {
+        const char *p = (const char *)sigl.data;
+        const char *end = p + sigl.len;
+        while (p < end && n_pids < OXC_MAX_TITLES) {
+            const char *hit = strstr(p, "\"id\"");
+            if (!hit || hit >= end) break;
+            const char *colon = oxc_json_skip_ws(hit + 4, end);
+            if (colon < end && *colon == ':') {
+                colon = oxc_json_skip_ws(colon + 1, end);
+                char idbuf[32] = "";
+                const char *after = oxc_json_parse_string(colon, end, idbuf, sizeof(idbuf));
+                if (after) {
+                    size_t il = strlen(idbuf);
+                    if (il >= 10 && il <= 16 && strchr(idbuf, '-') == NULL) {
+                        bool dup = false;
+                        for (int k = 0; k < n_pids; k++) {
+                            if (strcmp(pids[k], idbuf) == 0) { dup = true; break; }
+                        }
+                        if (!dup) snprintf(pids[n_pids++], 32, "%s", idbuf);
+                    }
+                    p = after;
+                    continue;
+                }
+            }
+            p = hit + 4;
+        }
+        free(sigl.data);
+
+        /* Hydrate in 50-product batches */
+        for (int s = 0; s < n_pids; s += 50) {
+            int bn = (n_pids - s > 50) ? 50 : (n_pids - s);
+            oxc_hydrate_batch((const char (*)[32])pids, s, bn, market, lang, true, parsed, &count);
+        }
+    } else if (got_sigl) {
+        free(sigl.data);
+    }
+
+    /* 2. If signed in, sync authenticated GSSV account library (/v2/titles & /v2/titles/mru) */
+    char auth_host[160] = "", *gs_token = (char *)calloc(1, 8192);
+    int64_t exp_at = 0;
+    int account_titles_n = 0;
+    bool signed_in = gs_token && oxc_auth_get_session(auth_host, sizeof(auth_host), gs_token, 8192, NULL, 0, &exp_at);
+    if (signed_in && exp_at > 0 && exp_at <= (int64_t)time(NULL) + 60) {
+        oxc_auth_refresh_gs_token(auth_host, sizeof(auth_host), gs_token, 8192);
+    }
+
+    if (signed_in && gs_token[0] && auth_host[0]) {
+        char pref_code[32] = "";
+        oxc_auth_get_preferred_region(pref_code, sizeof(pref_code));
+        char hosts[5][160];
+        int nhosts = 0;
+        if (pref_code[0] && strcmp(pref_code, "auto") != 0) {
+            snprintf(hosts[nhosts++], 160, "%s.core.gssv-play-prod.xboxlive.com", pref_code);
+        }
+        snprintf(hosts[nhosts++], 160, "%s", auth_host);
+        snprintf(hosts[nhosts++], 160, "xgpuweb.gssv-play-prod.xboxlive.com");
+        snprintf(hosts[nhosts++], 160, "xgpuwebf2p.gssv-play-prod.xboxlive.com");
+
+        OxcRawAccountEntry *mru_list = (OxcRawAccountEntry *)calloc(64, sizeof(OxcRawAccountEntry));
+        OxcRawAccountEntry *acc_list = (OxcRawAccountEntry *)calloc(OXC_MAX_TITLES, sizeof(OxcRawAccountEntry));
+        int mru_n = 0, acc_n = 0;
+        char working_host[160] = "";
+
+        if (mru_list && acc_list) {
+            for (int h = 0; h < nhosts; h++) {
+                char u_mru[320], u_all[320];
+                snprintf(u_mru, sizeof(u_mru), "https://%s/v2/titles/mru?mr=25", hosts[h]);
+                snprintf(u_all, sizeof(u_all), "https://%s/v2/titles", hosts[h]);
+                mru_n = oxc_fetch_gssv_title_list(u_mru, gs_token, true, mru_list, 64);
+                acc_n = oxc_fetch_gssv_title_list(u_all, gs_token, false, acc_list, OXC_MAX_TITLES);
+                if (acc_n > 0 || mru_n > 0) {
+                    snprintf(working_host, sizeof(working_host), "%s", hosts[h]);
+                    break;
+                }
+            }
+
+            /* Collect account productIds missing from public shelf so we hydrate BYOG/owned/MRU games too */
+            char (*extra_pids)[32] = (char (*)[32])calloc(OXC_MAX_TITLES, 32);
+            int extra_n = 0;
+            if (extra_pids) {
+                for (int i = 0; i < mru_n && extra_n < OXC_MAX_TITLES; i++) {
+                    if (oxc_find_title_by_pid(parsed, count, mru_list[i].product_id) < 0) {
+                        snprintf(extra_pids[extra_n++], 32, "%s", mru_list[i].product_id);
+                    }
+                }
+                for (int i = 0; i < acc_n && extra_n < OXC_MAX_TITLES; i++) {
+                    if (oxc_find_title_by_pid(parsed, count, acc_list[i].product_id) < 0) {
+                        bool dup = false;
+                        for (int k = 0; k < extra_n; k++) {
+                            if (oxc_str_eq_ci(extra_pids[k], acc_list[i].product_id)) { dup = true; break; }
+                        }
+                        if (!dup) snprintf(extra_pids[extra_n++], 32, "%s", acc_list[i].product_id);
+                    }
+                }
+                for (int s = 0; s < extra_n; s += 50) {
+                    int bn = (extra_n - s > 50) ? 50 : (extra_n - s);
+                    oxc_hydrate_batch((const char (*)[32])extra_pids, s, bn, market, lang, false, parsed, &count);
+                }
+                free(extra_pids);
+            }
+
+            /* Apply GSSV launch titleIds, entitlement flags, library flags, and MRU recents */
+            int flagged_entitled = 0;
+            for (int i = 0; i < acc_n; i++) {
+                if (acc_list[i].entitlement == 1 || acc_list[i].in_library) flagged_entitled++;
+                int slot = oxc_find_title_by_pid(parsed, count, acc_list[i].product_id);
+                if (slot < 0 && count < OXC_MAX_TITLES) {
+                    slot = count++;
+                    memset(&parsed[slot], 0, sizeof(OxcLiveTitle));
+                    parsed[slot].entitlement = -1;
+                    snprintf(parsed[slot].product_id, sizeof(parsed[slot].product_id), "%s", acc_list[i].product_id);
+                    snprintf(parsed[slot].name, sizeof(parsed[slot].name), "%s", acc_list[i].title_id);
+                }
+                if (slot >= 0) {
+                    snprintf(parsed[slot].title_id, sizeof(parsed[slot].title_id), "%s", acc_list[i].title_id);
+                    parsed[slot].has_launch_id = true;
+                    if (acc_list[i].entitlement >= 0) parsed[slot].entitlement = acc_list[i].entitlement;
+                    if (acc_list[i].in_library) parsed[slot].in_library = true;
+                }
+            }
+            for (int i = 0; i < mru_n; i++) {
+                int slot = oxc_find_title_by_pid(parsed, count, mru_list[i].product_id);
+                if (slot < 0 && count < OXC_MAX_TITLES) {
+                    slot = count++;
+                    memset(&parsed[slot], 0, sizeof(OxcLiveTitle));
+                    parsed[slot].entitlement = -1;
+                    snprintf(parsed[slot].product_id, sizeof(parsed[slot].product_id), "%s", mru_list[i].product_id);
+                    snprintf(parsed[slot].name, sizeof(parsed[slot].name), "%s", mru_list[i].title_id);
+                }
+                if (slot >= 0) {
+                    snprintf(parsed[slot].title_id, sizeof(parsed[slot].title_id), "%s", mru_list[i].title_id);
+                    parsed[slot].has_launch_id = true;
+                    parsed[slot].is_recent = true;
+                }
+            }
+            account_titles_n = acc_n > 0 ? acc_n : mru_n;
+
+            /* Compute final accurate ownership matching Android MainActivity + TitleLibraryFilter */
+            for (int i = 0; i < count; i++) {
+                OxcLiveTitle *t = &parsed[i];
+                int local_ent = oxc_entitlement_check(t->product_id, t->title_id);
+                if (local_ent == 0) {
+                    t->owned = false;
+                } else if (local_ent == 1 || t->entitlement == 1 || t->in_library || t->is_recent) {
+                    t->owned = true;
+                } else if (flagged_entitled == 0 && t->has_launch_id && t->is_gamepass && !t->is_byog_only) {
+                    /* Account has Game Pass launchable catalog and service omitted explicit per-title flags */
+                    t->owned = true;
+                } else {
+                    t->owned = false;
+                }
+            }
+
+            if (working_host[0]) {
+                pthread_mutex_lock(&g_cat_mu);
+                snprintf(g_cat_working_host, sizeof(g_cat_working_host), "%s", working_host);
+                pthread_mutex_unlock(&g_cat_mu);
+            }
+        }
+        free(mru_list);
+        free(acc_list);
+    } else {
+        /* Signed out: no account library ownership */
+        for (int i = 0; i < count; i++) {
+            parsed[i].owned = false;
+        }
+    }
+    free(gs_token);
+    free(pids);
+
+    if (count == 0) {
+        free(parsed);
+        pthread_mutex_lock(&g_cat_mu);
+        g_cat_status = 3;
+        g_cat_worker_running = false;
+        pthread_mutex_unlock(&g_cat_mu);
+        return NULL;
+    }
+
+    /* Seed initial cover priority: recents first, then top titles */
+    for (int i = 0; i < count; i++) {
+        parsed[i].priority = parsed[i].is_recent ? (10000 - i) : (count - i);
+    }
+
+    pthread_mutex_lock(&g_cat_mu);
+    for (int i = 0; i < g_cat_count; i++) {
+        free(g_cat_titles[i].cover_rgba);
+        g_cat_titles[i].cover_rgba = NULL;
+    }
+    memcpy(g_cat_titles, parsed, (size_t)count * sizeof(OxcLiveTitle));
+    g_cat_count = count;
+    g_cat_account_count = account_titles_n;
+    g_cat_loaded_covers = 0;
+    g_cat_staged_covers = 0;
+    g_cat_generation++;
+    g_cat_status = 2;
+    g_cat_worker_running = false;
+    oxc_ensure_cover_pool_locked();
+    pthread_mutex_unlock(&g_cat_mu);
+    free(parsed);
+    return NULL;
+}
+
+uint64_t oxc_catalog_start(const uint8_t *market, uint64_t market_len, const uint8_t *lang, uint64_t lang_len) {
+    pthread_mutex_lock(&g_cat_mu);
+    if (g_cat_worker_running) {
+        pthread_mutex_unlock(&g_cat_mu);
+        return 1u;
+    }
+    if (market && market_len > 0 && market_len < sizeof(g_cat_market)) {
+        memcpy(g_cat_market, market, (size_t)market_len);
+        g_cat_market[market_len] = '\0';
+    }
+    if (lang && lang_len > 0 && lang_len < sizeof(g_cat_lang)) {
+        memcpy(g_cat_lang, lang, (size_t)lang_len);
+        g_cat_lang[lang_len] = '\0';
+    }
+    g_cat_status = 1;
+    g_cat_worker_running = true;
+    pthread_mutex_unlock(&g_cat_mu);
+
+    pthread_t th;
+    if (pthread_create(&th, NULL, oxc_catalog_worker, NULL) == 0) {
+        pthread_detach(th);
+        return 1u;
+    }
+    pthread_mutex_lock(&g_cat_mu);
+    g_cat_worker_running = false;
+    g_cat_status = 3;
+    pthread_mutex_unlock(&g_cat_mu);
+    return 0u;
+}
+
+uint64_t oxc_catalog_status(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    uint64_t st = (uint64_t)g_cat_status;
+    pthread_mutex_unlock(&g_cat_mu);
+    return st;
+}
+
+uint64_t oxc_catalog_generation(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    uint64_t g = g_cat_generation;
+    pthread_mutex_unlock(&g_cat_mu);
+    return g;
+}
+
+uint64_t oxc_catalog_count(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    uint64_t c = (uint64_t)g_cat_count;
+    pthread_mutex_unlock(&g_cat_mu);
+    return c;
+}
+
+uint64_t oxc_catalog_account_count(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    uint64_t c = (uint64_t)g_cat_account_count;
+    pthread_mutex_unlock(&g_cat_mu);
+    return c;
+}
+
+uint64_t oxc_catalog_covers_loaded(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    uint64_t c = (uint64_t)g_cat_loaded_covers;
+    pthread_mutex_unlock(&g_cat_mu);
+    return c;
+}
+
+uint64_t oxc_catalog_get_field(uint64_t idx, uint64_t field, uint8_t *out, uint64_t cap) {
+    pthread_mutex_lock(&g_cat_mu);
+    if (idx >= (uint64_t)g_cat_count) {
+        pthread_mutex_unlock(&g_cat_mu);
+        return 0;
+    }
+    const OxcLiveTitle *t = &g_cat_titles[idx];
+    const char *src = "";
+    switch (field) {
+        case 0: src = t->product_id; break;
+        case 1: src = t->title_id; break;
+        case 2: src = t->name; break;
+        case 3: src = t->publisher; break;
+        default: src = ""; break;
+    }
+    size_t n = strlen(src);
+    if (n > cap) n = (size_t)cap;
+    if (out && n > 0) memcpy(out, src, n);
+    pthread_mutex_unlock(&g_cat_mu);
+    return (uint64_t)n;
+}
+
+/* Bitmask: 1=owned, 2=is_recent, 4=has_launch_id, 8=is_gamepass, 16=is_byog_only */
+uint64_t oxc_catalog_get_flags(uint64_t idx) {
+    pthread_mutex_lock(&g_cat_mu);
+    if (idx >= (uint64_t)g_cat_count) {
+        pthread_mutex_unlock(&g_cat_mu);
+        return 0;
+    }
+    const OxcLiveTitle *t = &g_cat_titles[idx];
+    uint64_t f = 0;
+    if (t->owned) f |= 1u;
+    if (t->is_recent) f |= 2u;
+    if (t->has_launch_id) f |= 4u;
+    if (t->is_gamepass) f |= 8u;
+    if (t->is_byog_only) f |= 16u;
+    pthread_mutex_unlock(&g_cat_mu);
+    return f;
+}
+
+uint64_t oxc_catalog_prioritize_cover(uint64_t idx) {
+    pthread_mutex_lock(&g_cat_mu);
+    if (idx < (uint64_t)g_cat_count) {
+        if (g_cat_titles[idx].cover_state == 0) {
+            g_cat_titles[idx].priority = 100000 + (++g_cat_prio_seq);
+        }
+    }
+    pthread_mutex_unlock(&g_cat_mu);
+    return 1u;
+}
+
+uint64_t oxc_catalog_take_cover(uint64_t idx, uint8_t *dst, uint64_t dst_cap) {
+    if (!dst || dst_cap < OXC_COVER_SIZE) return 0;
+    pthread_mutex_lock(&g_cat_mu);
+    if (idx >= (uint64_t)g_cat_count || g_cat_titles[idx].cover_state != 1 || !g_cat_titles[idx].cover_rgba) {
+        pthread_mutex_unlock(&g_cat_mu);
+        return 0;
+    }
+    memcpy(dst, g_cat_titles[idx].cover_rgba, OXC_COVER_SIZE);
+    free(g_cat_titles[idx].cover_rgba);
+    g_cat_titles[idx].cover_rgba = NULL;
+    g_cat_titles[idx].cover_state = 2;
+    if (g_cat_staged_covers > 0) g_cat_staged_covers--;
+    pthread_mutex_unlock(&g_cat_mu);
+    return OXC_COVER_SIZE;
 }
 
 /* -------------------------------------------------------------------------
@@ -1454,7 +2938,7 @@ uint64_t oxc_update_check(uint64_t beta) {
         pthread_mutex_unlock(&g_upd_mu);
         return 1u;
     }
-    g_upd_beta = (beta != 0u);
+    g_upd_beta = (beta != 0);
     g_upd_status = 1;
     pthread_mutex_unlock(&g_upd_mu);
 
@@ -1478,7 +2962,12 @@ uint64_t oxc_update_status(void) {
 
 uint64_t oxc_update_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     pthread_mutex_lock(&g_upd_mu);
-    const char *src = (field == 0) ? g_upd_tag : g_upd_url;
+    const char *src = "";
+    switch (field) {
+        case 0: src = g_upd_tag; break;
+        case 1: src = g_upd_url; break;
+        default: src = ""; break;
+    }
     size_t n = strlen(src);
     if (n > cap) n = (size_t)cap;
     if (out && n > 0) memcpy(out, src, n);

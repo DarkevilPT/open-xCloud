@@ -46,6 +46,18 @@ pub struct AppSettings {
     channel: UpdateChannel = UpdateChannel.Beta
 }
 
+pub fn region_code(r: ServerRegion) -> str {
+    match r {
+        .Auto => "auto"
+        .UkSouth => "uks"
+        .EastUs => "eus"
+        .WestUs => "wus"
+        .WestEurope => "weu"
+        .NorthEurope => "neu"
+        .SouthCentralUs => "scus"
+    }
+}
+
 pub fn region_label(r: ServerRegion) -> str {
     match r {
         .Auto => "Auto (Lowest Ping)"
@@ -74,6 +86,27 @@ pub fn resolution_label(r: StreamResolution) -> str {
     match r {
         .P1080 => "1080p Full HD"
         .P720 => "720p HD"
+    }
+}
+
+pub fn resolution_dims(r: StreamResolution) -> (u64, u64) {
+    match r {
+        .P1080 => (1920u64, 1080u64)
+        .P720 => (1280u64, 720u64)
+    }
+}
+
+pub fn stream_bitrate_kbps(r: StreamResolution, f: FrameRate) -> u64 {
+    match r {
+        .P1080 => if f == .Fps60 { 15000u64 } else { 10000u64 }
+        .P720 => if f == .Fps60 { 9000u64 } else { 6000u64 }
+    }
+}
+
+pub fn fps_value(f: FrameRate) -> u64 {
+    match f {
+        .Fps60 => 60u64
+        .Fps30 => 30u64
     }
 }
 
@@ -109,15 +142,7 @@ pub fn channel_label(c: UpdateChannel) -> str {
 
 pub fn serialize_settings(s: AppSettings) -> str {
     let t = match s.theme { .Classic => "classic", .Glass => "glass", .MaterialYou => "material" }
-    let reg = match s.server_region {
-        .Auto => "auto"
-        .UkSouth => "uks"
-        .EastUs => "eus"
-        .WestUs => "wus"
-        .WestEurope => "weu"
-        .NorthEurope => "neu"
-        .SouthCentralUs => "scus"
-    }
+    let reg = region_code(s.server_region)
     let res = match s.resolution { .P1080 => "1080p", .P720 => "720p" }
     let fps = match s.fps { .Fps60 => "60", .Fps30 => "30" }
     let fit = match s.fit { .Contain => "contain", .Cover => "cover", .Stretch => "stretch" }
@@ -177,6 +202,77 @@ pub fn save_settings_to_disk(s: AppSettings) -> bool needs { NativeHost, std.sys
     if dir.is_empty() { return false }
     let path = std.path.join(dir, "settings.conf")
     match try std.sys.write_text(path, serialize_settings(s)) {
+        .Ok(_) => true
+        .Err(_) => false
+    }
+}
+
+pub fn parse_favorites(raw: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let lines = raw.lines()
+    for i in 0..lines.len() {
+        let id = lines[i].trim()
+        if !id.is_empty() && !vec_contains_ci(out.view_of(), id) {
+            out.push(id.clone())
+        }
+    }
+    move out
+}
+
+pub fn serialize_favorites(favs: [str]) -> str {
+    let out = ""
+    for i in 0..favs.len() {
+        let id = favs[i].trim()
+        if !id.is_empty() {
+            out = "${out}${id}
+"
+        }
+    }
+    move out
+}
+
+pub fn vec_contains_ci(list: [str], needle: str) -> bool {
+    for i in 0..list.len() {
+        if ascii_eq_ci(list[i], needle) { return true }
+    }
+    false
+}
+
+pub fn toggle_favorite_id(mut favs: Vec<str>, product_id: str) -> bool {
+    let next: Vec<str> = []
+    let removed = false
+    for i in 0..favs.len() {
+        if ascii_eq_ci(favs[i], product_id) {
+            removed = true
+        } else {
+            next.push(favs[i].clone())
+        }
+    }
+    if !removed && !product_id.is_empty() {
+        next.push(product_id.clone())
+    }
+    favs = move next
+    !removed
+}
+
+pub fn load_favorites_from_disk() -> Vec<str> needs { NativeHost, std.sys.Fs } {
+    let dir = get_config_dir()
+    if dir.is_empty() { return [] }
+    let path = std.path.join(dir, "favorites.conf")
+    try {
+        let raw = std.sys.Fs.read_text(path)?
+        parse_favorites(raw)
+    } catch {
+        std.sys.IoError { .. } => []
+        std.Malformed { .. } => []
+    }
+}
+
+pub fn save_favorites_to_disk(favs: [str]) -> bool needs { NativeHost, std.sys.Fs } {
+    let dir = get_config_dir()
+    if dir.is_empty() { return false }
+    let path = std.path.join(dir, "favorites.conf")
+    match try std.sys.write_text(path, serialize_favorites(favs)) {
         .Ok(_) => true
         .Err(_) => false
     }
