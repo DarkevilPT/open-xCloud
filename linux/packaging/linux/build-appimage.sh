@@ -23,11 +23,38 @@ command -v ldd >/dev/null
 command -v "$APPIMAGE_TOOL" >/dev/null
 command -v file >/dev/null
 
-XKB_COMMON_X11=$(ldconfig -p | awk '$1 == "libxkbcommon-x11.so.0" { print $NF; exit }')
+XKB_COMMON_X11=$(ldconfig -p | awk '$1 == "libxkbcommon-x11.so.0" && !found { print $NF; found = 1 }')
 if [[ -z "$XKB_COMMON_X11" ]]; then
   echo "Missing runtime dependency: libxkbcommon-x11.so.0" >&2
   exit 1
 fi
+
+DISPLAY_LIBRARIES=(
+  "$XKB_COMMON_X11"
+  libwayland-client.so.0
+  libwayland-cursor.so.0
+  libwayland-egl.so.1
+  libxkbcommon.so.0
+  libX11.so.6
+  libX11-xcb.so.1
+  libxcb.so.1
+  libxcb-xkb.so.1
+  libxcb-shm.so.0
+  libxcb-render.so.0
+)
+DISPLAY_PATHS=()
+for library in "${DISPLAY_LIBRARIES[@]}"; do
+  if [[ "$library" == /* ]]; then
+    resolved="$library"
+  else
+    resolved=$(ldconfig -p | awk -v name="$library" '$1 == name && !found { print $NF; found = 1 }')
+  fi
+  if [[ -z "$resolved" || ! -f "$resolved" ]]; then
+    echo "Missing runtime dependency: $library" >&2
+    exit 1
+  fi
+  DISPLAY_PATHS+=("$resolved")
+done
 
 rm -rf "$APPDIR" "$OUT/open-xcloud"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" \
@@ -56,7 +83,13 @@ while IFS= read -r library; do
     install -m 644 "$copyright" "$license"
   fi
 done < <(
-  { printf "%s\n" "$XKB_COMMON_X11"; ldd "$BIN"; ldd "$XKB_COMMON_X11"; } | python3 -c '
+  {
+    printf "%s\n" "${DISPLAY_PATHS[@]}"
+    ldd "$BIN"
+    for library in "${DISPLAY_PATHS[@]}"; do
+      ldd "$library"
+    done
+  } | python3 -c '
 import sys
 for line in sys.stdin:
     for token in line.replace("=>", " ").split():

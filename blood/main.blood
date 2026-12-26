@@ -32,7 +32,6 @@ enum ReleaseCheck {
 @derive(Copy, Eq)
 struct UpdateState {
     channel: UpdateChannel = UpdateChannel.Beta,
-    auto_update: bool = false,
     release_check: ReleaseCheck = ReleaseCheck.SignaturePending,
 }
 
@@ -68,7 +67,6 @@ struct AuthState {
 enum Msg {
     Tab(Tab),
     Theme(ThemeMode),
-    ToggleAutoUpdate,
     UpdateChannel(UpdateChannel),
     Login,
     CancelLogin,
@@ -174,11 +172,6 @@ fn draw_settings(s: State, mut v: ui.View<Msg>) {
             ui.StyleId.none(),
         )
         v.text("updates-title", "Updates", ui.StyleId.none())
-        v.button(
-            "auto-update",
-            if s.updates.auto_update { "Automatic downloads: on" } else { "Automatic downloads: off" },
-            .ToggleAutoUpdate,
-        )
         v.row("update-channel", ui.Box { gap: 8.0 }) { mut v =>
             v.button("stable", "Stable", .UpdateChannel(.Stable))
             v.button("beta", "Beta", .UpdateChannel(.Beta))
@@ -243,7 +236,6 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
             if tab == .Account && s.auth.account == .SignedOut { s.auth.step = .Idle }
         }
         .Theme(theme) => s.theme = theme
-        .ToggleAutoUpdate => s.updates.auto_update = !s.updates.auto_update
         .UpdateChannel(channel) => s.updates.channel = channel
         .Login => {
             if s.auth.account == .MockPlayer {
@@ -283,6 +275,5 @@ test "pending Blood auth never fabricates a session" {
 
 test "updates require verification before they become installable" {
     let s = State {}
-    assert !s.updates.auto_update
     assert s.updates.release_check == .SignaturePending
 }
