@@ -2143,7 +2143,7 @@ uint64_t oxc_auth_take_avatar(uint8_t *dst, uint64_t dst_cap) {
  * ------------------------------------------------------------------------- */
 
 #define OXC_MAX_TITLES 512
-#define OXC_COVER_WORKERS 4
+#define OXC_COVER_WORKERS 6
 #define OXC_MAX_STAGED_COVERS 20
 
 typedef struct {
@@ -2736,6 +2736,27 @@ static void *oxc_catalog_worker(void *arg) {
     }
 
     pthread_mutex_lock(&g_cat_mu);
+    /* Preserve decoded/uploaded cover state for titles that survive a refresh so the
+       grid does not go blank or re-download the whole catalog on every sync. */
+    int kept_staged = 0;
+    for (int i = 0; i < count; i++) {
+        if (!parsed[i].product_id[0]) continue;
+        for (int j = 0; j < g_cat_count; j++) {
+            if (!g_cat_titles[j].product_id[0]) continue;
+            if (strcmp(g_cat_titles[j].product_id, parsed[i].product_id) != 0) continue;
+            if (g_cat_titles[j].cover_rgba) {
+                parsed[i].cover_rgba = g_cat_titles[j].cover_rgba;
+                parsed[i].cover_state = g_cat_titles[j].cover_state == 3 ? 3 : 1;
+                g_cat_titles[j].cover_rgba = NULL;
+                if (parsed[i].cover_state == 1) kept_staged++;
+            } else if (g_cat_titles[j].cover_state == 2) {
+                parsed[i].cover_state = 2;
+            } else if (g_cat_titles[j].cover_state == 3) {
+                parsed[i].cover_state = 3;
+            }
+            break;
+        }
+    }
     for (int i = 0; i < g_cat_count; i++) {
         free(g_cat_titles[i].cover_rgba);
         g_cat_titles[i].cover_rgba = NULL;
@@ -2743,8 +2764,8 @@ static void *oxc_catalog_worker(void *arg) {
     memcpy(g_cat_titles, parsed, (size_t)count * sizeof(OxcLiveTitle));
     g_cat_count = count;
     g_cat_account_count = account_titles_n;
-    g_cat_loaded_covers = 0;
-    g_cat_staged_covers = 0;
+    g_cat_loaded_covers = kept_staged;
+    g_cat_staged_covers = kept_staged;
     g_cat_generation++;
     g_cat_status = 2;
     g_cat_worker_running = false;

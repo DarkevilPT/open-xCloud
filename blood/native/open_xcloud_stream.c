@@ -1048,13 +1048,14 @@ static void *oxc_input_and_evdev_thread(void *arg) {
  * GSSV Signaling Helpers (v5/sessions/cloud/play, /state, /connect, /sdp, /ice)
  * ------------------------------------------------------------------------- */
 
-static bool oxc_gssv_http(
+static bool oxc_gssv_http_to(
     const OxcStreamCtx *c,
     const char *method,
     const char *path,
     const char *body,
     const char *extra_hdr,
     bool keep_err,
+    long timeout_sec,
     OxcBuf *out,
     long *http_code
 ) {
@@ -1074,36 +1075,97 @@ static bool oxc_gssv_http(
 
     bool ok = oxc_curl_request_ex(url, method, body,
                                   body ? "application/json; charset=utf-8" : NULL,
-                                  hdrs, 1024 * 1024, 15L, keep_err, out, http_code);
+                                  hdrs, 1024 * 1024, timeout_sec, keep_err, out, http_code);
     free(auth);
     return ok;
 }
 
-static bool oxc_gssv_poll_200(OxcStreamCtx *c, const char *path, int max_attempts, OxcBuf *out) {
+static bool oxc_gssv_http(
+    const OxcStreamCtx *c,
+    const char *method,
+    const char *path,
+    const char *body,
+    const char *extra_hdr,
+    bool keep_err,
+    OxcBuf *out,
+    long *http_code
+) {
+    return oxc_gssv_http_to(c, method, path, body, extra_hdr, keep_err, 15L, out, http_code);
+}
+
+static bool oxc_gssv_poll_200(
+    OxcStreamCtx *c,
+    const char *path,
+    int max_attempts,
+    double max_wait_ms,
+    const char *label,
+    long *last_code,
+    OxcBuf *out
+) {
+    long code_seen = 0;
+    double started_ms = oxc_now_ms();
     for (int i = 0; i < max_attempts; i++) {
-        if (oxc_stream_is_cancelled(c)) return false;
-        long code = 0;
-        if (oxc_gssv_http(c, "GET", path, NULL, NULL, false, out, &code)) {
-            if (code == 200 && out->data && out->len > 0) return true;
-            free(out->data);
-            out->data = NULL;
-            out->len = 0;
-        } else if (code != 204 && code != 0) {
+        if (oxc_stream_is_cancelled(c) || (max_wait_ms > 0.0 && oxc_now_ms() - started_ms >= max_wait_ms)) {
+            if (last_code) *last_code = code_seen;
             return false;
+        }
+        long code = 0;
+        bool ok = oxc_gssv_http_to(c, "GET", path, NULL, NULL, true, 6L, out, &code);
+        code_seen = code;
+        if (ok && code == 200 && out->data && out->len > 0) {
+            if (last_code) *last_code = code;
+            return true;
+        }
+        if (!ok && code != 0 && code != 204) {
+            if (last_code) *last_code = code;
+            return false;
+        }
+        free(out->data);
+        out->data = NULL;
+        out->len = 0;
+        if (label && i > 0 && (i % 6) == 0) {
+            char pmsg[192];
+            snprintf(pmsg, sizeof(pmsg), "%s (%lds, HTTP %ld)...",
+                     label, (long)((i * 500L) / 1000L), code_seen);
+            oxc_stream_set_state(c, OXC_ST_NEGOTIATING, pmsg, NULL);
         }
         for (int w = 0; w < 5 && !oxc_stream_is_cancelled(c); w++) {
             struct timespec ts = { 0, 100 * 1000 * 1000L };
             nanosleep(&ts, NULL);
         }
     }
+    if (last_code) *last_code = code_seen;
     return false;
 }
 
 static void oxc_munge_sdp_bitrate(const char *in_sdp, int bitrate_kbps, char *out_sdp, size_t cap) {
-    if (bitrate_kbps <= 0) {
-        snprintf(out_sdp, cap, "%s", in_sdp);
-        return;
+    /* Collect H264 payload types inside the video section (Android parity). */
+    char h264[16][8];
+    int nh264 = 0;
+    bool scan_video = false;
+    const char *scan = in_sdp;
+    while (*scan && nh264 < 16) {
+        const char *nl = strchr(scan, '\n');
+        size_t ll = nl ? (size_t)(nl - scan) : strlen(scan);
+        if (ll >= 8 && strncmp(scan, "m=video ", 8) == 0) {
+            scan_video = true;
+        } else if (ll >= 2 && strncmp(scan, "m=", 2) == 0) {
+            scan_video = false;
+        } else if (scan_video && ll > 9 && strncmp(scan, "a=rtpmap:", 9) == 0) {
+            const char *pt = scan + 9;
+            const char *q = pt;
+            while (*q >= '0' && *q <= '9') q++;
+            size_t pn = (size_t)(q - pt);
+            if (pn > 0 && pn < 8 && strncmp(q, " H264/", 6) == 0) {
+                memcpy(h264[nh264], pt, pn);
+                h264[nh264][pn] = '\0';
+                nh264++;
+            }
+        }
+        if (!nl) break;
+        scan = nl + 1;
     }
+
     size_t o = 0;
     bool in_video = false;
     bool inserted = false;
@@ -1117,13 +1179,92 @@ static void oxc_munge_sdp_bitrate(const char *in_sdp, int bitrate_kbps, char *ou
         if (strncmp(p, "m=video ", 8) == 0) {
             in_video = true;
             inserted = false;
+            if (nh264 > 0) {
+                char line[2048];
+                size_t ln = clean < sizeof(line) - 1 ? clean : sizeof(line) - 1;
+                memcpy(line, p, ln);
+                line[ln] = '\0';
+                size_t ends[3];
+                int t = 0;
+                size_t i = 0;
+                while (i < ln && t < 3) {
+                    while (i < ln && line[i] != ' ') i++;
+                    ends[t++] = i;
+                    if (i < ln) i++;
+                }
+                if (t == 3) {
+                    size_t head = ends[2];
+                    char prio[256] = "";
+                    size_t po = 0;
+                    char rest[1024] = "";
+                    size_t ro = 0;
+                    while (i < ln) {
+                        size_t st = i;
+                        while (i < ln && line[i] != ' ') i++;
+                        size_t tl = i - st;
+                        if (tl > 0 && tl < 8) {
+                            bool is_h = false;
+                            for (int k = 0; k < nh264; k++) {
+                                if (strlen(h264[k]) == tl && strncmp(line + st, h264[k], tl) == 0) {
+                                    is_h = true;
+                                    break;
+                                }
+                            }
+                            if (is_h && po + tl + 2 < sizeof(prio)) {
+                                if (po > 0) prio[po++] = ' ';
+                                memcpy(prio + po, line + st, tl);
+                                po += tl;
+                                prio[po] = '\0';
+                            } else if (!is_h && ro + tl + 2 < sizeof(rest)) {
+                                if (ro > 0) rest[ro++] = ' ';
+                                memcpy(rest + ro, line + st, tl);
+                                ro += tl;
+                                rest[ro] = '\0';
+                            }
+                        } else if (tl > 0 && ro + tl + 2 < sizeof(rest)) {
+                            if (ro > 0) rest[ro++] = ' ';
+                            memcpy(rest + ro, line + st, tl);
+                            ro += tl;
+                            rest[ro] = '\0';
+                        }
+                        if (i < ln) i++;
+                    }
+                    if (po > 0 && ro > 0) {
+                        o += (size_t)snprintf(out_sdp + o, cap - o, "%.*s %s %s\r\n",
+                                              (int)head, line, prio, rest);
+                    } else {
+                        o += (size_t)snprintf(out_sdp + o, cap - o, "%.*s\r\n", (int)ln, line);
+                    }
+                } else if (o + clean + 2 < cap) {
+                    memcpy(out_sdp + o, p, clean);
+                    o += clean;
+                    out_sdp[o++] = '\r';
+                    out_sdp[o++] = '\n';
+                }
+            } else if (o + clean + 2 < cap) {
+                memcpy(out_sdp + o, p, clean);
+                o += clean;
+                out_sdp[o++] = '\r';
+                out_sdp[o++] = '\n';
+            }
         } else if (strncmp(p, "m=", 2) == 0) {
             in_video = false;
-        }
-
-        if (in_video && strncmp(p, "b=AS:", 5) == 0) {
-            o += (size_t)snprintf(out_sdp + o, cap - o, "b=AS:%d\r\n", bitrate_kbps);
-            inserted = true;
+            if (o + clean + 2 < cap) {
+                memcpy(out_sdp + o, p, clean);
+                o += clean;
+                out_sdp[o++] = '\r';
+                out_sdp[o++] = '\n';
+            }
+        } else if (in_video && strncmp(p, "b=AS:", 5) == 0) {
+            if (bitrate_kbps > 0) {
+                o += (size_t)snprintf(out_sdp + o, cap - o, "b=AS:%d\r\n", bitrate_kbps);
+                inserted = true;
+            } else if (o + clean + 2 < cap) {
+                memcpy(out_sdp + o, p, clean);
+                o += clean;
+                out_sdp[o++] = '\r';
+                out_sdp[o++] = '\n';
+            }
         } else {
             if (o + clean + 2 < cap) {
                 memcpy(out_sdp + o, p, clean);
@@ -1131,7 +1272,7 @@ static void oxc_munge_sdp_bitrate(const char *in_sdp, int bitrate_kbps, char *ou
                 out_sdp[o++] = '\r';
                 out_sdp[o++] = '\n';
             }
-            if (in_video && !inserted && strncmp(p, "c=", 2) == 0) {
+            if (bitrate_kbps > 0 && in_video && !inserted && strncmp(p, "c=", 2) == 0) {
                 o += (size_t)snprintf(out_sdp + o, cap - o, "b=AS:%d\r\n", bitrate_kbps);
                 inserted = true;
             }
@@ -1509,10 +1650,10 @@ static void *oxc_stream_worker(void *arg) {
         return NULL;
     }
 
-    char *raw_offer = (char *)calloc(1, 16384);
-    char *munged_offer = (char *)calloc(1, 16384);
-    char *esc_offer = (char *)calloc(1, 32768);
-    char *sdp_body = (char *)calloc(1, 36864);
+    char *raw_offer = (char *)calloc(1, 32768);
+    char *munged_offer = (char *)calloc(1, 32768);
+    char *esc_offer = (char *)calloc(1, 70000);
+    char *sdp_body = (char *)calloc(1, 73728);
     if (!raw_offer || !munged_offer || !esc_offer || !sdp_body) {
         free(raw_offer); free(munged_offer); free(esc_offer); free(sdp_body);
         oxc_stream_set_state(c, OXC_ST_ERROR, "Out of memory", "SDP buffer allocation failed.");
@@ -1520,18 +1661,24 @@ static void *oxc_stream_worker(void *arg) {
         return NULL;
     }
 
-    if (rtcGetLocalDescription(c->pc, raw_offer, 16384) < 0 || !raw_offer[0]) {
+    if (rtcGetLocalDescription(c->pc, raw_offer, 32768) < 0 || !raw_offer[0]) {
         free(raw_offer); free(munged_offer); free(esc_offer); free(sdp_body);
         oxc_stream_set_state(c, OXC_ST_ERROR, "WebRTC offer failed", "Local SDP offer was empty.");
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
-    oxc_munge_sdp_bitrate(raw_offer, c->req_bitrate_kbps, munged_offer, 16384);
-    oxc_json_escape(munged_offer, esc_offer, 32768);
+    oxc_munge_sdp_bitrate(raw_offer, c->req_bitrate_kbps, munged_offer, 32768);
+    oxc_json_escape(munged_offer, esc_offer, 70000);
+    if (strlen(munged_offer) >= 32760 || strlen(esc_offer) >= 68000) {
+        free(raw_offer); free(munged_offer); free(esc_offer); free(sdp_body);
+        oxc_stream_set_state(c, OXC_ST_ERROR, "WebRTC offer failed", "Local SDP offer was too large.");
+        oxc_stream_cleanup_resources(c);
+        return NULL;
+    }
 
     /* 6. Exchange SDP with Xbox Cloud Gaming */
-    oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Exchanging WebRTC SDP with Xbox Cloud...", NULL);
-    snprintf(sdp_body, 36864,
+    oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Sending WebRTC SDP offer...", NULL);
+    snprintf(sdp_body, 73728,
         "{\"messageType\":\"offer\",\"sdp\":\"%s\",\"configuration\":{"
         "\"chatConfiguration\":{\"bytesPerSample\":2,\"expectedClipDurationMs\":20,"
         "\"format\":{\"codec\":\"opus\",\"container\":\"webm\"},\"numChannels\":1,\"sampleFrequencyHz\":24000},"
@@ -1546,18 +1693,47 @@ static void *oxc_stream_worker(void *arg) {
     snprintf(sdp_path, sizeof(sdp_path), "%s/sdp", c->session_path);
     OxcBuf post_sdp;
     long sc = 0;
-    bool sdp_posted = oxc_gssv_http(c, "POST", sdp_path, sdp_body, NULL, false, &post_sdp, &sc);
+    bool sdp_posted = oxc_gssv_http(c, "POST", sdp_path, sdp_body, NULL, true, &post_sdp, &sc);
     free(sdp_body);
-    free(post_sdp.data);
     if (!sdp_posted) {
-        oxc_stream_set_state(c, OXC_ST_ERROR, "SDP offer rejected", "Xbox Cloud rejected the WebRTC offer.");
+        char api_msg[200] = "";
+        if (post_sdp.data && post_sdp.len > 0) {
+            oxc_json_find_string_in_span((const char *)post_sdp.data,
+                                         (const char *)post_sdp.data + post_sdp.len,
+                                         "message", api_msg, sizeof(api_msg));
+        }
+        free(post_sdp.data);
+        char detail[320];
+        if (api_msg[0]) {
+            snprintf(detail, sizeof(detail), "Xbox Cloud rejected the offer (HTTP %ld): %s", sc, api_msg);
+        } else {
+            snprintf(detail, sizeof(detail), "Xbox Cloud rejected the offer (HTTP %ld).", sc);
+        }
+        oxc_stream_set_state(c, OXC_ST_ERROR, "SDP offer rejected", detail);
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
+    free(post_sdp.data);
 
+    oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Waiting for Xbox Cloud SDP answer...", NULL);
     OxcBuf ans_resp;
-    if (!oxc_gssv_poll_200(c, sdp_path, 60, &ans_resp)) {
-        oxc_stream_set_state(c, OXC_ST_ERROR, "SDP answer timeout", "Xbox Cloud did not return an SDP answer.");
+    memset(&ans_resp, 0, sizeof(ans_resp));
+    long ans_code = 0;
+    if (!oxc_gssv_poll_200(c, sdp_path, 60, 45000.0, "Waiting for Xbox Cloud SDP answer", &ans_code, &ans_resp)) {
+        char api_msg[200] = "";
+        if (ans_resp.data && ans_resp.len > 0) {
+            oxc_json_find_string_in_span((const char *)ans_resp.data,
+                                         (const char *)ans_resp.data + ans_resp.len,
+                                         "message", api_msg, sizeof(api_msg));
+        }
+        free(ans_resp.data);
+        char detail[320];
+        if (api_msg[0]) {
+            snprintf(detail, sizeof(detail), "No SDP answer from Xbox Cloud (HTTP %ld): %s", ans_code, api_msg);
+        } else {
+            snprintf(detail, sizeof(detail), "No SDP answer from Xbox Cloud (HTTP %ld).", ans_code);
+        }
+        oxc_stream_set_state(c, OXC_ST_ERROR, "SDP answer timeout", detail);
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
@@ -1573,7 +1749,13 @@ static void *oxc_stream_worker(void *arg) {
     free(ans_resp.data);
     free(ex_raw);
 
-    if (!got_ans || rtcSetRemoteDescription(c->pc, ans_sdp, "answer") < 0) {
+    if (!got_ans) {
+        free(ans_sdp);
+        oxc_stream_set_state(c, OXC_ST_ERROR, "SDP answer invalid", "Xbox Cloud returned an SDP answer that could not be parsed.");
+        oxc_stream_cleanup_resources(c);
+        return NULL;
+    }
+    if (rtcSetRemoteDescription(c->pc, ans_sdp, "answer") < 0) {
         free(ans_sdp);
         oxc_stream_set_state(c, OXC_ST_ERROR, "SDP answer invalid", "Could not apply Xbox Cloud SDP answer.");
         oxc_stream_cleanup_resources(c);
@@ -1618,7 +1800,7 @@ static void *oxc_stream_worker(void *arg) {
     free(post_ice.data);
 
     OxcBuf rem_ice;
-    if (oxc_gssv_poll_200(c, ice_path, 35, &rem_ice)) {
+    if (oxc_gssv_poll_200(c, ice_path, 35, 25000.0, "Waiting for remote ICE candidates", NULL, &rem_ice)) {
         char *ice_arr = (char *)calloc(1, 32768);
         if (ice_arr && oxc_json_find_string_in_span((const char *)rem_ice.data,
                                                     (const char *)rem_ice.data + rem_ice.len,

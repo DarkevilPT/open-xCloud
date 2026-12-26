@@ -44,6 +44,8 @@ pub struct AppSettings {
     fps: FrameRate = FrameRate.Fps60
     fit: ScreenFit = ScreenFit.Contain
     channel: UpdateChannel = UpdateChannel.Beta
+    stats_overlay: bool = true
+    touch_controls: bool = true
 }
 
 pub fn region_code(r: ServerRegion) -> str {
@@ -147,12 +149,16 @@ pub fn serialize_settings(s: AppSettings) -> str {
     let fps = match s.fps { .Fps60 => "60", .Fps30 => "30" }
     let fit = match s.fit { .Contain => "contain", .Cover => "cover", .Stretch => "stretch" }
     let ch = match s.channel { .Beta => "beta", .Stable => "stable" }
+    let stats = if s.stats_overlay { "1" } else { "0" }
+    let touch = if s.touch_controls { "1" } else { "0" }
     "theme=${t}
 region=${reg}
 resolution=${res}
 fps=${fps}
 fit=${fit}
 channel=${ch}
+stats=${stats}
+touch=${touch}
 "
 }
 
@@ -180,6 +186,10 @@ pub fn parse_settings(raw: str) -> AppSettings {
         else if line == "fit=contain" { s.fit = .Contain }
         else if line == "channel=stable" { s.channel = .Stable }
         else if line == "channel=beta" { s.channel = .Beta }
+        else if line == "stats=1" { s.stats_overlay = true }
+        else if line == "stats=0" { s.stats_overlay = false }
+        else if line == "touch=1" { s.touch_controls = true }
+        else if line == "touch=0" { s.touch_controls = false }
     }
     s
 }

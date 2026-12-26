@@ -40,7 +40,10 @@ pub enum Msg {
     StopStream
     RetryStream
     ToggleStreamHud
+    ToggleStatsOverlay
+    ToggleTouchControls
     StreamSendGuide
+    PadButton { button: u64, pressed: bool }
     StreamKey { key: ui.KeyIn, pressed: bool }
     StreamText { text: str }
     StreamReleaseKeys
@@ -213,6 +216,33 @@ fn draw_pill_button(
         font: font_centered(12.5, ui.FACE_BOLD)
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 36.0 }, st, move msg)
+}
+
+fn draw_pad_button(mut v: ui.View<Msg>, key: str, label: str, button: u64, p: Palette) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x0B1320u32, 0.72))
+        hover_bg: .Some(p.pill_hover)
+        pressed_bg: .Some(p.pill_active)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        color: .Some(p.text_primary)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(14.0, 9.0)
+        font: font_centered(12.5, ui.FACE_BOLD)
+    })
+    let lbl_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_centered(12.5, ui.FACE_BOLD) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, justify: .Center, style: st }) { mut v =>
+        v.text("${key}_lbl", label, lbl_st)
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.PadButton { button, pressed: true })
+            .Up { .. } => .Send(.PadButton { button, pressed: false })
+            .Cancel => .Send(.PadButton { button, pressed: false })
+            _ => .Pass
+        }
+    }
 }
 
 fn draw_circle_icon_btn(
@@ -1082,10 +1112,12 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         // Cloud Streaming
         v.text("sec_stream", "CLOUD STREAMING", sec_st)
         v.col("stream_rows", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
-            draw_setting_row(mut v, "sr_region", "Preferred Server Region", "Xbox Cloud Gaming edge region", region_label(s.settings.server_region), p, .CycleRegion)
+            draw_setting_row(mut v, "sr_region", "Preferred Server Region", "Force an Xbox Cloud Gaming edge region (or Auto)", region_label(s.settings.server_region), p, .CycleRegion)
             draw_setting_row(mut v, "sr_res", "Stream Resolution", "Target video resolution", resolution_label(s.settings.resolution), p, .ToggleResolution)
             draw_setting_row(mut v, "sr_fps", "Frame Rate", "Target cloud refresh rate", fps_label(s.settings.fps), p, .ToggleFps)
             draw_setting_row(mut v, "sr_fit", "Screen Fit", "How the stream fits your display", fit_label(s.settings.fit), p, .CycleFit)
+            draw_setting_row(mut v, "sr_stats", "Stats Overlay", "Show live stream FPS and bitrate stats during play", if s.settings.stats_overlay { "On" } else { "Off" }, p, .ToggleStatsOverlay)
+            draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Touch controls for D-Pad and face buttons during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
         }
 
         // Manual Updates (no auto-downloads)
@@ -1412,6 +1444,45 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
             }
         }
 
+        // Layer 1.5: On-screen gamepad controls (touch/pointer parity with Android)
+        if s.settings.touch_controls && !s.stream_image.is_none() {
+            v.col("pad_layer", ui.Box {
+                w: .Fill
+                h: .Fill
+                justify: .End
+                pad: ui.Insets.all(18.0)
+            }) { mut v =>
+                v.row("pad_bar", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
+                    v.row("pad_left", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .End }) { mut v =>
+                        v.col("pad_dpad", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                            draw_pad_button(mut v, "pad_up", "U", XBTN_DPAD_UP, p)
+                            v.row("pad_lr", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                                draw_pad_button(mut v, "pad_left_b", "L", XBTN_DPAD_LEFT, p)
+                                draw_pad_button(mut v, "pad_right_b", "R", XBTN_DPAD_RIGHT, p)
+                            }
+                            draw_pad_button(mut v, "pad_down", "D", XBTN_DPAD_DOWN, p)
+                        }
+                        v.col("pad_mid_btns", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                            draw_pad_button(mut v, "pad_view", "View", XBTN_VIEW, p)
+                            draw_pad_button(mut v, "pad_lb", "LB", XBTN_LB, p)
+                            draw_pad_button(mut v, "pad_rb", "RB", XBTN_RB, p)
+                        }
+                    }
+                    v.col("pad_right", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .End }) { mut v =>
+                        draw_pad_button(mut v, "pad_y", "Y", XBTN_Y, p)
+                        v.row("pad_xb", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                            draw_pad_button(mut v, "pad_x", "X", XBTN_X, p)
+                            draw_pad_button(mut v, "pad_b", "B", XBTN_B, p)
+                        }
+                        v.row("pad_ab", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                            draw_pad_button(mut v, "pad_a", "A", XBTN_A, p)
+                            draw_pad_button(mut v, "pad_menu", "Menu", XBTN_MENU, p)
+                        }
+                    }
+                }
+            }
+        }
+
         // Layer 2: Floating Top HUD + Bottom Controls Hint
         v.col("stream_hud_wrap", ui.Box {
             w: .Fill
@@ -1430,7 +1501,7 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
                 }) { mut v =>
                     v.row("sh_left", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
                         v.text("sh_title", s.stream_title, title_st)
-                        let badge = if !s.stream_stats.is_empty() { s.stream_stats } else if !s.stream_msg.is_empty() { s.stream_msg } else { "Connecting..." }
+                        let badge = if s.settings.stats_overlay && !s.stream_stats.is_empty() { s.stream_stats } else if !s.stream_msg.is_empty() { s.stream_msg } else if s.stream_status == 4u64 { "Streaming" } else { "Connecting..." }
                         v.text("sh_stat", badge, stat_st)
                     }
                     v.row("sh_right", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
@@ -1670,12 +1741,9 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
         if gen > s.catalog_gen_applied {
             let n = NativeHost.catalog_count()
             if n > 0u64 {
-                // Release previous cover GPU textures cleanly before applying fresh catalog
-                for old_i in 0..s.games.len() {
-                    release_host_image(s.host_handle, s.games[old_i].image)
-                }
-                s.covers_uploaded = 0u64
                 s.account_titles_count = NativeHost.catalog_account_count()
+                let old_n = s.games.len()
+                let reused_covers: u64 = 0u64
 
                 let fresh: Vec<GameEntry> = []
                 for i in 0..n {
@@ -1692,6 +1760,24 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
                     let fav = vec_contains_ci(s.favorites.view_of(), pid)
                     let badge = compute_badge(pid, owned, is_recent, is_gamepass, is_byog_only)
                     let (c1, c2, acc) = color_triplet_for_index(i)
+
+                    // Carry over an already uploaded GPU cover texture for titles that are
+                    // still in the catalog so refreshes keep existing artwork on screen.
+                    let carried = ui.ImageId.none()
+                    let carried_ok = false
+                    for oi in 0..old_n {
+                        if s.games[oi].product_id == pid && !s.games[oi].image.is_none() {
+                            carried = s.games[oi].image
+                            carried_ok = s.games[oi].has_real_cover
+                            s.games[oi].image = ui.ImageId.none()
+                            s.games[oi].has_real_cover = false
+                            break
+                        }
+                    }
+                    if !carried.is_none() && carried_ok {
+                        reused_covers = reused_covers + 1u64
+                    }
+
                     fresh.push(GameEntry {
                         product_id: move pid
                         title_id: move tid
@@ -1704,13 +1790,20 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
                         has_launch_id
                         is_gamepass
                         is_byog_only
-                        image: ui.ImageId.none()
-                        has_real_cover: false
+                        image: carried
+                        has_real_cover: carried_ok
                         c1
                         c2
                         accent: acc
                     })
                 }
+                // Release only the old textures that were not carried over to the fresh list.
+                for old_i in 0..old_n {
+                    if !s.games[old_i].image.is_none() {
+                        release_host_image(s.host_handle, s.games[old_i].image)
+                    }
+                }
+                s.covers_uploaded = reused_covers
                 s.games = move fresh
                 s.catalog_gen_applied = gen
                 let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
@@ -1840,6 +1933,14 @@ pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
         }
         .CycleFit => {
             s.settings.fit = next_fit(s.settings.fit)
+            true
+        }
+        .ToggleStatsOverlay => {
+            s.settings.stats_overlay = !s.settings.stats_overlay
+            true
+        }
+        .ToggleTouchControls => {
+            s.settings.touch_controls = !s.settings.touch_controls
             true
         }
         .SetChannel { channel } => {
@@ -2164,6 +2265,10 @@ pub fn main() -> u8 {
                     let _ = NativeHost.stream_send_guide()
                     move cmds
                 }
+                .PadButton { button, pressed } => {
+                    let _ = NativeHost.stream_set_key_button(button, if pressed { 1u64 } else { 0u64 })
+                    move cmds
+                }
                 .StreamKey { key, pressed } => {
                     handle_stream_key(key, pressed)
                     move cmds
@@ -2361,6 +2466,8 @@ test "settings serialize and parse round-trip across all options" {
         fps: .Fps30
         fit: .Cover
         channel: .Stable
+        stats_overlay: false
+        touch_controls: false
     }
     let raw = serialize_settings(orig)
     let back = parse_settings(raw)
