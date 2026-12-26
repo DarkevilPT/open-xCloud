@@ -1815,7 +1815,9 @@ static void *oxc_auth_worker(void *arg) {
     }
 
     char user_code[32] = "";
-    char device_code[512] = "";
+    // Microsoft consumer device codes are ~1 KB long; truncating one makes the token poll
+    // come back as invalid_grant immediately, before the code could possibly be entered.
+    char device_code[2048] = "";
     char verify_uri[256] = "https://www.microsoft.com/link";
     int64_t interval_s = 5;
     int64_t expires_in = 900;
@@ -1845,7 +1847,7 @@ static void *oxc_auth_worker(void *arg) {
     g_auth_status = 2;
     pthread_mutex_unlock(&g_auth_mu);
 
-    char enc_dc[1536], poll_body[2048];
+    char enc_dc[4096], poll_body[4096];
     oxc_url_encode(device_code, enc_dc, sizeof(enc_dc));
     snprintf(poll_body, sizeof(poll_body),
         "grant_type=urn:ietf:params:oauth:grant-type:device_code&client_id=%s&device_code=%s",
