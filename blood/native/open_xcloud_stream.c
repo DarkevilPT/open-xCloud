@@ -1156,6 +1156,68 @@ static bool oxc_gssv_poll_200(
     return false;
 }
 
+static int oxc_sdp_mid_index(const char *sdp, const char *mid) {
+    if (!sdp || !mid || !mid[0]) return 0;
+    int idx = 0;
+    bool in_media = false;
+    int cur_idx = 0;
+    const char *p = sdp;
+    while (p && *p) {
+        const char *nl = strchr(p, '\n');
+        size_t ll = nl ? (size_t)(nl - p) : strlen(p);
+        if (ll >= 2 && p[0] == 'm' && p[1] == '=') {
+            cur_idx = idx++;
+            in_media = true;
+        } else if (in_media && ll >= 6 && strncmp(p, "a=mid:", 6) == 0) {
+            char cur[32];
+            size_t ml = ll - 6;
+            while (ml > 0 && (p[6 + ml - 1] == '\r' || p[6 + ml - 1] == ' ')) ml--;
+            if (ml >= sizeof(cur)) ml = sizeof(cur) - 1;
+            memcpy(cur, p + 6, ml);
+            cur[ml] = '\0';
+            if (strcmp(cur, mid) == 0) return cur_idx;
+        }
+        if (!nl) break;
+        p = nl + 1;
+    }
+    return cur_idx;
+}
+
+static int oxc_add_xcloud_video_track(int pc) {
+    static const char *video_sdp =
+        "m=video 9 UDP/TLS/RTP/SAVPF 100 101 102 104 106\r\n"
+        "c=IN IP4 0.0.0.0\r\n"
+        "a=mid:0\r\n"
+        "a=recvonly\r\n"
+        "a=rtcp-mux\r\n"
+        "a=rtpmap:100 H264/90000\r\n"
+        "a=rtcp-fb:100 nack\r\n"
+        "a=rtcp-fb:100 nack pli\r\n"
+        "a=rtcp-fb:100 goog-remb\r\n"
+        "a=fmtp:100 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640033\r\n"
+        "a=rtpmap:101 H264/90000\r\n"
+        "a=rtcp-fb:101 nack\r\n"
+        "a=rtcp-fb:101 nack pli\r\n"
+        "a=rtcp-fb:101 goog-remb\r\n"
+        "a=fmtp:101 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64002a\r\n"
+        "a=rtpmap:102 H264/90000\r\n"
+        "a=rtcp-fb:102 nack\r\n"
+        "a=rtcp-fb:102 nack pli\r\n"
+        "a=rtcp-fb:102 goog-remb\r\n"
+        "a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d0033\r\n"
+        "a=rtpmap:104 H264/90000\r\n"
+        "a=rtcp-fb:104 nack\r\n"
+        "a=rtcp-fb:104 nack pli\r\n"
+        "a=rtcp-fb:104 goog-remb\r\n"
+        "a=fmtp:104 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n"
+        "a=rtpmap:106 H264/90000\r\n"
+        "a=rtcp-fb:106 nack\r\n"
+        "a=rtcp-fb:106 nack pli\r\n"
+        "a=rtcp-fb:106 goog-remb\r\n"
+        "a=fmtp:106 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f\r\n";
+    return rtcAddTrack(pc, video_sdp);
+}
+
 static void oxc_munge_sdp_bitrate(const char *in_sdp, int bitrate_kbps, char *out_sdp, size_t cap) {
     /* Collect H264 payload types inside the video section (Android parity). */
     char h264[16][8];
@@ -1747,16 +1809,19 @@ static void *oxc_stream_worker(void *arg) {
     rtcSetGatheringStateChangeCallback(c->pc, oxc_on_gathering_state);
     rtcSetStateChangeCallback(c->pc, oxc_on_pc_state);
 
-    /* Video receive track (H.264) */
-    rtcTrackInit vinit;
-    memset(&vinit, 0, sizeof(vinit));
-    vinit.direction = RTC_DIRECTION_RECVONLY;
-    vinit.codec = RTC_CODEC_H264;
-    vinit.payloadType = 102;
-    vinit.ssrc = 1u;
-    vinit.mid = "0";
-    vinit.profile = "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f";
-    c->tr_video = rtcAddTrackEx(c->pc, &vinit);
+    /* Video receive track: offer all H.264 profiles the Xbox Cloud web client offers. */
+    c->tr_video = oxc_add_xcloud_video_track(c->pc);
+    if (c->tr_video <= 0) {
+        rtcTrackInit vinit;
+        memset(&vinit, 0, sizeof(vinit));
+        vinit.direction = RTC_DIRECTION_RECVONLY;
+        vinit.codec = RTC_CODEC_H264;
+        vinit.payloadType = 102;
+        vinit.ssrc = 1u;
+        vinit.mid = "0";
+        vinit.profile = "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f";
+        c->tr_video = rtcAddTrackEx(c->pc, &vinit);
+    }
     if (c->tr_video > 0) {
         rtcSetUserPointer(c->tr_video, c);
         rtcChainRtcpReceivingSession(c->tr_video);
@@ -1816,6 +1881,26 @@ static void *oxc_stream_worker(void *arg) {
         return NULL;
     }
 
+    /* The Xbox Cloud service only answers once the offer carries our network
+       candidates (the browser client waits for ICE gathering before POST /sdp). */
+    oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Gathering network candidates...", NULL);
+    double gather_start = oxc_now_ms();
+    for (int w = 0; w < 200 && !oxc_stream_is_cancelled(c); w++) {
+        pthread_mutex_lock(&c->mu);
+        bool gathered = c->gathering_done;
+        pthread_mutex_unlock(&c->mu);
+        if (gathered) break;
+        if (oxc_now_ms() - gather_start >= 10000.0) break;
+        struct timespec gts = { 0, 50 * 1000 * 1000L };
+        nanosleep(&gts, NULL);
+    }
+    pthread_mutex_lock(&c->mu);
+    int gathered_cands = c->local_cand_count;
+    bool gathered_done = c->gathering_done;
+    pthread_mutex_unlock(&c->mu);
+    oxc_diag_log("stream: ICE gathering done=%d candidates=%d after %.0fms",
+                 gathered_done ? 1 : 0, gathered_cands, oxc_now_ms() - gather_start);
+
     char *raw_offer = (char *)calloc(1, 32768);
     char *munged_offer = (char *)calloc(1, 32768);
     char *esc_offer = (char *)calloc(1, 70000);
@@ -1834,6 +1919,17 @@ static void *oxc_stream_worker(void *arg) {
         return NULL;
     }
     oxc_munge_sdp_bitrate(raw_offer, c->req_bitrate_kbps, munged_offer, 32768);
+    int local_mline[OXC_MAX_LOCAL_CANDS];
+    memset(local_mline, 0, sizeof(local_mline));
+    {
+        pthread_mutex_lock(&c->mu);
+        int nca = c->local_cand_count;
+        if (nca > OXC_MAX_LOCAL_CANDS) nca = OXC_MAX_LOCAL_CANDS;
+        for (int ci = 0; ci < nca; ci++) {
+            local_mline[ci] = oxc_sdp_mid_index(munged_offer, c->local_cands[ci].mid);
+        }
+        pthread_mutex_unlock(&c->mu);
+    }
     oxc_json_escape(munged_offer, esc_offer, 70000);
     if (strlen(munged_offer) >= 32760 || strlen(esc_offer) >= 68000) {
         free(raw_offer); free(munged_offer); free(esc_offer); free(sdp_body);
@@ -1971,8 +2067,8 @@ static void *oxc_stream_worker(void *arg) {
             oxc_json_escape(local_copy[ci].cand, esc_cand, sizeof(esc_cand));
             const char *mid = local_copy[ci].mid[0] ? local_copy[ci].mid : "0";
             io += (size_t)snprintf(ice_body + io, ice_cap - io,
-                "%s{\"candidate\":\"%s\",\"sdpMid\":\"%s\",\"sdpMLineIndex\":0}",
-                ci ? "," : "", esc_cand, mid);
+                "%s{\"candidate\":\"%s\",\"sdpMid\":\"%s\",\"sdpMLineIndex\":%d}",
+                ci ? "," : "", esc_cand, mid, local_mline[ci]);
         }
         snprintf(ice_body + io, ice_cap - io, "]}");
     }

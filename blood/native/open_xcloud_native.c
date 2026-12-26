@@ -2492,7 +2492,7 @@ uint64_t oxc_diag_qr_fetch(
  * Account-Synced Xbox Cloud Gaming Catalog + Priority Parallel Cover Worker
  * ------------------------------------------------------------------------- */
 
-#define OXC_MAX_TITLES 4096
+#define OXC_MAX_TITLES 16384
 #define OXC_COVER_WORKERS 12
 #define OXC_MAX_STAGED_COVERS 64
 
@@ -2524,7 +2524,8 @@ static int g_cat_staged_covers = 0;
 static char g_cat_market[16] = "US";
 static char g_cat_lang[16] = "en-US";
 static char g_cat_working_host[160] = "";
-static OxcLiveTitle g_cat_titles[OXC_MAX_TITLES];
+static OxcLiveTitle *g_cat_titles = NULL;
+static int g_cat_title_cap = 0;
 static bool g_cat_worker_running = false;
 static bool g_cat_refresh_pending = false;
 static bool g_cat_cover_threads_started = false;
@@ -2789,7 +2790,7 @@ static void oxc_hydrate_parallel(
         tasks[t].market = market;
         tasks[t].lang = lang;
         tasks[t].mark_gamepass = mark_gamepass;
-        tasks[t].local = (OxcLiveTitle *)calloc(OXC_MAX_TITLES, sizeof(OxcLiveTitle));
+        tasks[t].local = (OxcLiveTitle *)calloc((size_t)n_pids + 1, sizeof(OxcLiveTitle));
         if (tasks[t].local && pthread_create(&th[t], NULL, oxc_hydrate_task_worker, &tasks[t]) == 0) {
             spawned++;
         } else if (tasks[t].local) {
@@ -3232,6 +3233,19 @@ static void *oxc_catalog_worker(void *arg) {
         free(g_cat_titles[i].cover_rgba);
         g_cat_titles[i].cover_rgba = NULL;
     }
+    if (count > g_cat_title_cap) {
+        int new_cap = g_cat_title_cap ? g_cat_title_cap : 512;
+        while (new_cap < count) new_cap *= 2;
+        OxcLiveTitle *grown = (OxcLiveTitle *)realloc(g_cat_titles, (size_t)new_cap * sizeof(OxcLiveTitle));
+        if (!grown) {
+            pthread_mutex_unlock(&g_cat_mu);
+            free(parsed);
+            oxc_catalog_restart_if_pending();
+            return NULL;
+        }
+        g_cat_titles = grown;
+        g_cat_title_cap = new_cap;
+    }
     memcpy(g_cat_titles, parsed, (size_t)count * sizeof(OxcLiveTitle));
     g_cat_count = count;
     g_cat_account_count = account_titles_n;
@@ -3388,6 +3402,11 @@ uint64_t oxc_catalog_get_flags(uint64_t idx) {
 uint64_t oxc_catalog_prioritize_cover(uint64_t idx) {
     pthread_mutex_lock(&g_cat_mu);
     if (idx < (uint64_t)g_cat_count) {
+        /* State 2 means the texture was handed to the UI once and later evicted
+           from the bounded GPU pool; re-fetch it (fast path hits the disk cache). */
+        if (g_cat_titles[idx].cover_state == 2) {
+            g_cat_titles[idx].cover_state = 0;
+        }
         if (g_cat_titles[idx].cover_state == 0) {
             g_cat_titles[idx].priority = 100000 + (++g_cat_prio_seq);
         }

@@ -2,7 +2,7 @@ namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
 pub const APP_VERSION: str = "0.15.12"
-pub const MAX_GPU_COVERS: u64 = 160u64
+pub const MAX_GPU_COVERS: u64 = 400u64
 
 @derive(Copy, Eq)
 pub enum Overlay {
@@ -1688,7 +1688,7 @@ fn release_host_image(host: u64, img: ui.ImageId) needs { ui.WindowHost } {
 
 fn prioritize_visible_covers(s: AppState) needs { NativeHost } {
     let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
-    let lim = if vis.len() < 28u64 { vis.len() } else { 28u64 }
+    let lim = if vis.len() < 64u64 { vis.len() } else { 64u64 }
     for i in 0..lim {
         let gidx = vis[i]
         if gidx < s.games.len() && !s.games[gidx].has_real_cover {
@@ -1713,7 +1713,7 @@ fn evict_one_cover_slot(mut s: AppState, keep_idx: u64) -> ui.ImageId needs { ui
         if idx == keep_idx || idx == s.selected_idx { continue }
         if s.games[idx].image.is_none() { continue }
         let in_top_vis = false
-        let check_n = if vis.len() < 24u64 { vis.len() } else { 24u64 }
+        let check_n = if vis.len() < 64u64 { vis.len() } else { 64u64 }
         for k in 0..check_n {
             if vis[k] == idx { in_top_vis = true; break }
         }
@@ -1896,7 +1896,7 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
         for pass in 0..2u64 {
             let iter_len = if pass == 0u64 { vis_n } else { s.games.len() }
             for k in 0..iter_len {
-                if uploaded_now >= 16u64 { break }
+                if uploaded_now >= 48u64 { break }
                 let i = if pass == 0u64 { vis[k] } else { k }
                 if i >= s.games.len() || s.games[i].has_real_cover { continue }
                 let got = {
@@ -1919,7 +1919,7 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
                     uploaded_now = uploaded_now + 1u64
                 }
             }
-            if uploaded_now >= 16u64 { break }
+            if uploaded_now >= 48u64 { break }
         }
     } else if cstat == 3u64 {
         s.link = .Offline
