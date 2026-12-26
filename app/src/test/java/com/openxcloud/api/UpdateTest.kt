@@ -2,6 +2,7 @@ package com.openxcloud.api
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,5 +105,64 @@ class UpdateTest {
     fun betaAssetUsesTheDebugSuffix() {
         assertEquals(2, apkAssetPriority("open-xCloud-0.15.13-beta.1-debug.apk", "0.15.13-beta.1", true))
         assertEquals(0, apkAssetPriority("open-xCloud-0.15.13-beta.1-clean-install-debug.apk", "0.15.13-beta.1", true))
+    }
+
+    @Test
+    fun releaseFeedParsesAndroidTagsAndIgnoresLinuxOnlyReleases() {
+        val feed = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.13</id>
+                <title>open-xCloud 0.15.13</title>
+                <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.13"/>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.14-beta.1</id>
+                <title>open-xCloud 0.15.14 beta 1</title>
+                <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.14-beta.1"/>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.12-linux-beta.2</id>
+                <title>Linux-only</title>
+                <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.12-linux-beta.2"/>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.15</id>
+                <title>External URL is ignored</title>
+                <link rel="alternate" type="text/html" href="https://example.com/DarkevilPT/open-xCloud/releases/tag/v0.15.15"/>
+              </entry>
+            </feed>
+        """.trimIndent()
+
+        val releases = parseReleaseFeed(feed)
+
+        assertEquals(listOf("v0.15.13", "v0.15.14-beta.1"), releases.map { it.tag })
+        assertEquals(listOf(false, true), releases.map { it.prerelease })
+    }
+
+    @Test
+    fun atomTagsMapToExactChannelAssetsAndPublicReleaseUrls() {
+        assertEquals(
+            "open-xCloud-0.15.13.apk",
+            expectedApkAssetName("0.15.13", prerelease = false),
+        )
+        assertEquals(
+            "open-xCloud-0.15.14-beta.1-debug.apk",
+            expectedApkAssetName("0.15.14-beta.1", prerelease = true),
+        )
+        assertEquals(
+            "https://github.com/DarkevilPT/open-xCloud/releases/download/v0.15.13/open-xCloud-0.15.13.apk",
+            releaseAssetUrl("v0.15.13", "open-xCloud-0.15.13.apk"),
+        )
+    }
+
+    @Test
+    fun sha256SidecarParserAcceptsStandardChecksumFilesAndRejectsInvalidValues() {
+        val digest = "a".repeat(64)
+        assertEquals(digest, parseSha256("$digest  open-xCloud.apk"))
+        assertEquals(digest, parseSha256(digest.uppercase()))
+        assertNull(parseSha256("not a checksum"))
+        assertNull(parseSha256("${digest}z"))
     }
 }
