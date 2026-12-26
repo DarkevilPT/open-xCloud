@@ -59,10 +59,27 @@ install -m 755 "$BIN" "$APPDIR/usr/bin/open-xcloud"
 install -m 644 "$LOGO_SRC" "$APPDIR/open-xcloud.png"
 install -m 644 "$LOGO_SRC" "$APPDIR/usr/share/open-xcloud/ic_logo.png"
 install -m 644 "$LOGO_SRC" "$APPDIR/usr/share/icons/hicolor/512x512/apps/open-xcloud.png"
+cat > "$APPDIR/usr/share/open-xcloud/README.md" <<'README'
+# open-xCloud Linux
 
-# Bundle libwgpu_native.so and portable graphics/image/text runtime libraries inside the AppImage.
-# Core system/graphics/TLS libraries (libc, libvulkan, libwayland-client, libxcb, libfontconfig,
-# libcurl, libssl, libcrypto) stay on the host so drivers and system CA certs always work.
+The portable tarball is the recommended package for DroidDeck because its launcher
+is already executable and does not require AppImage FUSE support.
+
+For the AppImage, grant execute permission once:
+
+```sh
+chmod +x open-xCloud-linux-arm64.AppImage
+```
+
+On a Linux runtime without FUSE, launch it with:
+
+```sh
+APPIMAGE_EXTRACT_AND_RUN=1 ./open-xCloud-linux-arm64.AppImage
+```
+README
+
+# Bundle the application, streaming, graphics, desktop, and TLS runtime libraries inside the AppImage.
+# Core system libraries and Vulkan drivers stay on the host so the package follows the device ABI.
 bundle_lib() {
   local pattern="$1"
   local resolved
@@ -88,6 +105,14 @@ bundle_lib '^libavcodec\.so'
 bundle_lib '^libswscale\.so'
 bundle_lib '^libavutil\.so'
 bundle_lib '^libopus\.so'
+bundle_lib '^libcurl\.so'
+bundle_lib '^libwayland-client\.so'
+bundle_lib '^libxcb\.so'
+bundle_lib '^libfontconfig\.so'
+bundle_lib '^libssl\.so'
+bundle_lib '^libcrypto\.so'
+bundle_lib '^libstdc\+\+\.so'
+bundle_lib '^libgcc_s\.so'
 
 test -f "$APPDIR/usr/lib/libwgpu_native.so"
 
@@ -133,6 +158,7 @@ mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/share/open-xcloud"
 install -m 755 "$APPDIR/usr/bin/open-xcloud" "$STAGE/bin/open-xcloud"
 cp -a "$APPDIR/usr/lib/." "$STAGE/lib/"
 install -m 644 "$LOGO_SRC" "$STAGE/share/open-xcloud/ic_logo.png"
+install -m 644 "$APPDIR/usr/share/open-xcloud/README.md" "$STAGE/share/open-xcloud/README.md"
 cat > "$STAGE/open-xcloud" <<'WRAP'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"

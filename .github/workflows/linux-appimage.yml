@@ -13,7 +13,7 @@ on:
       release_tag:
         description: Existing GitHub Release that should receive the Linux assets
         required: true
-        default: v0.15.12-linux-beta.1
+        default: v0.15.12
       publish:
         description: Upload the AppImage and checksums to that release
         type: boolean

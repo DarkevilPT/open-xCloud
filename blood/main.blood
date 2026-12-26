@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.12-linux-beta.2"
+pub const APP_VERSION: str = "0.15.12"
 pub const MAX_GPU_COVERS: u64 = 100u64
 
 @derive(Copy, Eq)
