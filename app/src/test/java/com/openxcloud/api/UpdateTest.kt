@@ -29,6 +29,16 @@ class UpdateTest {
     }
 
     @Test
+    fun stableChannelChoosesNewestStableEvenWhenApiOrderChanges() {
+        val releases = listOf(
+            release("v0.7.0", false),
+            release("v0.10.0", false),
+            release("v0.9.0", false),
+        )
+        assertEquals("v0.10.0", UpdateClient().stable(releases)?.tag)
+    }
+
+    @Test
     fun betaChannelTakesTheNewestBuildOfAnyKind() {
         assertEquals("v0.8.0-beta.10", UpdateClient().beta(published)?.tag)
     }
@@ -69,5 +79,18 @@ class UpdateTest {
         assertFalse(isNewer("v0.7.0", "0.8.0-beta"))
         assertTrue(isNewer("v0.7.1", "0.7.0"))
         assertFalse(isNewer("v0.7.0", "0.7.0"))
+    }
+
+    @Test
+    fun buildMetadataDoesNotTurnTheSameReleaseIntoAnUpdate() {
+        assertTrue(sameVersion("v0.15.11-beta.3+arm64", "0.15.11-beta.3"))
+        assertFalse(isNewer("v0.15.11-beta.3+arm64", "0.15.11-beta.3"))
+    }
+
+    @Test
+    fun installRequiresANewerSemanticVersionAndAnAndroidVersionCode() {
+        assertTrue(isInstallableUpdate("0.15.11-beta.4", "0.15.11-beta.3", 135, 134))
+        assertFalse(isInstallableUpdate("0.15.11-beta.4", "0.15.11-beta.3", 134, 134))
+        assertFalse(isInstallableUpdate("0.15.11-beta.3", "0.15.11-beta.3", 135, 134))
     }
 }

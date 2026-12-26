@@ -10,6 +10,7 @@ separate from `linux/` while the runtime boundaries are being rebuilt.
 - Library, settings and account surfaces
 - Classic, Glass and Material You theme state
 - Blood-owned account/session state with an explicit auth-adapter boundary
+- Blood-owned update channel and verification state; no release is installable before verification
 - Device-code login interaction model with copy/cancel states
 - Blood-owned state/update messages and a small test seam
 

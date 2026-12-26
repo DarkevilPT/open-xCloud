@@ -43,8 +43,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
         run: |
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --json assets --jq '.assets[].name' | grep -Eqi '\.apk$'
+          for attempt in $(seq 1 30); do
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' | grep -Eqi '\.apk$'; then
+              exit 0
+            fi
+            echo "Waiting for the signed APK (attempt $attempt/30)..."
+            sleep 10
+          done
+          echo "Release $RELEASE_TAG has no signed APK after 5 minutes" >&2
+          exit 1
 
       - name: Install Linux dependencies
         run: |

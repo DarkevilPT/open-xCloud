@@ -15,6 +15,28 @@ enum ThemeMode {
 }
 
 @derive(Copy, Eq)
+enum UpdateChannel {
+    Stable,
+    Beta,
+}
+
+@derive(Copy, Eq)
+enum ReleaseCheck {
+    SameVersion,
+    NewerVersion,
+    SignaturePending,
+    Verified,
+    Rejected,
+}
+
+@derive(Copy, Eq)
+struct UpdateState {
+    channel: UpdateChannel = UpdateChannel.Beta,
+    auto_update: bool = false,
+    release_check: ReleaseCheck = ReleaseCheck.SignaturePending,
+}
+
+@derive(Copy, Eq)
 enum LoginStep {
     Idle,
     Requesting,
@@ -46,6 +68,8 @@ struct AuthState {
 enum Msg {
     Tab(Tab),
     Theme(ThemeMode),
+    ToggleAutoUpdate,
+    UpdateChannel(UpdateChannel),
     Login,
     CancelLogin,
     CopyCode,
@@ -56,6 +80,7 @@ struct State {
     tab: Tab = Tab.Library,
     theme: ThemeMode = ThemeMode.Classic,
     auth: AuthState = AuthState {},
+    updates: UpdateState = UpdateState {},
 }
 
 fn begin_login(mut auth: AuthState) -> AuthState {
@@ -148,6 +173,27 @@ fn draw_settings(s: State, mut v: ui.View<Msg>) {
             },
             ui.StyleId.none(),
         )
+        v.text("updates-title", "Updates", ui.StyleId.none())
+        v.button(
+            "auto-update",
+            if s.updates.auto_update { "Automatic downloads: on" } else { "Automatic downloads: off" },
+            .ToggleAutoUpdate,
+        )
+        v.row("update-channel", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("stable", "Stable", .UpdateChannel(.Stable))
+            v.button("beta", "Beta", .UpdateChannel(.Beta))
+        }
+        v.text(
+            "release-check",
+            match s.updates.release_check {
+                .SameVersion => "Current version already installed",
+                .NewerVersion => "Newer version available",
+                .SignaturePending => "Waiting for checksum and signing-key verification",
+                .Verified => "Release verified",
+                .Rejected => "Release rejected",
+            },
+            ui.StyleId.none(),
+        )
     }
 }
 
@@ -197,6 +243,8 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
             if tab == .Account && s.auth.account == .SignedOut { s.auth.step = .Idle }
         }
         .Theme(theme) => s.theme = theme
+        .ToggleAutoUpdate => s.updates.auto_update = !s.updates.auto_update
+        .UpdateChannel(channel) => s.updates.channel = channel
         .Login => {
             if s.auth.account == .MockPlayer {
                 s.auth.account = .SignedOut
@@ -231,4 +279,10 @@ test "pending Blood auth never fabricates a session" {
     let auth = begin_login(mut AuthState {})
     assert auth.step == .Unavailable
     assert auth.account == .SignedOut
+}
+
+test "updates require verification before they become installable" {
+    let s = State {}
+    assert !s.updates.auto_update
+    assert s.updates.release_check == .SignaturePending
 }

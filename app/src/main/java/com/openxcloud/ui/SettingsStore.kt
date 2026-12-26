@@ -142,6 +142,16 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("market", "auto").orEmpty().ifBlank { "auto" }
         set(value) = prefs.edit().putString("market", value).apply()
 
+    /** Download a newer release at launch and hand it to Android's installer for confirmation. */
+    var autoUpdateEnabled: Boolean
+        get() = prefs.getBoolean("auto_update", false)
+        set(value) = prefs.edit().putBoolean("auto_update", value).apply()
+
+    /** The newest release already offered automatically, preventing a prompt on every launch. */
+    var autoUpdateLastTag: String
+        get() = prefs.getString("auto_update_last_tag", "").orEmpty()
+        set(value) = prefs.edit().putString("auto_update_last_tag", value).apply()
+
     var hudEnabled: Boolean
         get() = prefs.getBoolean("hud", true)
         set(value) = prefs.edit().putBoolean("hud", value).apply()

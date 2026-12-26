@@ -12,9 +12,9 @@ val requestedAbis = (project.findProperty("abi") as String?)
     ?: listOf("armeabi-v7a", "arm64-v8a")
 
 /**
- * One key for every build, so an update installs over the previous one instead of demanding an
- * uninstall. Set OPENXCLOUD_KEYSTORE (or drop keystore/open-xcloud.jks in the project) to sign with
- * it; without a key the Android debug key is used and every build is signed differently.
+ * One key for every release build, so an update installs over the previous one instead of
+ * demanding an uninstall. Set OPENXCLOUD_KEYSTORE (or drop keystore/open-xcloud.jks in the
+ * project) to sign with it; debug builds may still use the local debug key.
  */
 val sharedKeystore: File? = sequenceOf(
     System.getenv("OPENXCLOUD_KEYSTORE"),
@@ -41,8 +41,8 @@ android {
         applicationId = "com.openxcloud"
         minSdk = 30
         targetSdk = 34
-        versionCode = 134
-        versionName = "0.15.11-beta.1"
+        versionCode = 135
+        versionName = "0.15.11-beta.4"
 
         ndk {
             abiFilters += requestedAbis
@@ -71,13 +71,23 @@ android {
         debug {
             if (sharedKeystore != null) signingConfig = signingConfigs.getByName("shared")
         }
-        release {
-            isMinifyEnabled = false
-            if (sharedKeystore != null) signingConfig = signingConfigs.getByName("shared")
+    release {
+        isMinifyEnabled = false
+        if (sharedKeystore != null) signingConfig = signingConfigs.getByName("shared")
+    }
+}
+
+tasks.configureEach {
+    if (name.contains("Release", ignoreCase = true)) {
+        doFirst {
+            check(sharedKeystore != null) {
+                "Release APKs must be signed with OPENXCLOUD_KEYSTORE; refusing an unstable debug signature"
+            }
         }
     }
+}
 
-    compileOptions {
+compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

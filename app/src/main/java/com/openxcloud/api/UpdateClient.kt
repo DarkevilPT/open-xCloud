@@ -38,7 +38,8 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
     }
 
     /** The newest released build the tag says is stable. */
-    fun stable(list: List<AppRelease>): AppRelease? = list.firstOrNull { !it.prerelease }
+    fun stable(list: List<AppRelease>): AppRelease? =
+        list.filterNot { it.prerelease }.maxWithOrNull(compareVersionsComparator)
 
     /** The newest beta build, which is the debug channel. */
     fun beta(list: List<AppRelease>): AppRelease? =
@@ -55,7 +56,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name")
             if (!name.endsWith(".apk", ignoreCase = true)) continue
-            apkUrl = asset.optString("browser_download_url")
+            apkUrl = asset.optString("browser_download_url").trim()
             apkSize = asset.optLong("size")
             digest = asset.optString("digest", "").removePrefix("sha256:").takeIf { it.isNotBlank() }
             break
@@ -83,6 +84,15 @@ fun sameVersion(tag: String, installed: String): Boolean = compareVersions(tag, 
 
 /** True when [candidate] is a later build than [installed]. */
 fun isNewer(candidate: String, installed: String): Boolean = compareVersions(candidate, installed) > 0
+
+/** True only when both the semantic version and Android's monotonic version code advance. */
+fun isInstallableUpdate(
+    candidateVersion: String,
+    installedVersion: String,
+    candidateCode: Long,
+    installedCode: Long,
+): Boolean =
+    isNewer(candidateVersion, installedVersion) && candidateCode > installedCode
 
 /**
  * Orders `1.10.0` after `1.9.2`, a beta before the plain release of the same number, and
