@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class UpdateTest {
@@ -155,6 +156,18 @@ class UpdateTest {
             "https://github.com/DarkevilPT/open-xCloud/releases/download/v0.15.13/open-xCloud-0.15.13.apk",
             releaseAssetUrl("v0.15.13", "open-xCloud-0.15.13.apk"),
         )
+    }
+
+    @Test
+    fun releaseFeedRejectsDoctypeDeclarations() {
+        val feed = "<?xml version=\"1.0\"?><!DOCTYPE feed><feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>"
+        assertThrows(IllegalArgumentException::class.java) { parseReleaseFeed(feed) }
+    }
+
+    @Test
+    fun emptyReleaseFeedProducesNoChannels() {
+        val feed = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>"""
+        assertTrue(parseReleaseFeed(feed).isEmpty())
     }
 
     @Test
