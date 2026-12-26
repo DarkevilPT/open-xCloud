@@ -114,6 +114,20 @@ bundle_lib '^libcrypto\.so'
 bundle_lib '^libstdc\+\+\.so'
 bundle_lib '^libgcc_s\.so'
 
+# Copy every resolved transitive dependency too. A clean Ubuntu/KDE rootfs has the desktop
+# stack but not FFmpeg's codec libraries (libswresample, libvpx, ...), and the app fails to
+# start without them. Core libc and GPU driver libraries stay on the host.
+while read -r soname arrow resolved _; do
+  [[ "$arrow" == "=>" && "$resolved" = /* && -f "$resolved" ]] || continue
+  case "$soname" in
+    linux-vdso*|ld-linux*|libc.so*|libm.so*|libpthread*|libdl*|librt*|libresolv*) continue ;;
+    libvulkan*|libGL*|libEGL*|libdrm*) continue ;;
+  esac
+  if [[ -f "$APPDIR/usr/lib/$soname" ]]; then continue; fi
+  cp -L "$resolved" "$APPDIR/usr/lib/$soname"
+  chmod 644 "$APPDIR/usr/lib/$soname"
+done <<< "$LDD_OUT"
+
 test -f "$APPDIR/usr/lib/libwgpu_native.so"
 
 if command -v patchelf >/dev/null 2>&1; then
