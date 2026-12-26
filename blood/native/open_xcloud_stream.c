@@ -1187,7 +1187,7 @@ static int oxc_add_xcloud_video_track(int pc) {
     static const char *video_sdp =
         "m=video 9 UDP/TLS/RTP/SAVPF 100 101 102 104 106\r\n"
         "c=IN IP4 0.0.0.0\r\n"
-        "a=mid:0\r\n"
+        "a=mid:1\r\n"
         "a=recvonly\r\n"
         "a=rtcp-mux\r\n"
         "a=rtpmap:100 H264/90000\r\n"
@@ -1518,7 +1518,8 @@ static void *oxc_stream_worker(void *arg) {
     }
 
     /* 2. Start cloud session (POST /v5/sessions/cloud/play) */
-    const char *os_name = (c->req_h <= 720) ? "android" : "windows";
+    const char *os_name = (c->req_h <= 720) ? "android"
+                         : (c->req_h <= 1080 ? "tizen" : "windows");
     snprintf(c->device_hdr, sizeof(c->device_hdr),
         "X-MS-Device-Info: {\"appInfo\":{\"env\":{\"clientAppId\":\"www.xbox.com\","
         "\"clientAppType\":\"browser\",\"clientAppVersion\":\"26.1.97\","
@@ -1535,14 +1536,16 @@ static void *oxc_stream_worker(void *arg) {
     localtime_r(&now_tz, &ltm);
     long tz_offset_min = ltm.tm_gmtoff / 60;
 
+    char client_session_id[40];
+    oxc_make_uuid(client_session_id);
     char play_body[1024];
     snprintf(play_body, sizeof(play_body),
-        "{\"titleId\":\"%s\",\"systemUpdateGroup\":\"\",\"clientSessionId\":\"\","
+        "{\"titleId\":\"%s\",\"systemUpdateGroup\":\"\",\"clientSessionId\":\"%s\","
         "\"settings\":{\"nanoVersion\":\"V3;WebrtcTransport.dll\",\"enableOptionalDataCollection\":false,"
-        "\"enableTextToSpeech\":false,\"highContrast\":0,\"locale\":\"%s\",\"useIceConnection\":false,"
-        "\"timezoneOffsetMinutes\":%ld,\"sdkType\":\"web\",\"osName\":\"%s\"},"
+        "\"enableTextToSpeech\":false,\"magnifier\":false,\"highContrast\":0,\"locale\":\"%s\","
+        "\"useIceConnection\":false,\"timezoneOffsetMinutes\":%ld,\"sdkType\":\"web\",\"osName\":\"%s\"},"
         "\"serverId\":\"\",\"fallbackRegionNames\":[]}",
-        c->title_id, c->locale[0] ? c->locale : "en-US", tz_offset_min, os_name);
+        c->title_id, client_session_id, c->locale[0] ? c->locale : "en-US", tz_offset_min, os_name);
 
     char host_try[4][160];
     int n_try = 0;
@@ -1788,14 +1791,10 @@ static void *oxc_stream_worker(void *arg) {
 
     rtcConfiguration rcfg;
     memset(&rcfg, 0, sizeof(rcfg));
-    static const char *oxc_stun_servers[2] = {
-        "stun:stun.l.google.com:19302",
-        "stun:stun.cloudflare.com:3478"
-    };
-    rcfg.iceServers = (const char **)oxc_stun_servers;
-    rcfg.iceServersCount = 2;
+    rcfg.iceServers = NULL;
+    rcfg.iceServersCount = 0;
     rcfg.disableAutoNegotiation = true;
-    rcfg.enableIceTcp = true;
+    rcfg.enableIceTcp = false;
     rcfg.mtu = 1280;
 
     c->pc = rtcCreatePeerConnection(&rcfg);
@@ -1809,6 +1808,23 @@ static void *oxc_stream_worker(void *arg) {
     rtcSetGatheringStateChangeCallback(c->pc, oxc_on_gathering_state);
     rtcSetStateChangeCallback(c->pc, oxc_on_pc_state);
 
+    /* Audio receive track first, as the Xbox web client orders its media sections. */
+    rtcTrackInit ainit;
+    memset(&ainit, 0, sizeof(ainit));
+    ainit.direction = RTC_DIRECTION_SENDRECV;
+    ainit.codec = RTC_CODEC_OPUS;
+    ainit.payloadType = 111;
+    ainit.ssrc = 2u;
+    ainit.mid = "0";
+    ainit.name = "audio";
+    ainit.profile = "minptime=10;useinbandfec=1;stereo=1";
+    c->tr_audio = rtcAddTrackEx(c->pc, &ainit);
+    if (c->tr_audio > 0) {
+        rtcSetUserPointer(c->tr_audio, c);
+        rtcChainRtcpReceivingSession(c->tr_audio);
+        rtcSetMessageCallback(c->tr_audio, oxc_on_audio_rtp);
+    }
+
     /* Video receive track: offer all H.264 profiles the Xbox Cloud web client offers. */
     c->tr_video = oxc_add_xcloud_video_track(c->pc);
     if (c->tr_video <= 0) {
@@ -1818,7 +1834,7 @@ static void *oxc_stream_worker(void *arg) {
         vinit.codec = RTC_CODEC_H264;
         vinit.payloadType = 102;
         vinit.ssrc = 1u;
-        vinit.mid = "0";
+        vinit.mid = "1";
         vinit.profile = "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f";
         c->tr_video = rtcAddTrackEx(c->pc, &vinit);
     }
@@ -1826,22 +1842,6 @@ static void *oxc_stream_worker(void *arg) {
         rtcSetUserPointer(c->tr_video, c);
         rtcChainRtcpReceivingSession(c->tr_video);
         rtcSetMessageCallback(c->tr_video, oxc_on_video_rtp);
-    }
-
-    /* Audio receive track (Opus 48kHz stereo) */
-    rtcTrackInit ainit;
-    memset(&ainit, 0, sizeof(ainit));
-    ainit.direction = RTC_DIRECTION_SENDRECV;
-    ainit.codec = RTC_CODEC_OPUS;
-    ainit.payloadType = 111;
-    ainit.ssrc = 2u;
-    ainit.mid = "1";
-    ainit.profile = "minptime=10;useinbandfec=1";
-    c->tr_audio = rtcAddTrackEx(c->pc, &ainit);
-    if (c->tr_audio > 0) {
-        rtcSetUserPointer(c->tr_audio, c);
-        rtcChainRtcpReceivingSession(c->tr_audio);
-        rtcSetMessageCallback(c->tr_audio, oxc_on_audio_rtp);
     }
 
     /* 4 xCloud DataChannels with exact Android subprotocols */
@@ -1918,7 +1918,7 @@ static void *oxc_stream_worker(void *arg) {
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
-    oxc_munge_sdp_bitrate(raw_offer, c->req_bitrate_kbps, munged_offer, 32768);
+    snprintf(munged_offer, 32768, "%s", raw_offer);
     int local_mline[OXC_MAX_LOCAL_CANDS];
     memset(local_mline, 0, sizeof(local_mline));
     {
@@ -1946,10 +1946,8 @@ static void *oxc_stream_worker(void *arg) {
         "\"format\":{\"codec\":\"opus\",\"container\":\"webm\"},\"numChannels\":1,\"sampleFrequencyHz\":24000},"
         "\"chat\":{\"minVersion\":1,\"maxVersion\":1},"
         "\"control\":{\"minVersion\":1,\"maxVersion\":3},"
-        "\"input\":{\"minVersion\":1,\"maxVersion\":9},"
-        "\"message\":{\"minVersion\":1,\"maxVersion\":1},"
-        "\"reliableinput\":{\"minVersion\":9,\"maxVersion\":9},"
-        "\"unreliableinput\":{\"minVersion\":9,\"maxVersion\":9}}}",
+        "\"input\":{\"minVersion\":1,\"maxVersion\":8},"
+        "\"message\":{\"minVersion\":1,\"maxVersion\":1}}}",
         esc_offer);
     free(raw_offer); free(munged_offer); free(esc_offer);
 
@@ -1959,7 +1957,15 @@ static void *oxc_stream_worker(void *arg) {
     long sc = 0;
     oxc_diag_log("stream: POST /sdp offer_bytes=%zu host=%s", strlen(sdp_body), c->host);
     bool sdp_posted = oxc_gssv_http(c, "POST", sdp_path, sdp_body, NULL, true, &post_sdp, &sc);
-    oxc_diag_log("stream: POST /sdp ok=%d http=%ld", sdp_posted ? 1 : 0, sc);
+    oxc_diag_log("stream: POST /sdp ok=%d http=%ld resp_bytes=%zu", sdp_posted ? 1 : 0, sc, post_sdp.len);
+    if (post_sdp.data && post_sdp.len > 0) {
+        char snip[200];
+        size_t sl = post_sdp.len < sizeof(snip) - 1 ? post_sdp.len : sizeof(snip) - 1;
+        memcpy(snip, post_sdp.data, sl);
+        snip[sl] = '\0';
+        for (size_t k = 0; k < sl; k++) if (snip[k] == '\n' || snip[k] == '\r') snip[k] = ' ';
+        oxc_diag_log("stream: POST /sdp response=%s", snip);
+    }
     free(sdp_body);
     if (!sdp_posted) {
         char api_msg[200] = "";
