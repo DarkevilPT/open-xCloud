@@ -25,7 +25,7 @@ command -v file >/dev/null
 command -v ldd >/dev/null
 
 mkdir -p "$OUT"
-"$BLOOD_BIN" build -o "$BIN"
+(cd "$ROOT" && "$BLOOD_BIN" build -o "$BIN")
 file "$BIN" | grep -Eqi "$ARCH|$APP_ARCH"
 
 rm -rf "$APPDIR"
