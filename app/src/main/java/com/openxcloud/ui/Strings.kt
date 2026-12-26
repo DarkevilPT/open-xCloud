@@ -6605,7 +6605,7 @@ object Strings {
         )
     }
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
-        table + (updateWords[tag] ?: updateWords.getValue("en")) +
+        table + updateWords.getValue("en") + (updateWords[tag] ?: emptyMap()) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
             (playWords[tag] ?: playWords.getValue("en")) +
             (statusWords[tag] ?: statusWords.getValue("en")) +
