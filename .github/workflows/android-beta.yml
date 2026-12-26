@@ -27,26 +27,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require the release signing key
+      - name: Select signing mode and APK path
+        id: signing
         run: |
-          test -n "$OPENXCLOUD_KEYSTORE_B64" || {
-            echo "OPENXCLOUD_KEYSTORE_B64 is required for beta releases" >&2
-            exit 1
-          }
-          test -n "$OPENXCLOUD_STORE_PASSWORD" || {
-            echo "OPENXCLOUD_STORE_PASSWORD is required for beta releases" >&2
-            exit 1
-          }
-          test -n "$OPENXCLOUD_KEY_ALIAS" || {
-            echo "OPENXCLOUD_KEY_ALIAS is required for beta releases" >&2
-            exit 1
-          }
-          test -n "$OPENXCLOUD_KEY_PASSWORD" || {
-            echo "OPENXCLOUD_KEY_PASSWORD is required for beta releases" >&2
-            exit 1
-          }
-          mkdir -p keystore
-          printf '%s' "$OPENXCLOUD_KEYSTORE_B64" | base64 --decode > keystore/open-xcloud.jks
+          version="${RELEASE_TAG#v}"
+          if [ -n "$OPENXCLOUD_KEYSTORE_B64" ] && [ -n "$OPENXCLOUD_STORE_PASSWORD" ] && [ -n "$OPENXCLOUD_KEY_ALIAS" ] && [ -n "$OPENXCLOUD_KEY_PASSWORD" ]; then
+            mkdir -p keystore
+            printf '%s' "$OPENXCLOUD_KEYSTORE_B64" | base64 --decode > keystore/open-xcloud.jks
+            echo "mode=signed" >> "$GITHUB_OUTPUT"
+            echo "apk=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            echo "asset=open-xCloud-${version}.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Clean-install beta::No release keystore configured; publishing a debug-signed APK that requires uninstalling the old version."
+            echo "mode=clean-install-debug" >> "$GITHUB_OUTPUT"
+            echo "apk=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "asset=open-xCloud-${version}-clean-install-debug.apk" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -56,11 +52,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build signed release APK
+        if: steps.signing.outputs.mode == 'signed'
         run: ./gradlew assembleRelease
+
+      - name: Build clean-install debug APK
+        if: steps.signing.outputs.mode == 'clean-install-debug'
+        run: ./gradlew assembleDebug
 
       - name: Verify APK version and signature
         env:
-          APK: app/build/outputs/apk/release/app-release.apk
+          APK: ${{ steps.signing.outputs.apk }}
         run: |
           expected="${RELEASE_TAG#v}"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
@@ -73,11 +74,11 @@ jobs:
           }
           "$APKSIGNER" verify --verbose "$APK"
 
-      - name: Upload signed APK to the prerelease
+      - name: Upload APK to the prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: app/build/outputs/apk/release/app-release.apk
+          APK: ${{ steps.signing.outputs.apk }}
+          ASSET: ${{ steps.signing.outputs.asset }}
         run: |
-          cp "$APK" "open-xCloud-${RELEASE_TAG#v}.apk"
-          gh release upload "$RELEASE_TAG" "open-xCloud-${RELEASE_TAG#v}.apk" \
-            --clobber --repo "$GITHUB_REPOSITORY"
+          cp "$APK" "$ASSET"
+          gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
