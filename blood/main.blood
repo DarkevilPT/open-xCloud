@@ -1,0 +1,234 @@
+namespace open_xcloud_blood
+
+@derive(Copy, Eq)
+enum Tab {
+    Library,
+    Settings,
+    Account,
+}
+
+@derive(Copy, Eq)
+enum ThemeMode {
+    Classic,
+    Glass,
+    MaterialYou,
+}
+
+@derive(Copy, Eq)
+enum LoginStep {
+    Idle,
+    Requesting,
+    Code,
+    Unavailable,
+    Error,
+}
+
+@derive(Copy, Eq)
+enum AuthAdapter {
+    ExistingRustClient,
+    BloodNativePending,
+}
+
+@derive(Copy, Eq)
+enum AccountState {
+    SignedOut,
+    MockPlayer,
+}
+
+@derive(Copy, Eq)
+struct AuthState {
+    adapter: AuthAdapter = AuthAdapter.BloodNativePending,
+    step: LoginStep = LoginStep.Idle,
+    account: AccountState = AccountState.SignedOut,
+}
+
+@derive(Copy, Eq)
+enum Msg {
+    Tab(Tab),
+    Theme(ThemeMode),
+    Login,
+    CancelLogin,
+    CopyCode,
+}
+
+@derive(Copy)
+struct State {
+    tab: Tab = Tab.Library,
+    theme: ThemeMode = ThemeMode.Classic,
+    auth: AuthState = AuthState {},
+}
+
+fn begin_login(mut auth: AuthState) -> AuthState {
+    match auth.adapter {
+        .ExistingRustClient => auth.step = .Requesting,
+        .BloodNativePending => auth.step = .Unavailable,
+    }
+    auth
+}
+
+fn theme_style(mut v: ui.View<Msg>, s: State) -> ui.StyleId {
+    let t = ui.Theme.dark()
+    let surface: ui.Color = match s.theme {
+        .Classic => t.surface,
+        .Glass => ui.Color.over_srgb(t.surface, t.accent, 0.08),
+        .MaterialYou => ui.Color.over_srgb(t.surface, t.muted, 0.16),
+    }
+    v.style(ui.Style {
+        bg: .Some(surface),
+        radius: 16.0,
+        pad: ui.Insets.all(18.0),
+    })
+}
+
+fn draw_header(s: State, mut v: ui.View<Msg>) {
+    v.row("header", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+        v.text("brand", "open-xCloud", ui.StyleId.none())
+        v.button("library", "Library", .Tab(.Library))
+        v.button("settings", "Settings", .Tab(.Settings))
+        v.button(
+            "account",
+            if s.auth.account == .MockPlayer { "Account" } else { "Sign in" },
+            .Tab(.Account),
+        )
+    }
+}
+
+fn draw_library(s: State, mut v: ui.View<Msg>) {
+    v.col("library", ui.Box { gap: 14.0 }) { mut v =>
+        v.text("title", "Your cloud library", ui.StyleId.none())
+        v.text(
+            "status",
+            if s.auth.account == .MockPlayer { "Synced with Xbox Cloud Gaming" } else { "Sign in to launch games" },
+            ui.StyleId.none(),
+        )
+        v.row("filters", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("all", "All games", .Tab(.Library))
+            v.button("recent", "Recently played", .Tab(.Library))
+            v.button("favorites", "Favorites", .Tab(.Library))
+        }
+        v.row("cards", ui.Box { gap: 12.0 }) { mut v =>
+            game_card(mut v, "Forza Horizon 5", "Ready to play")
+            game_card(mut v, "Halo Infinite", "Game Pass")
+            game_card(mut v, "Apex Legends", "Free to play")
+        }
+    }
+}
+
+fn game_card(mut v: ui.View<Msg>, name: str, subtitle: str) {
+    let t = ui.Theme.dark()
+    let card = v.style(ui.Style {
+        bg: .Some(t.surface),
+        hover_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.12)),
+        radius: 14.0,
+        pad: ui.Insets.all(16.0),
+    })
+    v.col(name, ui.Box { w: .Fixed(220.0), gap: 8.0, style: card }) { mut v =>
+        v.text("name", name, ui.StyleId.none())
+        v.text("subtitle", subtitle, ui.StyleId.none())
+        v.button("play", "Play", .Tab(.Library))
+    }
+}
+
+fn draw_settings(s: State, mut v: ui.View<Msg>) {
+    let panel = theme_style(mut v, s)
+    v.col("settings", ui.Box { gap: 14.0, style: panel }) { mut v =>
+        v.text("title", "Settings", ui.StyleId.none())
+        v.text("copy", "Choose the same shell themes as the Android client.", ui.StyleId.none())
+        v.row("themes", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("classic", "Classic", .Theme(.Classic))
+            v.button("glass", "Glass", .Theme(.Glass))
+            v.button("material", "Material You", .Theme(.MaterialYou))
+        }
+        v.text(
+            "active",
+            match s.theme {
+                .Classic => "Classic theme active",
+                .Glass => "Glass theme active",
+                .MaterialYou => "Material You theme active",
+            },
+            ui.StyleId.none(),
+        )
+    }
+}
+
+fn draw_account(s: State, mut v: ui.View<Msg>) {
+    let panel = theme_style(mut v, s)
+    v.col("account", ui.Box { gap: 14.0, style: panel }) { mut v =>
+        v.text("title", "Account", ui.StyleId.none())
+        if s.auth.account == .MockPlayer {
+            v.text("signed-in", "MockPlayer · Xbox Cloud Gaming", ui.StyleId.none())
+            v.button("sign-out", "Sign out", .Login)
+        } else {
+            v.text("signed-out", "Connect a Microsoft account through the session adapter.", ui.StyleId.none())
+            v.button("sign-in", "Sign in with Microsoft", .Login)
+        }
+        match s.auth.step {
+            .Requesting => v.text("requesting", "Preparing the device-code request…", ui.StyleId.none()),
+            .Code => {
+                v.text("code", "Device-code exchange is supplied by the active session adapter.", ui.StyleId.none())
+                v.row("login-actions", ui.Box { gap: 8.0 }) {
+                    mut v => v.button("copy", "Copy code", .CopyCode)
+                    v.button("cancel", "Cancel", .CancelLogin)
+                }
+            }
+            .Unavailable => v.text("unavailable", "The Blood authentication adapter is not wired yet.", ui.StyleId.none()),
+            .Error => v.text("error", "Sign-in failed. Try again.", ui.StyleId.none()),
+            .Idle => {}
+        }
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let root = theme_style(mut v, s)
+    v.col("root", ui.Box { h: .Fill, gap: 18.0, style: root }) { mut v =>
+        draw_header(s, mut v)
+        match s.tab {
+            .Library => draw_library(s, mut v),
+            .Settings => draw_settings(s, mut v),
+            .Account => draw_account(s, mut v),
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Tab(tab) => {
+            s.tab = tab
+            if tab == .Account && s.auth.account == .SignedOut { s.auth.step = .Idle }
+        }
+        .Theme(theme) => s.theme = theme
+        .Login => {
+            if s.auth.account == .MockPlayer {
+                s.auth.account = .SignedOut
+                s.auth.step = .Idle
+            } else {
+                s.auth = begin_login(mut s.auth)
+            }
+        }
+        .CancelLogin => s.auth.step = .Idle
+        .CopyCode => {}
+    }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.run("open-xCloud Blood", 1200.0, 720.0, State {}, draw, on)
+    }
+}
+
+test "starts on the library tab" {
+    assert State {}.tab == .Library
+}
+
+test "auth starts signed out behind the Blood adapter boundary" {
+    let s = State {}
+    assert s.auth.account == .SignedOut
+    assert s.auth.adapter == .BloodNativePending
+}
+
+test "pending Blood auth never fabricates a session" {
+    let auth = begin_login(mut AuthState {})
+    assert auth.step == .Unavailable
+    assert auth.account == .SignedOut
+}
