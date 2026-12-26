@@ -1569,6 +1569,7 @@ static void *oxc_stream_worker(void *arg) {
     bool fatal = false;
     char fatal_title[96] = "Session start failed";
     char last_err[512] = "";
+    char *prefetched_lpt = NULL;
 
     for (int hi = 0; hi < n_try && !provisioned && !fatal && !oxc_stream_is_cancelled(c); hi++) {
         snprintf(c->host, sizeof(c->host), "%s", host_try[hi]);
@@ -1617,6 +1618,13 @@ static void *oxc_stream_worker(void *arg) {
             continue;
         }
         oxc_session_track_append(c->host, c->session_path);
+        if (!prefetched_lpt) {
+            prefetched_lpt = (char *)calloc(1, 4096);
+            if (prefetched_lpt && !oxc_auth_fetch_msal_transfer_token(prefetched_lpt, 4096)) {
+                free(prefetched_lpt);
+                prefetched_lpt = NULL;
+            }
+        }
 
         /* 3. Poll /state until Provisioned (handling WaitingForResources & ReadyToConnect MSAL LPT) */
         oxc_stream_set_state(c, OXC_ST_PROVISION, "Provisioning cloud console...", NULL);
@@ -1647,8 +1655,13 @@ static void *oxc_stream_worker(void *arg) {
                     if (!msal_sent) {
                         msal_sent = true;
                         oxc_stream_set_state(c, OXC_ST_PROVISION, "Authorizing cloud session (MSAL connect)...", NULL);
-                        char *lpt = (char *)calloc(1, 4096);
-                        if (!lpt || !oxc_auth_fetch_msal_transfer_token(lpt, 4096)) {
+                        char *lpt = prefetched_lpt;
+                        prefetched_lpt = NULL;
+                        if (!lpt) lpt = (char *)calloc(1, 4096);
+                        if (!lpt || !lpt[0]) {
+                            if (lpt && !oxc_auth_fetch_msal_transfer_token(lpt, 4096)) lpt[0] = '\0';
+                        }
+                        if (!lpt || !lpt[0]) {
                             free(lpt);
                             snprintf(fatal_title, sizeof(fatal_title), "Authorization failed");
                             snprintf(last_err, sizeof(last_err), "Could not mint MSAL console transfer token.");
@@ -1719,7 +1732,7 @@ static void *oxc_stream_worker(void *arg) {
                 free(st_resp.data);
             }
 
-            for (int w = 0; w < 7 && !oxc_stream_is_cancelled(c); w++) {
+            for (int w = 0; w < 2 && !oxc_stream_is_cancelled(c); w++) {
                 struct timespec ts = { 0, 100 * 1000 * 1000L };
                 nanosleep(&ts, NULL);
             }
@@ -1742,6 +1755,7 @@ static void *oxc_stream_worker(void *arg) {
         }
     }
 
+    free(prefetched_lpt);
     if (!provisioned || oxc_stream_is_cancelled(c)) {
         if (!oxc_stream_is_cancelled(c)) {
             oxc_stream_set_state(c, OXC_ST_ERROR,

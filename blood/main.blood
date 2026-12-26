@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.16"
+pub const APP_VERSION: str = "0.15.17"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -133,6 +133,10 @@ pub struct AppState {
     diag_qr_image: ui.ImageId = ui.ImageId.none()
     diag_qr_w: u64 = 0u64
     diag_qr_h: u64 = 0u64
+    pad_lx: i64 = 0
+    pad_ly: i64 = 0
+    pad_rx: i64 = 0
+    pad_ry: i64 = 0
 }
 
 fn font_ui(pt: f32, face: u8) -> ui.Font {
@@ -325,7 +329,7 @@ fn pad_stick_msg(ev: ui.InputEvent, stick: u64) -> Msg {
     .PadStick { stick, x: ax, y: ay }
 }
 
-fn draw_pad_stick(mut v: ui.View<Msg>, key: str, stick: u64, p: Palette) {
+fn draw_pad_stick(mut v: ui.View<Msg>, key: str, stick: u64, ax: i64, ay: i64, p: Palette) {
     let outer_st = v.style(ui.Style {
         bg: .Some(ui.Color.from_rgb(0x000000u32, 0.24))
         border_w: 1.4
@@ -334,13 +338,23 @@ fn draw_pad_stick(mut v: ui.View<Msg>, key: str, stick: u64, p: Palette) {
         corners: .Capsule
     })
     let knob_st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.55))
+        bg: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.62))
         radius: 999.0
         corners: .Capsule
     })
+    let ox = ((ax.to_f64() / 32767.0) * 21.0).to_f32()
+    let oy = ((ay.to_f64() / 32767.0) * 21.0).to_f32()
+    let left_pad = 21.0 + ox
+    let top_pad = 21.0 - oy
     v.row(key, ui.Box { w: .Fixed { pt: 124.0 }, h: .Fixed { pt: 124.0 }, align: .Center, justify: .Center, style: outer_st }) { mut v =>
-        v.row("${key}_knob", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, style: knob_st }) { mut v =>
-            v.spacer("${key}_knob_sp", .Fill, .Fill)
+        v.col("${key}_track_y", ui.Box { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 100.0 }, align: .Center, justify: .Start }) { mut v =>
+            v.spacer("${key}_top", .Fill, .Fixed { pt: top_pad })
+            v.row("${key}_track_x", ui.Box { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Start }) { mut v =>
+                v.spacer("${key}_left", .Fixed { pt: left_pad }, .Fill)
+                v.row("${key}_knob", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, style: knob_st }) { mut v =>
+                    v.spacer("${key}_knob_sp", .Fill, .Fill)
+                }
+            }
         }
     }
     v.on_input { move ev =>
@@ -1624,14 +1638,14 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
                 v.row("pad_bot", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
                     v.row("pad_bl", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
                         draw_pad_circle(mut v, "pad_ls", "LS", XBTN_LTHUMB, 46.0, p)
-                        draw_pad_stick(mut v, "pad_lstick", 0u64, p)
+                        draw_pad_stick(mut v, "pad_lstick", 0u64, s.pad_lx, s.pad_ly, p)
                     }
                     v.row("pad_bc", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
                         draw_pad_circle(mut v, "pad_view", "View", XBTN_VIEW, 52.0, p)
                         draw_pad_circle(mut v, "pad_menu", "Menu", XBTN_MENU, 52.0, p)
                     }
                     v.row("pad_br", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
-                        draw_pad_stick(mut v, "pad_rstick", 1u64, p)
+                        draw_pad_stick(mut v, "pad_rstick", 1u64, s.pad_rx, s.pad_ry, p)
                         draw_pad_circle(mut v, "pad_rs", "RS", XBTN_RTHUMB, 46.0, p)
                     }
                 }
@@ -2534,6 +2548,13 @@ pub fn main() -> u8 {
                     let base = if stick == 0u64 { 0u64 } else { 2u64 }
                     let _ = NativeHost.stream_set_key_axis(base, x)
                     let _ = NativeHost.stream_set_key_axis(base + 1u64, y)
+                    if stick == 0u64 {
+                        s.pad_lx = x
+                        s.pad_ly = y
+                    } else {
+                        s.pad_rx = x
+                        s.pad_ry = y
+                    }
                     move cmds
                 }
                 .PadTrigger { which, pressed } => {

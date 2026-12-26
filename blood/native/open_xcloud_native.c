@@ -2789,10 +2789,10 @@ static void oxc_hydrate_parallel(
 ) {
     if (n_pids <= 0) return;
     if (threads < 1) threads = 1;
-    if (threads > 4) threads = 4;
+    if (threads > 12) threads = 12;
     if (n_pids <= 50) threads = 1;
-    OxcHydrateTask tasks[4];
-    pthread_t th[4];
+    OxcHydrateTask tasks[12];
+    pthread_t th[12];
     int spawned = 0;
     for (int t = 0; t < threads; t++) {
         memset(&tasks[t], 0, sizeof(tasks[t]));
@@ -3063,7 +3063,7 @@ static void *oxc_catalog_worker(void *arg) {
 
         /* Hydrate in 50-product batches */
         oxc_diag_log("catalog: public sigl ids=%d", n_pids);
-        oxc_hydrate_parallel((const char (*)[32])pids, n_pids, 4, market, lang, true, parsed, &count);
+        oxc_hydrate_parallel((const char (*)[32])pids, n_pids, 12, market, lang, true, parsed, &count);
         oxc_diag_log("catalog: public hydrated=%d", count);
     } else if (got_sigl) {
         free(sigl.data);
@@ -3126,7 +3126,7 @@ static void *oxc_catalog_worker(void *arg) {
                         if (!dup) snprintf(extra_pids[extra_n++], 32, "%s", acc_list[i].product_id);
                     }
                 }
-                oxc_hydrate_parallel((const char (*)[32])extra_pids, extra_n, 4, market, lang, false, parsed, &count);
+                oxc_hydrate_parallel((const char (*)[32])extra_pids, extra_n, 12, market, lang, false, parsed, &count);
                 oxc_diag_log("catalog: extra hydrated=%d total=%d", extra_n, count);
                 free(extra_pids);
             }
