@@ -3,7 +3,8 @@ name: Linux ARM64 AppImage
 on:
   pull_request:
     paths:
-      - "linux/**"
+      - "blood/**"
+      - "app/src/main/res/drawable/ic_logo.png"
       - ".github/workflows/linux-appimage.yml"
   release:
     types: [published]
@@ -12,7 +13,7 @@ on:
       release_tag:
         description: Existing GitHub Release that should receive the Linux assets
         required: true
-        default: v0.15.11-beta.1
+        default: v0.15.12-linux-beta.1
       publish:
         description: Upload the AppImage and checksums to that release
         type: boolean
@@ -30,107 +31,73 @@ jobs:
   build:
     name: Build ARM64 AppImage
     runs-on: ubuntu-22.04-arm
-    defaults:
-      run:
-        working-directory: linux
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify the Android APK is already attached
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '.assets[].name' | grep -Eqi '\.apk$'; then
-              exit 0
-            fi
-            echo "Waiting for the signed APK (attempt $attempt/30)..."
-            sleep 10
-          done
-          echo "Release $RELEASE_TAG has no signed APK after 5 minutes" >&2
-          exit 1
-
-      - name: Install Linux dependencies
+      - name: Install Linux desktop and media dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config cmake clang libclang-dev nasm \
-            libva-dev libdrm-dev libudev-dev libasound2-dev libx11-dev libxkbcommon-dev \
-            libxkbcommon-x11-0 libvulkan-dev pax-utils patchelf squashfs-tools file curl
+          sudo apt-get install -y build-essential pkg-config curl unzip file patchelf squashfs-tools             lsb-release wget software-properties-common gnupg             libwayland-dev libxcb1-dev libxcb-randr0-dev libxkbcommon-dev             libfreetype-dev libharfbuzz-dev libfontconfig-dev libdbus-1-dev             libcurl4-openssl-dev libpng-dev libjpeg-turbo8-dev             mesa-vulkan-drivers libvulkan1 fonts-dejavu-core
 
-      - name: Install Blood-compatible LLVM
+      - name: Install Clang 19
         run: |
           curl -fsSL https://apt.llvm.org/llvm.sh -o /tmp/llvm.sh
           chmod +x /tmp/llvm.sh
-          sudo /tmp/llvm.sh 18
-          sudo apt-get install -y clang-18 lld-18
+          sudo /tmp/llvm.sh 19
+          sudo apt-get install -y clang-19 lld-19
+          clang-19 --version
 
-      - uses: jdx/mise-action@v2
-        with:
-          working_directory: linux
-
-      - name: Install pinned tools and build dependencies
+      - name: Install pinned wgpu-native v29 (ARM64)
         run: |
-          mise trust
-          mise install
+          mkdir -p /tmp/wgpu-native
+          curl -fL --retry 3             -o /tmp/wgpu-native/wgpu-linux-aarch64-release.zip             https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-aarch64-release.zip
+          echo "015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a  /tmp/wgpu-native/wgpu-linux-aarch64-release.zip"             | sha256sum --check
+          unzip -qo /tmp/wgpu-native/wgpu-linux-aarch64-release.zip -d /tmp/wgpu-native/unpacked
+          sudo mkdir -p /usr/local/include/webgpu /usr/local/lib
+          sudo cp -a /tmp/wgpu-native/unpacked/include/webgpu/. /usr/local/include/webgpu/
+          sudo cp -a /tmp/wgpu-native/unpacked/lib/libwgpu_native.so /usr/local/lib/
+          sudo ldconfig
 
       - name: Download pinned ARM64 AppImage tool
         run: |
-          mkdir -p .tools
-          curl -fL --retry 3 \
-            -o .tools/appimagetool-aarch64.AppImage \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
-          echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  .tools/appimagetool-aarch64.AppImage" | sha256sum --check
-          chmod +x .tools/appimagetool-aarch64.AppImage
+          mkdir -p blood/.tools
+          curl -fL --retry 3             -o blood/.tools/appimagetool-aarch64.AppImage             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
+          echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  blood/.tools/appimagetool-aarch64.AppImage"             | sha256sum --check
+          chmod +x blood/.tools/appimagetool-aarch64.AppImage
 
       - name: Download pinned Blood compiler
-        working-directory: ${{ github.workspace }}
         run: |
           mkdir -p blood/.tools
-          curl -fL --retry 3 \
-            -o blood/.tools/blood.tar.gz \
-            https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-arm64.tar.gz
-          echo "d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e  blood/.tools/blood.tar.gz" \
-            | sha256sum --check
+          curl -fL --retry 3             -o blood/.tools/blood.tar.gz             https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-arm64.tar.gz
+          echo "d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e  blood/.tools/blood.tar.gz"             | sha256sum --check
           tar -xzf blood/.tools/blood.tar.gz -C blood/.tools
           chmod +x blood/.tools/blood
 
-      - name: Build AppImage
-        env:
-          APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
-          OPENXCLOUD_BUILD_TAG: ${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
-          OPENXCLOUD_BUILD_COMMIT: ${{ github.sha }}
-          OPENXCLOUD_BUILD_DATE: ${{ github.event.release.published_at }}
-        run: |
-          export OPENXCLOUD_BUILD_DATE="${OPENXCLOUD_BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
-          export FFMPEG_DIR="$PWD/.deps/ffmpeg-linux-arm64"
-          mise run package
-
-      - name: Build Blood AppImage
-        working-directory: ${{ github.workspace }}
+      - name: Build and verify Linux ARM64 AppImage
         env:
           BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
           BLOOD_CC: ${{ github.workspace }}/blood/packaging/linux/blood-clang
-          APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
-          BLOOD_TARGET_DIR: ${{ github.workspace }}/linux/target
-        run: ./blood/packaging/linux/build-appimage.sh
+          OPENXCLOUD_CLANG: clang-19
+          APPIMAGETOOL: ${{ github.workspace }}/blood/.tools/appimagetool-aarch64.AppImage
+          OPENXCLOUD_TARGET_DIR: ${{ github.workspace }}/blood/target
+        run: |
+          ./blood/packaging/linux/build-appimage.sh
+          # Verify the built ARM64 AppImage renders a real Vulkan frame cleanly
+          APPIMAGE_EXTRACT_AND_RUN=1 ./blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage             --headless-render /tmp/arm64-smoke.png --frames 2
+          test -s /tmp/arm64-smoke.png
+          file /tmp/arm64-smoke.png | grep -q "PNG image data"
 
       - uses: actions/upload-artifact@v4
         with:
           name: open-xcloud-linux-arm64
           path: |
-            linux/target/linux-arm64/open-xCloud-linux-arm64.AppImage
-            linux/target/linux-arm64/open-xCloud-linux-arm64.tar.gz
-            linux/target/linux-arm64/SHA256SUMS
-            linux/target/linux-arm64/open-xCloud-blood-linux-arm64.AppImage
-            linux/target/linux-arm64/open-xCloud-blood-linux-arm64.tar.gz
-            linux/target/linux-arm64/BLOOD-SHA256SUMS
+            blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage
+            blood/target/linux-arm64/open-xCloud-linux-arm64.tar.gz
+            blood/target/linux-arm64/SHA256SUMS
           if-no-files-found: error
 
   publish:
-    name: Add assets to GitHub Release
+    name: Add Linux assets to GitHub Release
     needs: build
     if: >-
       github.event_name == 'release' ||
@@ -144,7 +111,7 @@ jobs:
           name: open-xcloud-linux-arm64
           path: release-assets
 
-      - name: Upload Linux beta assets
+      - name: Upload Linux release assets
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}

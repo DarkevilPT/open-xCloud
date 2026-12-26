@@ -1,0 +1,106 @@
+namespace open_xcloud
+
+pub const COVER_W: u64 = 300u64
+pub const COVER_H: u64 = 200u64
+pub const COVER_BYTES: u64 = 240_000u64
+pub const LOGO_W: u64 = 96u64
+pub const LOGO_H: u64 = 64u64
+pub const LOGO_BYTES: u64 = 24_576u64
+
+pub extern service NativeHost {
+    fn window_minimize() -> u64 = "oxc_window_minimize";
+    fn window_toggle_maximize() -> u64 = "oxc_window_toggle_maximize";
+    fn config_dir(mut out: [u8]) -> u64 = "oxc_config_dir";
+    fn find_logo_path(mut out: [u8]) -> u64 = "oxc_find_logo_path";
+    fn open_url(url: [u8]) -> u64 = "oxc_open_url";
+    fn copy_clipboard(text: [u8]) -> u64 = "oxc_copy_clipboard";
+    fn load_image_rgba(path: [u8], mut dst: [u8], target_w: u64, target_h: u64) -> u64 = "oxc_load_image_rgba";
+
+    fn catalog_start(market: [u8], lang: [u8]) -> u64 = "oxc_catalog_start";
+    fn catalog_status() -> u64 = "oxc_catalog_status";
+    fn catalog_count() -> u64 = "oxc_catalog_count";
+    fn catalog_covers_loaded() -> u64 = "oxc_catalog_covers_loaded";
+    fn catalog_get_field(idx: u64, field: u64, mut out: [u8]) -> u64 = "oxc_catalog_get_field";
+    fn catalog_take_cover(idx: u64, mut dst: [u8]) -> u64 = "oxc_catalog_take_cover";
+
+    fn auth_init_saved() -> u64 = "oxc_auth_init_saved";
+    fn auth_start() -> u64 = "oxc_auth_start";
+    fn auth_cancel() -> u64 = "oxc_auth_cancel";
+    fn auth_sign_out() -> u64 = "oxc_auth_sign_out";
+    fn auth_status() -> u64 = "oxc_auth_status";
+    fn auth_get_field(field: u64, mut out: [u8]) -> u64 = "oxc_auth_get_field";
+
+    fn update_check(beta: u64) -> u64 = "oxc_update_check";
+    fn update_status() -> u64 = "oxc_update_status";
+    fn update_get_field(field: u64, mut out: [u8]) -> u64 = "oxc_update_get_field";
+}
+
+priv fn bytes_to_str(buf: Vec<u8>, n: u64) -> str {
+    if n == 0u64 || n > buf.len() { return "" }
+    let slice = buf.slice(0u64, n)
+    match try std.text.from_utf8(slice) {
+        .Ok(s) => move s
+        .Err(_) => ""
+    }
+}
+
+pub fn get_config_dir() -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(512u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 512u64)
+        NativeHost.config_dir(mut s)
+    }
+    bytes_to_str(b, n)
+}
+
+pub fn get_logo_path() -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(512u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 512u64)
+        NativeHost.find_logo_path(mut s)
+    }
+    bytes_to_str(b, n)
+}
+
+pub fn open_external_url(url: str) -> bool needs { NativeHost } {
+    let b = std.bytes.of_str(url)
+    NativeHost.open_url(b.view_of()) != 0u64
+}
+
+pub fn copy_to_clipboard(text: str) -> bool needs { NativeHost } {
+    let b = std.bytes.of_str(text)
+    NativeHost.copy_clipboard(b.view_of()) != 0u64
+}
+
+pub fn start_live_catalog(market: str, lang: str) -> bool needs { NativeHost } {
+    let mb = std.bytes.of_str(market)
+    let lb = std.bytes.of_str(lang)
+    NativeHost.catalog_start(mb.view_of(), lb.view_of()) != 0u64
+}
+
+pub fn read_catalog_field(idx: u64, field: u64) -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(320u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 320u64)
+        NativeHost.catalog_get_field(idx, field, mut s)
+    }
+    bytes_to_str(b, n)
+}
+
+pub fn read_auth_field(field: u64) -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(256u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 256u64)
+        NativeHost.auth_get_field(field, mut s)
+    }
+    bytes_to_str(b, n)
+}
+
+pub fn read_update_field(field: u64) -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(256u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 256u64)
+        NativeHost.update_get_field(field, mut s)
+    }
+    bytes_to_str(b, n)
+}

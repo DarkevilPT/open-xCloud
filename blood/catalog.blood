@@ -1,0 +1,132 @@
+namespace open_xcloud
+
+@derive(Copy, Eq)
+pub enum LibraryTab {
+    All
+    MyLibrary
+    Favorites
+}
+
+@derive(Copy, Eq)
+pub enum LinkState {
+    Loading
+    Synced
+    Offline
+}
+
+pub struct GameEntry {
+    product_id: str
+    title_id: str
+    name: str
+    publisher: str
+    badge: str
+    owned: bool
+    favorite: bool
+    image: ui.ImageId = ui.ImageId.none()
+    has_real_cover: bool = false
+    c1: u32 = 0x102038u32
+    c2: u32 = 0x070C18u32
+    accent: u32 = 0x4CC2FFu32
+}
+
+priv fn make_starter(
+    product_id: str,
+    title_id: str,
+    name: str,
+    publisher: str,
+    badge: str,
+    owned: bool,
+    favorite: bool,
+    c1: u32,
+    c2: u32,
+    accent: u32,
+) -> GameEntry {
+    GameEntry {
+        product_id: product_id.clone()
+        title_id: title_id.clone()
+        name: name.clone()
+        publisher: publisher.clone()
+        badge: badge.clone()
+        owned
+        favorite
+        c1
+        c2
+        accent
+    }
+}
+
+pub fn default_catalog() -> Vec<GameEntry> {
+    let out: Vec<GameEntry> = []
+    out.push(make_starter("9NNX1VVR3KNQ", "FORZAHORIZON5", "Forza Horizon 5", "Xbox Game Studios", "GAME PASS", true, true, 0x7A2442u32, 0x140E2Bu32, 0xFF8A3Du32))
+    out.push(make_starter("9PP5G1F0C2B6", "HALOINFINITE", "Halo Infinite", "343 Industries", "GAME PASS", true, true, 0x13384Au32, 0x0A1526u32, 0x7BE33Au32))
+    out.push(make_starter("9NCJSXWWTPMT", "STARFIELD", "Starfield", "Bethesda Softworks", "GAME PASS", true, false, 0x1C2548u32, 0x090D1Eu32, 0xE7B03Bu32))
+    out.push(make_starter("9N201DBXJ5HS", "HELLBLADE2", "Senua's Saga: Hellblade II", "Ninja Theory", "GAME PASS", true, false, 0x2F2329u32, 0x0D0A10u32, 0x7BAED6u32))
+    out.push(make_starter("9N9KP9KTKZC7", "INDIANAJONES", "Indiana Jones & The Great Circle", "Bethesda Softworks", "GAME PASS", true, true, 0x5E3418u32, 0x140D0Au32, 0xF5B942u32))
+    out.push(make_starter("9P2N57MC619K", "SEAOFTHIEVES", "Sea of Thieves", "Rare Ltd.", "GAME PASS", true, false, 0x0D424Au32, 0x071822u32, 0x34D399u32))
+    out.push(make_starter("9N86B89T164B", "PALWORLD", "Palworld", "Pocketpair", "GAME PASS", true, false, 0x1A486Eu32, 0x0C1A34u32, 0x5BD4FFu32))
+    out.push(make_starter("9P5S26314HWQ", "DOOMETERNAL", "DOOM Eternal", "id Software", "GAME PASS", true, false, 0x6B1818u32, 0x16090Bu32, 0xFF5A36u32))
+    out.push(make_starter("9NJDD0JGPP2Q", "GROUNDED", "Grounded", "Obsidian Entertainment", "GAME PASS", true, false, 0x1B4D2Eu32, 0x0B1E18u32, 0x7BE33Au32))
+    out.push(make_starter("9N54CX9XJBP6", "HIFIRUSH", "Hi-Fi RUSH", "Tango Gameworks", "GAME PASS", true, false, 0x5C1B5Au32, 0x150D2Cu32, 0xFF4D8Du32))
+    out.push(make_starter("9ND0CG3LM22K", "LIESOFP", "Lies of P", "NEOWIZ", "CLOUD READY", false, false, 0x242A3Eu32, 0x0A0D18u32, 0x9BB8E8u32))
+    out.push(make_starter("BT5P2X999VH2", "FORTNITE", "Fortnite", "Epic Games", "FREE TO PLAY", true, false, 0x243B82u32, 0x0E1338u32, 0x4CC2FFu32))
+    out.push(make_starter("9PMQDM08SNK9", "MSFS2024", "Microsoft Flight Simulator", "Asobo Studio", "GAME PASS", true, false, 0x193B5Cu32, 0x081526u32, 0x90D5FFu32))
+    out.push(make_starter("C3KLDKZBHNCZ", "FALLOUT4", "Fallout 4", "Bethesda Game Studios", "GAME PASS", true, false, 0x1C3A4Cu32, 0x0C1520u32, 0xF5C842u32))
+    out.push(make_starter("9P43J3N15N0G", "MINECRAFT", "Minecraft Legends", "Mojang Studios", "GAME PASS", true, false, 0x1E4C32u32, 0x0A1B16u32, 0x62E86Au32))
+    out.push(make_starter("BX3M8L83BBRW", "CYBERPUNK2077", "Cyberpunk 2077", "CD PROJEKT RED", "CLOUD READY", false, false, 0x685412u32, 0x141022u32, 0xFCE300u32))
+    move out
+}
+
+pub fn ascii_lower_contains(haystack: str, needle: str) -> bool {
+    if needle.is_empty() { return true }
+    if needle.len() > haystack.len() { return false }
+    let hn = haystack.len()
+    let nn = needle.len()
+    let limit = hn - nn + 1u64
+    for i in 0..limit {
+        let matched = true
+        for j in 0..nn {
+            let a = haystack.byte(i + j)
+            let b = needle.byte(j)
+            let la = if a >= 65u8 && a <= 90u8 { a + 32u8 } else { a }
+            let lb = if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
+            if la != lb {
+                matched = false
+                break
+            }
+        }
+        if matched { return true }
+    }
+    false
+}
+
+pub fn filter_indices(games: [GameEntry], tab: LibraryTab, query: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let q = query.trim()
+    for i in 0..games.len() {
+        let tab_ok = match tab {
+            .All => true
+            .MyLibrary => games[i].owned
+            .Favorites => games[i].favorite
+        }
+        if !tab_ok { continue }
+        if !q.is_empty() {
+            let name_hit = ascii_lower_contains(games[i].name, q)
+            let pub_hit = ascii_lower_contains(games[i].publisher, q)
+            if !name_hit && !pub_hit { continue }
+        }
+        out.push(i)
+    }
+    move out
+}
+
+pub fn color_triplet_for_index(idx: u64) -> (u32, u32, u32) {
+    let m = idx % 8u64
+    if m == 0u64 { (0x1B3B6Au32, 0x091326u32, 0x4CC2FFu32) }
+    else if m == 1u64 { (0x622446u32, 0x150B24u32, 0xFF7B4Du32) }
+    else if m == 2u64 { (0x154A3Au32, 0x081A18u32, 0x7BE33Au32) }
+    else if m == 3u64 { (0x4D3219u32, 0x160D0Cu32, 0xE7B03Bu32) }
+    else if m == 4u64 { (0x3D1F5Cu32, 0x0F0C24u32, 0xD0BCFFu32) }
+    else if m == 5u64 { (0x5A1C28u32, 0x160A10u32, 0xFB7185u32) }
+    else if m == 6u64 { (0x124256u32, 0x071522u32, 0x34D399u32) }
+    else { (0x2A3254u32, 0x0B0E1Eu32, 0x90D5FFu32) }
+}

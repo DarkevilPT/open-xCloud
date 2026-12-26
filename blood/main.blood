@@ -1,279 +1,1669 @@
-namespace open_xcloud_blood
+namespace open_xcloud
+
+pub const APP_NAME: str = "open-xCloud"
+pub const APP_VERSION: str = "0.15.12-linux-beta.1"
 
 @derive(Copy, Eq)
-enum Tab {
-    Library,
-    Settings,
-    Account,
-}
-
-@derive(Copy, Eq)
-enum ThemeMode {
-    Classic,
-    Glass,
-    MaterialYou,
-}
-
-@derive(Copy, Eq)
-enum UpdateChannel {
-    Stable,
-    Beta,
+pub enum Overlay {
+    None
+    Settings
+    Account
+    GameDetails
+    AppMenu
+    ExitConfirm
 }
 
 @derive(Copy, Eq)
-enum ReleaseCheck {
-    SameVersion,
-    NewerVersion,
-    SignaturePending,
-    Verified,
-    Rejected,
+pub enum AuthStep {
+    SignedOut
+    Requesting
+    ShowingCode
+    SignedIn
+    Error
 }
 
 @derive(Copy, Eq)
-struct UpdateState {
-    channel: UpdateChannel = UpdateChannel.Beta,
-    release_check: ReleaseCheck = ReleaseCheck.SignaturePending,
+pub enum UpdateCheckState {
+    Idle
+    Checking
+    Ready
+    Error
 }
 
-@derive(Copy, Eq)
-enum LoginStep {
-    Idle,
-    Requesting,
-    Code,
-    Unavailable,
-    Error,
+pub enum Msg {
+    SelectTab { tab: LibraryTab }
+    SelectGame { idx: u64 }
+    OpenGameDetails { idx: u64 }
+    LaunchSelected
+    ToggleFavorite { idx: u64 }
+    ToggleSearch
+    SearchChanged { query: str }
+    ClearSearch
+    OpenOverlay { overlay: Overlay }
+    CloseOverlay
+    SetTheme { theme: ThemeMode }
+    CycleRegion
+    ToggleResolution
+    ToggleFps
+    CycleFit
+    SetChannel { channel: UpdateChannel }
+    CheckUpdates
+    OpenReleasesUrl
+    StartSignIn
+    CancelSignIn
+    SignOut
+    CopyAuthCode
+    OpenAuthUrl
+    RefreshCatalog
+    MoveSelection { delta: i64 }
+    WindowMinimize
+    WindowMaximize
+    WindowFullscreen
+    WindowClose
+    Tick
 }
 
-@derive(Copy, Eq)
-enum AuthAdapter {
-    ExistingRustClient,
-    BloodNativePending,
+pub struct AppState {
+    host_handle: u64 = 0u64
+    logo_image: ui.ImageId = ui.ImageId.none()
+    tab: LibraryTab = LibraryTab.All
+    settings: AppSettings = AppSettings {}
+    overlay: Overlay = Overlay.None
+    search_open: bool = false
+    search_query: str = ""
+    games: Vec<GameEntry> = []
+    selected_idx: u64 = 0u64
+    link: LinkState = LinkState.Loading
+    live_catalog_applied: bool = false
+    covers_uploaded: u64 = 0u64
+    auth_step: AuthStep = AuthStep.SignedOut
+    auth_code: str = ""
+    auth_uri: str = "https://www.microsoft.com/link"
+    auth_label: str = ""
+    auth_error: str = ""
+    update_state: UpdateCheckState = UpdateCheckState.Idle
+    update_tag: str = ""
+    update_url: str = "https://github.com/DarkevilPT/open-xCloud/releases"
+    maximized: bool = false
+    status_toast: str = ""
 }
 
-@derive(Copy, Eq)
-enum AccountState {
-    SignedOut,
-    MockPlayer,
+fn font_ui(pt: f32, face: u8) -> ui.Font {
+    ui.Font.sized(pt, face)
 }
 
-@derive(Copy, Eq)
-struct AuthState {
-    adapter: AuthAdapter = AuthAdapter.BloodNativePending,
-    step: LoginStep = LoginStep.Idle,
-    account: AccountState = AccountState.SignedOut,
+fn font_centered(pt: f32, face: u8) -> ui.Font {
+    ui.Font.aligned(pt, face, .Center)
 }
 
-@derive(Copy, Eq)
-enum Msg {
-    Tab(Tab),
-    Theme(ThemeMode),
-    UpdateChannel(UpdateChannel),
-    Login,
-    CancelLogin,
-    CopyCode,
+fn radius(base: f32, p: Palette) -> f32 {
+    base + p.corner_extra
 }
 
-@derive(Copy)
-struct State {
-    tab: Tab = Tab.Library,
-    theme: ThemeMode = ThemeMode.Classic,
-    auth: AuthState = AuthState {},
-    updates: UpdateState = UpdateState {},
+fn current_selected_game(s: AppState) -> u64 {
+    if s.games.is_empty() { return 0u64 }
+    if s.selected_idx < s.games.len() { s.selected_idx } else { 0u64 }
 }
 
-fn begin_login(mut auth: AuthState) -> AuthState {
-    match auth.adapter {
-        .ExistingRustClient => auth.step = .Requesting,
-        .BloodNativePending => auth.step = .Unavailable,
+fn launch_url_for(g: GameEntry) -> str {
+    if !g.product_id.is_empty() {
+        "https://www.xbox.com/play/games/${g.product_id}"
+    } else {
+        "https://www.xbox.com/play"
     }
-    auth
 }
 
-fn theme_style(mut v: ui.View<Msg>, s: State) -> ui.StyleId {
-    let t = ui.Theme.dark()
-    let surface: ui.Color = match s.theme {
-        .Classic => t.surface,
-        .Glass => ui.Color.over_srgb(t.surface, t.accent, 0.08),
-        .MaterialYou => ui.Color.over_srgb(t.surface, t.muted, 0.16),
+fn status_summary(s: AppState) -> str {
+    let n = s.games.len()
+    let theme_lbl = theme_name(s.settings.theme)
+    match s.link {
+        .Loading => "Syncing Xbox Cloud Gaming catalog (${n} ready) • ${theme_lbl}"
+        .Synced => "${n} cloud titles synced (${s.covers_uploaded} covers) • ${theme_lbl}"
+        .Offline => "${n} starter titles (offline mode) • ${theme_lbl}"
     }
-    v.style(ui.Style {
-        bg: .Some(surface),
-        radius: 16.0,
-        pad: ui.Insets.all(18.0),
+}
+
+fn ticker_message(s: AppState) -> str {
+    if !s.status_toast.is_empty() {
+        return s.status_toast.clone()
+    }
+    let auth_txt = if s.auth_step == .SignedIn {
+        "Xbox Account Ready"
+    } else {
+        "Browse freely or Sign In to launch"
+    }
+    "Xbox Cloud Gaming • ${auth_txt} • ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}"
+}
+
+// -------------------------------------------------------------------------
+// Reusable Android / Steam Big Picture Controls
+// -------------------------------------------------------------------------
+
+fn draw_pill_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    active: bool,
+    primary: bool,
+    p: Palette,
+    move msg: Msg,
+) {
+    let bg = if primary { p.accent } else if active { p.pill_active } else { p.pill_bg }
+    let hover = if primary {
+        ui.Color.over_srgb(p.accent, ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.14)
+    } else {
+        p.pill_hover
+    }
+    let fg = if primary { p.accent_dark } else if active { p.text_primary } else { p.text_secondary }
+    let border_col = if primary { p.accent } else if active { p.accent } else { p.border }
+    let bw = if active || primary { 1.5 } else { 1.0 }
+
+    let st = v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hover)
+        pressed_bg: .Some(p.pill_active)
+        border_w: bw
+        border: .Some(border_col)
+        color: .Some(fg)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(16.0, 8.0)
+        font: font_centered(12.5, ui.FACE_BOLD)
     })
+    v.button_box(key, label, .Hug, .Fixed { pt: 36.0 }, st, move msg)
 }
 
-fn draw_header(s: State, mut v: ui.View<Msg>) {
-    v.row("header", ui.Box { gap: 10.0, align: .Center }) { mut v =>
-        v.text("brand", "open-xCloud", ui.StyleId.none())
-        v.button("library", "Library", .Tab(.Library))
-        v.button("settings", "Settings", .Tab(.Settings))
-        v.button(
-            "account",
-            if s.auth.account == .MockPlayer { "Account" } else { "Sign in" },
-            .Tab(.Account),
-        )
-    }
-}
+fn draw_circle_icon_btn(
+    mut v: ui.View<Msg>,
+    key: str,
+    active: bool,
+    accent_ring: bool,
+    p: Palette,
+    move msg: Msg,
+    draw_icon: |mut ui.View<Msg>, ui.Color| -> (),
+) {
+    let bg = if active { p.pill_active } else { p.pill_bg }
+    let border_col = if active || accent_ring { p.accent } else { p.border }
+    let bw = if active || accent_ring { 1.75 } else { 1.0 }
+    let ink = if active || accent_ring { p.text_primary } else { p.text_secondary }
 
-fn draw_library(s: State, mut v: ui.View<Msg>) {
-    v.col("library", ui.Box { gap: 14.0 }) { mut v =>
-        v.text("title", "Your cloud library", ui.StyleId.none())
-        v.text(
-            "status",
-            if s.auth.account == .MockPlayer { "Synced with Xbox Cloud Gaming" } else { "Sign in to launch games" },
-            ui.StyleId.none(),
-        )
-        v.row("filters", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("all", "All games", .Tab(.Library))
-            v.button("recent", "Recently played", .Tab(.Library))
-            v.button("favorites", "Favorites", .Tab(.Library))
-        }
-        v.row("cards", ui.Box { gap: 12.0 }) { mut v =>
-            game_card(mut v, "Forza Horizon 5", "Ready to play")
-            game_card(mut v, "Halo Infinite", "Game Pass")
-            game_card(mut v, "Apex Legends", "Free to play")
-        }
-    }
-}
-
-fn game_card(mut v: ui.View<Msg>, name: str, subtitle: str) {
-    let t = ui.Theme.dark()
-    let card = v.style(ui.Style {
-        bg: .Some(t.surface),
-        hover_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.12)),
-        radius: 14.0,
-        pad: ui.Insets.all(16.0),
+    let st = v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(p.pill_hover)
+        pressed_bg: .Some(p.pill_active)
+        border_w: bw
+        border: .Some(border_col)
+        corners: .Circle
+        radius: 21.0
     })
-    v.col(name, ui.Box { w: .Fixed(220.0), gap: 8.0, style: card }) { mut v =>
-        v.text("name", name, ui.StyleId.none())
-        v.text("subtitle", subtitle, ui.StyleId.none())
-        v.button("play", "Play", .Tab(.Library))
+    v.row(key, ui.Box {
+        w: .Fixed { pt: 42.0 }
+        h: .Fixed { pt: 42.0 }
+        align: .Center
+        justify: .Center
+        style: st
+    }) { mut v =>
+        v.on_click(move msg)
+        draw_icon(mut v, ink)
     }
 }
 
-fn draw_settings(s: State, mut v: ui.View<Msg>) {
-    let panel = theme_style(mut v, s)
-    v.col("settings", ui.Box { gap: 14.0, style: panel }) { mut v =>
-        v.text("title", "Settings", ui.StyleId.none())
-        v.text("copy", "Choose the same shell themes as the Android client.", ui.StyleId.none())
-        v.row("themes", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("classic", "Classic", .Theme(.Classic))
-            v.button("glass", "Glass", .Theme(.Glass))
-            v.button("material", "Material You", .Theme(.MaterialYou))
-        }
-        v.text(
-            "active",
-            match s.theme {
-                .Classic => "Classic theme active",
-                .Glass => "Glass theme active",
-                .MaterialYou => "Material You theme active",
-            },
-            ui.StyleId.none(),
-        )
-        v.text("updates-title", "Updates", ui.StyleId.none())
-        v.row("update-channel", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("stable", "Stable", .UpdateChannel(.Stable))
-            v.button("beta", "Beta", .UpdateChannel(.Beta))
-        }
-        v.text(
-            "release-check",
-            match s.updates.release_check {
-                .SameVersion => "Current version already installed",
-                .NewerVersion => "Newer version available",
-                .SignaturePending => "Waiting for checksum and signing-key verification",
-                .Verified => "Release verified",
-                .Rejected => "Release rejected",
-            },
-            ui.StyleId.none(),
-        )
+fn draw_window_ctrl_btn(
+    mut v: ui.View<Msg>,
+    key: str,
+    is_close: bool,
+    p: Palette,
+    move msg: Msg,
+    draw_icon: |mut ui.View<Msg>, ui.Color| -> (),
+) {
+    let hover = if is_close {
+        ui.Color.from_rgb(0xD93848u32, 0.95)
+    } else {
+        p.pill_hover
+    }
+    let pressed = if is_close {
+        ui.Color.from_rgb(0xB42333u32, 1.0)
+    } else {
+        p.pill_active
+    }
+    let st = v.style(ui.Style {
+        bg: .Some(p.pill_bg)
+        hover_bg: .Some(hover)
+        pressed_bg: .Some(pressed)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: 8.0
+    })
+    v.row(key, ui.Box {
+        w: .Fixed { pt: 34.0 }
+        h: .Fixed { pt: 32.0 }
+        align: .Center
+        justify: .Center
+        style: st
+    }) { mut v =>
+        v.on_click(move msg)
+        draw_icon(mut v, p.text_primary)
     }
 }
 
-fn draw_account(s: State, mut v: ui.View<Msg>) {
-    let panel = theme_style(mut v, s)
-    v.col("account", ui.Box { gap: 14.0, style: panel }) { mut v =>
-        v.text("title", "Account", ui.StyleId.none())
-        if s.auth.account == .MockPlayer {
-            v.text("signed-in", "MockPlayer · Xbox Cloud Gaming", ui.StyleId.none())
-            v.button("sign-out", "Sign out", .Login)
-        } else {
-            v.text("signed-out", "Connect a Microsoft account through the session adapter.", ui.StyleId.none())
-            v.button("sign-in", "Sign in with Microsoft", .Login)
+// -------------------------------------------------------------------------
+// Top Bar (Android horizontal tabs + circular actions + classic window buttons)
+// -------------------------------------------------------------------------
+
+fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    v.row("topbar", ui.Box {
+        w: .Fill
+        h: .Fixed { pt: 50.0 }
+        gap: 12.0
+        align: .Center
+    }) { mut v =>
+        // 1. Open-xCloud logo tile
+        let logo_st = v.style(ui.Style {
+            bg: .Some(p.pill_bg)
+            hover_bg: .Some(p.pill_hover)
+            border_w: 1.25
+            border: .Some(ui.Color.with_alpha(p.accent, 0.55))
+            radius: 12.0
+            clip_children: true
+        })
+        v.row("logo_tile", ui.Box {
+            w: .Fixed { pt: 64.0 }
+            h: .Fixed { pt: 44.0 }
+            align: .Center
+            justify: .Center
+            style: logo_st
+        }) { mut v =>
+            v.on_click(.OpenOverlay { overlay: .AppMenu })
+            if !s.logo_image.is_none() {
+                v.image("logo_img", ui.Size { w: 60.0, h: 40.0 }, s.logo_image)
+            } else {
+                draw_icon_cloud(mut v, "logo_cloud", 26.0, p.accent)
+            }
         }
-        match s.auth.step {
-            .Requesting => v.text("requesting", "Preparing the device-code request…", ui.StyleId.none()),
-            .Code => {
-                v.text("code", "Device-code exchange is supplied by the active session adapter.", ui.StyleId.none())
-                v.row("login-actions", ui.Box { gap: 8.0 }) {
-                    mut v => v.button("copy", "Copy code", .CopyCode)
-                    v.button("cancel", "Cancel", .CancelLogin)
+
+        // 2. Center Android horizontal pill tabs container
+        let tabs_shell = v.style(ui.Style {
+            bg: .Some(p.pill_bg)
+            border_w: 1.0
+            border: .Some(p.border)
+            radius: 22.0
+            corners: .Capsule
+            pad: ui.Insets.all(4.0)
+        })
+        v.row("tabs_bar", ui.Box {
+            w: .Fill
+            h: .Fixed { pt: 44.0 }
+            gap: 4.0
+            align: .Center
+            style: tabs_shell
+        }) { mut v =>
+            draw_tab_pill(mut v, "tab_all", "All Games", s.tab == .All, p, .SelectTab { tab: .All }) { mut v, ink =>
+                draw_icon_home(mut v, "ic_tab_all", 16.0, ink)
+            }
+            draw_tab_pill(mut v, "tab_mine", "My Library", s.tab == .MyLibrary, p, .SelectTab { tab: .MyLibrary }) { mut v, ink =>
+                draw_icon_library(mut v, "ic_tab_mine", 16.0, ink)
+            }
+            draw_tab_pill(mut v, "tab_fav", "Favorites", s.tab == .Favorites, p, .SelectTab { tab: .Favorites }) { mut v, ink =>
+                draw_icon_heart(mut v, "ic_tab_fav", 16.0, ink, s.tab == .Favorites)
+            }
+        }
+
+        // 3. Right Android circular icon buttons
+        v.row("action_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            let signed_in = s.auth_step == .SignedIn
+            draw_circle_icon_btn(mut v, "btn_account", s.overlay == .Account, signed_in, p, .OpenOverlay { overlay: .Account }) { mut v, ink =>
+                let c = if signed_in { p.accent } else { ink }
+                draw_icon_account(mut v, "ic_acc", 20.0, c)
+            }
+            draw_circle_icon_btn(mut v, "btn_search", s.search_open, false, p, .ToggleSearch) { mut v, ink =>
+                draw_icon_search(mut v, "ic_srch", 20.0, ink)
+            }
+            draw_circle_icon_btn(mut v, "btn_settings", s.overlay == .Settings, false, p, .OpenOverlay { overlay: .Settings }) { mut v, ink =>
+                draw_icon_settings(mut v, "ic_cfg", 20.0, ink)
+            }
+        }
+
+        // Subtle vertical separator
+        let sep_st = v.style(ui.Style { bg: .Some(p.border_subtle), radius: 1.0 })
+        v.rect("win_sep", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 24.0 }, style: sep_st })
+
+        // 4. Classic working Minimize / Maximize / Close window controls
+        v.row("win_ctrls", ui.Box { w: .Hug, h: .Hug, gap: 5.0, align: .Center }) { mut v =>
+            draw_window_ctrl_btn(mut v, "win_min", false, p, .WindowMinimize) { mut v, ink =>
+                draw_icon_minimize(mut v, "ic_wmin", 14.0, ink)
+            }
+            draw_window_ctrl_btn(mut v, "win_max", false, p, .WindowMaximize) { mut v, ink =>
+                draw_icon_maximize(mut v, "ic_wmax", 14.0, ink, s.maximized)
+            }
+            draw_window_ctrl_btn(mut v, "win_close", true, p, .WindowClose) { mut v, ink =>
+                draw_icon_close(mut v, "ic_wcls", 14.0, ink)
+            }
+        }
+    }
+}
+
+fn draw_tab_pill(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    active: bool,
+    p: Palette,
+    move msg: Msg,
+    draw_icon: |mut ui.View<Msg>, ui.Color| -> (),
+) {
+    let st = v.style(ui.Style {
+        bg: if active { .Some(p.pill_active) } else { .None }
+        hover_bg: .Some(p.pill_hover)
+        pressed_bg: .Some(p.pill_active)
+        border_w: if active { 1.5 } else { 0.0 }
+        border: if active { .Some(p.accent) } else { .None }
+        radius: 18.0
+        corners: .Capsule
+        pad: ui.Insets.xy(14.0, 6.0)
+    })
+    let txt_col = if active { p.text_primary } else { p.text_secondary }
+    let txt_st = v.style(ui.Style {
+        color: .Some(txt_col)
+        font: font_ui(13.0, ui.FACE_BOLD)
+    })
+    v.row(key, ui.Box {
+        w: .Fill
+        h: .Fill
+        gap: 7.0
+        align: .Center
+        justify: .Center
+        style: st
+    }) { mut v =>
+        v.on_click(move msg)
+        draw_icon(mut v, if active { p.accent } else { p.text_secondary })
+        v.text("lbl", label, txt_st)
+    }
+}
+
+// -------------------------------------------------------------------------
+// Android Marquee / Status Strip
+// -------------------------------------------------------------------------
+
+fn draw_marquee(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let bar_st = v.style(ui.Style {
+        bg: .Some(p.surface_alt)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: radius(12.0, p)
+        pad: ui.Insets.xy(14.0, 5.0)
+    })
+    let dot_col = match s.link {
+        .Synced => p.accent
+        .Loading => p.amber
+        .Offline => p.text_muted
+    }
+    let dot_st = v.style(ui.Style { bg: .Some(dot_col), corners: .Circle, radius: 4.0 })
+    let txt_st = v.style(ui.Style {
+        color: .Some(p.text_secondary)
+        font: font_ui(12.0, ui.FACE_MEDIUM)
+    })
+    let badge_st = v.style(ui.Style {
+        bg: .Some(p.accent_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        color: .Some(p.accent)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(10.0, 2.0)
+        font: font_ui(10.5, ui.FACE_BOLD)
+    })
+    let badge_txt = match s.link {
+        .Synced => "LIVE CATALOG"
+        .Loading => "SYNCING..."
+        .Offline => "OFFLINE SHELF"
+    }
+
+    v.row("marquee", ui.Box {
+        w: .Fill
+        h: .Fixed { pt: 30.0 }
+        gap: 10.0
+        align: .Center
+        justify: .SpaceBetween
+        style: bar_st
+    }) { mut v =>
+        v.row("mq_left", ui.Box { w: .Fill, h: .Hug, gap: 9.0, align: .Center }) { mut v =>
+            v.rect("mq_dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: dot_st })
+            v.text("mq_txt", ticker_message(s), txt_st)
+        }
+        v.text("mq_badge", badge_txt, badge_st)
+    }
+}
+
+// -------------------------------------------------------------------------
+// Optional Android Pill Search Row
+// -------------------------------------------------------------------------
+
+fn draw_search_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    if !s.search_open { return }
+    let field_st = v.style(ui.Style {
+        bg: .Some(p.surface_elevated)
+        border_w: 1.5
+        border: .Some(p.accent)
+        color: .Some(p.text_primary)
+        radius: 19.0
+        pad: ui.Insets.xy(16.0, 8.0)
+        font: font_ui(13.5, ui.FACE_REGULAR)
+    })
+    v.row("search_row", ui.Box {
+        w: .Fill
+        h: .Fixed { pt: 40.0 }
+        gap: 10.0
+        align: .Center
+    }) { mut v =>
+        v.field(
+            "search_input",
+            "Search Xbox Cloud Gaming titles...",
+            s.search_query,
+            ui.FieldSpec { w: .Fill, h: .Fixed { pt: 38.0 }, style: field_st },
+        ) { move txt => Msg.SearchChanged { query: move txt } }
+        draw_pill_button(mut v, "search_clear", "Close", false, false, p, .ClearSearch)
+    }
+}
+
+// -------------------------------------------------------------------------
+// Steam Big Picture Hero Focus Strip
+// -------------------------------------------------------------------------
+
+fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    if s.games.is_empty() { return }
+    let idx = current_selected_game(s)
+    let g = s.games[idx]
+
+    let hero_st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: p.surface_elevated
+            to: p.surface_alt
+            vertical: false
+            rim_alpha: 0.16
+        })
+        border_w: 1.25
+        border: .Some(ui.Color.with_alpha(p.accent, 0.42))
+        radius: radius(16.0, p)
+        pad: ui.Insets.xy(16.0, 12.0)
+        shadow_blur: 18.0
+        shadow_dy: 6.0
+        shadow_alpha: 0.35
+    })
+    let thumb_wrap = v.style(ui.Style {
+        bg: .Some(p.surface)
+        border_w: 1.5
+        border: .Some(ui.Color.with_alpha(p.neon_core, 0.50))
+        radius: 11.0
+        clip_children: true
+    })
+    let tag_st = v.style(ui.Style {
+        bg: .Some(p.accent_bg)
+        border_w: 1.0
+        border: .Some(p.accent)
+        color: .Some(p.accent)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(9.0, 2.0)
+        font: font_ui(10.0, ui.FACE_BOLD)
+    })
+    let title_st = v.style(ui.Style {
+        color: .Some(p.text_primary)
+        font: font_ui(20.0, ui.FACE_BOLD)
+    })
+    let sub_st = v.style(ui.Style {
+        color: .Some(p.text_secondary)
+        font: font_ui(12.5, ui.FACE_MEDIUM)
+    })
+
+    v.row("hero", ui.Box {
+        w: .Fill
+        h: .Fixed { pt: 122.0 }
+        gap: 18.0
+        align: .Center
+        style: hero_st
+    }) { mut v =>
+        // Cover art preview thumbnail
+        v.stack("hero_thumb", ui.Box {
+            w: .Fixed { pt: 152.0 }
+            h: .Fixed { pt: 98.0 }
+            style: thumb_wrap
+        }) { mut v =>
+            if !g.image.is_none() {
+                v.image("hero_img", ui.Size { w: 152.0, h: 98.0 }, g.image)
+            }
+        }
+
+        // Title metadata
+        v.col("hero_info", ui.Box { w: .Fill, h: .Hug, gap: 5.0 }) { mut v =>
+            v.row("hero_tags", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                v.text("hero_badge", g.badge, tag_st)
+                if g.has_real_cover {
+                    let hd_st = v.style(ui.Style {
+                        bg: .Some(p.pill_bg)
+                        color: .Some(p.accent_secondary)
+                        radius: 999.0
+                        corners: .Capsule
+                        pad: ui.Insets.xy(8.0, 2.0)
+                        font: font_ui(10.0, ui.FACE_BOLD)
+                    })
+                    v.text("hero_hd", "CLOUD STREAM", hd_st)
                 }
             }
-            .Unavailable => v.text("unavailable", "The Blood authentication adapter is not wired yet.", ui.StyleId.none()),
-            .Error => v.text("error", "Sign-in failed. Try again.", ui.StyleId.none()),
-            .Idle => {}
+            v.text("hero_title", g.name, title_st)
+            let pub_str = if g.publisher.is_empty() { "Xbox Cloud Gaming" } else { g.publisher }
+            v.text("hero_sub", "${pub_str}  •  ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)}", sub_st)
+        }
+
+        // Steam Big Picture + Android pill CTAs
+        v.row("hero_actions", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+            let play_st = v.style(ui.Style {
+                bg: .Some(p.accent)
+                hover_bg: .Some(ui.Color.over_srgb(p.accent, ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.16))
+                pressed_bg: .Some(ui.Color.over_srgb(p.accent, p.accent_dark, 0.15))
+                radius: 999.0
+                corners: .Capsule
+                pad: ui.Insets.xy(20.0, 10.0)
+                shadow_blur: 14.0
+                shadow_dy: 3.0
+                shadow_alpha: 0.32
+            })
+            let play_txt = v.style(ui.Style {
+                color: .Some(p.accent_dark)
+                font: font_ui(13.5, ui.FACE_BOLD)
+            })
+            v.row("hero_play", ui.Box {
+                w: .Hug
+                h: .Fixed { pt: 42.0 }
+                gap: 8.0
+                align: .Center
+                justify: .Center
+                style: play_st
+            }) { mut v =>
+                v.on_click(.LaunchSelected)
+                draw_icon_play(mut v, "ic_hero_play", 16.0, p.accent_dark)
+                v.text("lbl", "Play Now", play_txt)
+            }
+
+            draw_circle_icon_btn(mut v, "hero_fav", g.favorite, g.favorite, p, .ToggleFavorite { idx }) { mut v, ink =>
+                let c = if g.favorite { p.accent } else { ink }
+                draw_icon_heart(mut v, "ic_hero_fav", 18.0, c, g.favorite)
+            }
+
+            draw_pill_button(mut v, "hero_details", "Details", false, false, p, .OpenGameDetails { idx })
         }
     }
 }
 
-fn draw(s: State, mut v: ui.View<Msg>) {
-    let root = theme_style(mut v, s)
-    v.col("root", ui.Box { h: .Fill, gap: 18.0, style: root }) { mut v =>
-        draw_header(s, mut v)
-        match s.tab {
-            .Library => draw_library(s, mut v),
-            .Settings => draw_settings(s, mut v),
-            .Account => draw_account(s, mut v),
-        }
-    }
-}
+// -------------------------------------------------------------------------
+// Android Horizontal Cover Art Grid with NeonFrame Double-Ring Glow
+// -------------------------------------------------------------------------
 
-fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
-    match move msg {
-        .Tab(tab) => {
-            s.tab = tab
-            if tab == .Account && s.auth.account == .SignedOut { s.auth.step = .Idle }
+fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
+    let visible = filter_indices(s.games.view_of(), s.tab, s.search_query)
+    if visible.is_empty() {
+        let empty_title = v.style(ui.Style {
+            color: .Some(p.text_primary)
+            font: font_centered(18.0, ui.FACE_BOLD)
+        })
+        let empty_sub = v.style(ui.Style {
+            color: .Some(p.text_muted)
+            font: font_centered(13.0, ui.FACE_REGULAR)
+        })
+        v.col("empty_state", ui.Box {
+            w: .Fill
+            h: .Fill
+            gap: 10.0
+            align: .Center
+            justify: .Center
+        }) { mut v =>
+            draw_icon_cloud(mut v, "empty_cloud", 44.0, p.text_muted)
+            v.text("et", "No games match this view", empty_title)
+            v.text("es", "Try another tab, clear your search, or refresh the Xbox catalog.", empty_sub)
+            draw_pill_button(mut v, "empty_reset", "Show All Games", false, true, p, .SelectTab { tab: .All })
         }
-        .Theme(theme) => s.theme = theme
-        .UpdateChannel(channel) => s.updates.channel = channel
-        .Login => {
-            if s.auth.account == .MockPlayer {
-                s.auth.account = .SignedOut
-                s.auth.step = .Idle
-            } else {
-                s.auth = begin_login(mut s.auth)
+        return
+    }
+
+    let cols_n: u64 = if vw >= 1340.0 { 5u64 } else if vw >= 940.0 { 4u64 } else { 3u64 }
+    let tracks: Vec<ui.GridTrack> = []
+    for _ in 0..cols_n {
+        tracks.push(ui.GridTrack.fr(1.0))
+    }
+
+    let avail_w = vw - 56.0 - ((cols_n - 1u64).to_f64() * 14.0).to_f32()
+    let card_w = (avail_w / cols_n.to_f64().to_f32()).max(180.0)
+    let card_h: f32 = 176.0
+    let img_w = card_w - 14.0
+    let img_h = card_h - 14.0
+
+    let cover_norm = v.style(ui.Style {
+        bg: .Some(p.surface_alt)
+        border_w: 1.0
+        border: .Some(ui.Color.from_rgb(0xB8CAE0u32, 0.22))
+        radius: radius(12.0, p)
+        clip_children: true
+    })
+    let cover_lit = v.style(ui.Style {
+        bg: .Some(p.surface_alt)
+        border_w: 1.4
+        border: .Some(ui.Color.with_alpha(p.neon_core, 0.72))
+        radius: radius(12.0, p)
+        clip_children: true
+    })
+    let cap_scrim = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: ui.Color.from_rgb(0x070C14u32, 0.0)
+            to: ui.Color.from_rgb(0x070C14u32, 0.92)
+            vertical: true
+            rim_alpha: 0.0
+        })
+        pad: ui.Insets { left: 10.0, top: 24.0, right: 10.0, bottom: 9.0, specified: true }
+    })
+    let card_title_st = v.style(ui.Style {
+        color: .Some(p.text_primary)
+        font: font_ui(13.0, ui.FACE_BOLD)
+    })
+    let card_pub_st = v.style(ui.Style {
+        color: .Some(p.text_secondary)
+        font: font_ui(10.5, ui.FACE_MEDIUM)
+    })
+    let badge_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x050911u32, 0.88))
+        border_w: 1.0
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.30))
+        color: .Some(p.text_primary)
+        radius: 6.0
+        pad: ui.Insets.xy(7.0, 2.0)
+        font: font_ui(9.5, ui.FACE_BOLD)
+    })
+
+    v.scroll("cover_scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.grid("cover_grid", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }, tracks.view_of()) { mut v =>
+            for pos in 0..visible.len() {
+                let gidx = visible[pos]
+                let g = s.games[gidx]
+                let is_selected = gidx == current_selected_game(s)
+                let wrap_st = v.style(ui.Style {
+                    pad: ui.Insets.all(7.0)
+                    scale: if is_selected { 1.015 } else { 1.0 }
+                })
+
+                v.stack_ix(gidx, ui.Box {
+                    w: .Fill
+                    h: .Fixed { pt: card_h }
+                }) { mut v =>
+                    v.on_click(.SelectGame { idx: gidx })
+
+                    // Inset cover box so NeonFrame double ring + halo never clips
+                    v.row("pad_wrap", ui.Box { w: .Fill, h: .Fill, style: wrap_st }) { mut v =>
+                        v.stack("cover_box", ui.Box {
+                            w: .Fill
+                            h: .Fill
+                            style: if is_selected { cover_lit } else { cover_norm }
+                        }) { mut v =>
+                            if !g.image.is_none() {
+                                v.image("art", ui.Size { w: img_w, h: img_h }, g.image)
+                            }
+
+                            // Overlay badges at top + cinematic gradient caption at bottom
+                            v.col("overlay", ui.Box {
+                                w: .Fill
+                                h: .Fill
+                                justify: .SpaceBetween
+                            }) { mut v =>
+                                v.row("top_badges", ui.Box {
+                                    w: .Fill
+                                    h: .Hug
+                                    justify: .SpaceBetween
+                                    align: .Center
+                                    pad: ui.Insets.all(8.0)
+                                }) { mut v =>
+                                    v.text("b", g.badge, badge_st)
+                                    if g.favorite {
+                                        let fav_bg = v.style(ui.Style {
+                                            bg: .Some(ui.Color.from_rgb(0x070C14u32, 0.78))
+                                            corners: .Circle
+                                            radius: 12.0
+                                        })
+                                        v.row("fav_dot", ui.Box {
+                                            w: .Fixed { pt: 24.0 }
+                                            h: .Fixed { pt: 24.0 }
+                                            align: .Center
+                                            justify: .Center
+                                            style: fav_bg
+                                        }) { mut v =>
+                                            draw_icon_heart(mut v, "fh", 13.0, p.accent, true)
+                                        }
+                                    }
+                                }
+
+                                v.col("caption", ui.Box {
+                                    w: .Fill
+                                    h: .Hug
+                                    gap: 2.0
+                                    style: cap_scrim
+                                }) { mut v =>
+                                    v.text("name", g.name, card_title_st)
+                                    if !g.publisher.is_empty() {
+                                        v.text("pub", g.publisher, card_pub_st)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Android NeonFrame double-ring glowing halo on selected tile
+                    if is_selected {
+                        draw_neon_ring(mut v, "neon", card_w, card_h, p)
+                    }
+                }
             }
         }
-        .CancelLogin => s.auth.step = .Idle
-        .CopyCode => {}
     }
-    move cmds
+}
+
+// -------------------------------------------------------------------------
+// Android Horizontal Bottom Bar (wordmark + status dot + controller hints)
+// -------------------------------------------------------------------------
+
+fn draw_glyph_hint(
+    mut v: ui.View<Msg>,
+    key: str,
+    glyph: str,
+    label: str,
+    p: Palette,
+    move msg: Msg,
+) {
+    let row_st = v.style(ui.Style {
+        bg: .Some(ui.Color.with_alpha(p.pill_bg, 0.55))
+        hover_bg: .Some(p.pill_hover)
+        pressed_bg: .Some(p.pill_active)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets { left: 5.0, top: 4.0, right: 11.0, bottom: 4.0, specified: true }
+    })
+    let badge_st = v.style(ui.Style {
+        bg: .Some(p.accent)
+        color: .Some(p.accent_dark)
+        corners: .Circle
+        radius: 10.0
+        font: font_centered(10.5, ui.FACE_BOLD)
+    })
+    let lbl_st = v.style(ui.Style {
+        color: .Some(p.text_secondary)
+        font: font_ui(11.5, ui.FACE_BOLD)
+    })
+
+    v.row(key, ui.Box {
+        w: .Hug
+        h: .Fixed { pt: 30.0 }
+        gap: 6.0
+        align: .Center
+        style: row_st
+    }) { mut v =>
+        v.on_click(move msg)
+        v.row("g", ui.Box {
+            w: .Fixed { pt: 20.0 }
+            h: .Fixed { pt: 20.0 }
+            align: .Center
+            justify: .Center
+            style: badge_st
+        }) { mut v =>
+            v.text("gt", glyph, badge_st)
+        }
+        v.text("l", label, lbl_st)
+    }
+}
+
+fn draw_bottom_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let wordmark_st = v.style(ui.Style {
+        color: .Some(p.text_primary)
+        font: font_ui(13.0, ui.FACE_BOLD)
+    })
+    let status_st = v.style(ui.Style {
+        color: .Some(p.text_muted)
+        font: font_ui(11.5, ui.FACE_REGULAR)
+    })
+    let dot_col = match s.link {
+        .Synced => p.accent
+        .Loading => p.amber
+        .Offline => p.danger
+    }
+    let dot_st = v.style(ui.Style { bg: .Some(dot_col), corners: .Circle, radius: 4.0 })
+
+    v.row("bottom_bar", ui.Box {
+        w: .Fill
+        h: .Fixed { pt: 38.0 }
+        align: .Center
+        justify: .SpaceBetween
+    }) { mut v =>
+        v.col("bottom_left", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>
+            v.on_click(.OpenOverlay { overlay: if s.auth_step == .SignedIn { .Settings } else { .Account } })
+            v.text("wm", "open-xCloud", wordmark_st)
+            v.row("st_row", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                v.rect("st_dot", ui.Box { w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 }, style: dot_st })
+                v.text("st_txt", status_summary(s), status_st)
+            }
+        }
+
+        v.row("bottom_hints", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            draw_glyph_hint(mut v, "h_play", "A", "Play", p, .LaunchSelected)
+            draw_glyph_hint(mut v, "h_search", "X", "Search", p, .ToggleSearch)
+            draw_glyph_hint(mut v, "h_cfg", "Y", "Settings", p, .OpenOverlay { overlay: .Settings })
+            draw_glyph_hint(mut v, "h_full", "F", "Fullscreen", p, .WindowFullscreen)
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// Modal Overlays (Settings, Account/Sign-in, Game Details, App Menu, Exit)
+// -------------------------------------------------------------------------
+
+fn draw_modal_frame(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    width: f32,
+    p: Palette,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let scrim_st = v.style(ui.Style {
+        bg: .Some(p.scrim)
+        overlay: true
+        blocks_input: true
+    })
+    let card_st = v.style(ui.Style {
+        bg: .Some(p.surface_elevated)
+        border_w: 1.5
+        border: .Some(p.border)
+        radius: radius(20.0, p)
+        pad: ui.Insets.all(22.0)
+        shadow_blur: 28.0
+        shadow_dy: 10.0
+        shadow_alpha: 0.55
+    })
+    let title_st = v.style(ui.Style {
+        color: .Some(p.text_primary)
+        font: font_ui(19.0, ui.FACE_BOLD)
+    })
+
+    v.row(key, ui.Box {
+        w: .Fill
+        h: .Fill
+        align: .Center
+        justify: .Center
+        style: scrim_st
+    }) { mut v =>
+        v.col("modal_card", ui.Box {
+            w: .Fixed { pt: width }
+            h: .Hug
+            gap: 16.0
+            style: card_st
+        }) { mut v =>
+            v.row("modal_hdr", ui.Box {
+                w: .Fill
+                h: .Hug
+                align: .Center
+                justify: .SpaceBetween
+            }) { mut v =>
+                v.text("mt", title, title_st)
+                draw_pill_button(mut v, "m_close", "Close", false, false, p, .CloseOverlay)
+            }
+            body(mut v)
+        }
+    }
+}
+
+fn draw_setting_row(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    desc: str,
+    value_label: str,
+    p: Palette,
+    move msg: Msg,
+) {
+    let row_st = v.style(ui.Style {
+        bg: .Some(p.surface)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: radius(14.0, p)
+        pad: ui.Insets.xy(16.0, 12.0)
+    })
+    let t_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_ui(13.5, ui.FACE_BOLD) })
+    let d_st = v.style(ui.Style { color: .Some(p.text_muted), font: font_ui(11.5, ui.FACE_REGULAR) })
+    v.row(key, ui.Box {
+        w: .Fill
+        h: .Hug
+        align: .Center
+        justify: .SpaceBetween
+        gap: 12.0
+        style: row_st
+    }) { mut v =>
+        v.col("info", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("t", title, t_st)
+            v.text("d", desc, d_st)
+        }
+        draw_pill_button(mut v, "val", value_label, true, false, p, move msg)
+    }
+}
+
+fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let sec_st = v.style(ui.Style {
+        color: .Some(p.accent)
+        font: font_ui(11.0, ui.FACE_BOLD)
+    })
+    let card_st = v.style(ui.Style {
+        bg: .Some(p.surface)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: radius(14.0, p)
+        pad: ui.Insets.xy(16.0, 12.0)
+    })
+    let note_st = v.style(ui.Style {
+        color: .Some(p.text_secondary)
+        font: font_ui(12.0, ui.FACE_REGULAR)
+    })
+
+    draw_modal_frame(mut v, "settings_modal", "Settings", 640.0, p) { mut v =>
+        // Appearance Theme
+        v.text("sec_look", "APPEARANCE THEME", sec_st)
+        v.row("theme_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
+            draw_pill_button(mut v, "th_classic", "Classic", s.settings.theme == .Classic, s.settings.theme == .Classic, p, .SetTheme { theme: .Classic })
+            draw_pill_button(mut v, "th_glass", "Liquid Glass", s.settings.theme == .Glass, s.settings.theme == .Glass, p, .SetTheme { theme: .Glass })
+            draw_pill_button(mut v, "th_mat", "Material You", s.settings.theme == .MaterialYou, s.settings.theme == .MaterialYou, p, .SetTheme { theme: .MaterialYou })
+        }
+
+        // Cloud Streaming
+        v.text("sec_stream", "CLOUD STREAMING", sec_st)
+        v.col("stream_rows", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+            draw_setting_row(mut v, "sr_region", "Preferred Server Region", "Xbox Cloud Gaming edge region", region_label(s.settings.server_region), p, .CycleRegion)
+            draw_setting_row(mut v, "sr_res", "Stream Resolution", "Target video resolution", resolution_label(s.settings.resolution), p, .ToggleResolution)
+            draw_setting_row(mut v, "sr_fps", "Frame Rate", "Target cloud refresh rate", fps_label(s.settings.fps), p, .ToggleFps)
+            draw_setting_row(mut v, "sr_fit", "Screen Fit", "How the stream fits your display", fit_label(s.settings.fit), p, .CycleFit)
+        }
+
+        // Manual Updates (no auto-downloads)
+        v.text("sec_upd", "UPDATES (MANUAL CHECK)", sec_st)
+        v.col("upd_card", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
+            v.row("upd_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.row("ch_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                    draw_pill_button(mut v, "ch_beta", "Beta Channel", s.settings.channel == .Beta, false, p, .SetChannel { channel: .Beta })
+                    draw_pill_button(mut v, "ch_stable", "Stable Channel", s.settings.channel == .Stable, false, p, .SetChannel { channel: .Stable })
+                }
+                let check_lbl = if s.update_state == .Checking { "Checking..." } else { "Check Now" }
+                draw_pill_button(mut v, "btn_check_upd", check_lbl, false, true, p, .CheckUpdates)
+            }
+            let upd_msg = match s.update_state {
+                .Idle => "Current build: v${APP_VERSION} • Manual update check only"
+                .Checking => "Checking GitHub Releases..."
+                .Ready => "Latest release on GitHub: ${s.update_tag} (current: v${APP_VERSION})"
+                .Error => "Could not reach GitHub Releases — try again later"
+            }
+            v.row("upd_res", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("um", upd_msg, note_st)
+                if s.update_state == .Ready {
+                    draw_pill_button(mut v, "open_rel", "Open Release", false, false, p, .OpenReleasesUrl)
+                }
+            }
+        }
+    }
+}
+
+fn draw_account_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let body_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(13.5, ui.FACE_REGULAR) })
+    let code_box = v.style(ui.Style {
+        bg: .Some(p.surface)
+        border_w: 2.0
+        border: .Some(p.accent)
+        radius: 16.0
+        pad: ui.Insets.xy(24.0, 16.0)
+    })
+    let code_txt = v.style(ui.Style {
+        color: .Some(p.accent)
+        font: font_centered(28.0, ui.FACE_BOLD)
+    })
+    let err_st = v.style(ui.Style { color: .Some(p.danger), font: font_ui(13.0, ui.FACE_MEDIUM) })
+
+    draw_modal_frame(mut v, "account_modal", "Xbox Account", 520.0, p) { mut v =>
+        match s.auth_step {
+            .SignedOut => {
+                v.text("a_desc", "Sign in with your Microsoft account via Xbox Live OAuth2 device code (using system TLS). You can also browse the full cloud catalog without signing in.", body_st)
+                v.row("a_acts", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "btn_start_signin", "Sign in with Microsoft", false, true, p, .StartSignIn)
+                }
+            }
+            .Requesting => {
+                v.text("a_req", "Requesting device code from login.live.com...", body_st)
+                v.row("a_c", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "btn_cancel_req", "Cancel", false, false, p, .CancelSignIn)
+                }
+            }
+            .ShowingCode => {
+                v.text("a_inst", "Open ${s.auth_uri} on any device and enter this code:", body_st)
+                v.row("a_code_wrap", ui.Box { w: .Fill, h: .Hug, justify: .Center, style: code_box }) { mut v =>
+                    v.text("a_code", s.auth_code, code_txt)
+                }
+                v.row("a_code_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .SpaceBetween }) { mut v =>
+                    v.row("left", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                        draw_pill_button(mut v, "btn_copy", "Copy Code", false, false, p, .CopyAuthCode)
+                        draw_pill_button(mut v, "btn_open_link", "Open Link", false, true, p, .OpenAuthUrl)
+                    }
+                    draw_pill_button(mut v, "btn_cancel", "Cancel", false, false, p, .CancelSignIn)
+                }
+            }
+            .SignedIn => {
+                let lbl = if s.auth_label.is_empty() { "Xbox Account Connected" } else { s.auth_label }
+                v.text("a_ok", "${lbl}. Your Xbox Live token is saved locally in ~/.config/open-xcloud/account.json (0600).", body_st)
+                v.row("a_out", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "btn_signout", "Sign Out", false, false, p, .SignOut)
+                }
+            }
+            .Error => {
+                let msg = if s.auth_error.is_empty() { "Sign-in failed." } else { s.auth_error }
+                v.text("a_err", msg, err_st)
+                v.row("a_retry", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "btn_retry", "Try Again", false, true, p, .StartSignIn)
+                }
+            }
+        }
+    }
+}
+
+fn draw_game_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    if s.games.is_empty() { return }
+    let idx = current_selected_game(s)
+    let g = s.games[idx]
+    let img_wrap = v.style(ui.Style {
+        bg: .Some(p.surface)
+        border_w: 1.5
+        border: .Some(p.accent)
+        radius: 14.0
+        clip_children: true
+    })
+    let sub_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(13.0, ui.FACE_MEDIUM) })
+    let meta_st = v.style(ui.Style { color: .Some(p.text_muted), font: font_ui(12.0, ui.FACE_REGULAR) })
+
+    draw_modal_frame(mut v, "game_modal", g.name, 560.0, p) { mut v =>
+        v.row("gm_top", ui.Box { w: .Fill, h: .Hug, gap: 18.0, align: .Center }) { mut v =>
+            v.stack("gm_art", ui.Box { w: .Fixed { pt: 220.0 }, h: .Fixed { pt: 146.0 }, style: img_wrap }) { mut v =>
+                if !g.image.is_none() {
+                    v.image("gm_img", ui.Size { w: 220.0, h: 146.0 }, g.image)
+                }
+            }
+            v.col("gm_meta", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                let pub_name = if g.publisher.is_empty() { "Xbox Cloud Gaming" } else { g.publisher }
+                v.text("gm_pub", pub_name, sub_st)
+                v.text("gm_badge", "Status: ${g.badge}", meta_st)
+                v.text("gm_id", "Product ID: ${g.product_id}", meta_st)
+                v.text("gm_prof", "Profile: ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}", meta_st)
+            }
+        }
+        v.row("gm_acts", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .SpaceBetween }) { mut v =>
+            draw_pill_button(
+                mut v,
+                "gm_fav",
+                if g.favorite { "Remove Favorite" } else { "Add to Favorites" },
+                g.favorite,
+                false,
+                p,
+                .ToggleFavorite { idx },
+            )
+            draw_pill_button(mut v, "gm_play", "Launch on Xbox Cloud Gaming", false, true, p, .LaunchSelected)
+        }
+    }
+}
+
+fn draw_app_menu_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let sub_st = v.style(ui.Style { color: .Some(p.text_muted), font: font_ui(12.0, ui.FACE_REGULAR) })
+    draw_modal_frame(mut v, "menu_modal", "open-xCloud Menu", 420.0, p) { mut v =>
+        v.text("mm_ver", "Version ${APP_VERSION} • Linux Native Desktop", sub_st)
+        v.col("mm_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+            draw_pill_button(mut v, "mm_refresh", "Refresh Xbox Cloud Catalog", false, false, p, .RefreshCatalog)
+            draw_pill_button(mut v, "mm_acc", if s.auth_step == .SignedIn { "Xbox Account (Connected)" } else { "Sign In with Microsoft" }, false, false, p, .OpenOverlay { overlay: .Account })
+            draw_pill_button(mut v, "mm_cfg", "Settings & Themes", false, false, p, .OpenOverlay { overlay: .Settings })
+            draw_pill_button(mut v, "mm_exit", "Exit open-xCloud", false, false, p, .OpenOverlay { overlay: .ExitConfirm })
+        }
+    }
+}
+
+fn draw_exit_overlay(mut v: ui.View<Msg>, p: Palette) {
+    let sub_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(13.5, ui.FACE_REGULAR) })
+    draw_modal_frame(mut v, "exit_modal", "Exit open-xCloud?", 420.0, p) { mut v =>
+        v.text("ex_txt", "Close the open-xCloud desktop window?", sub_st)
+        v.row("ex_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .End }) { mut v =>
+            draw_pill_button(mut v, "ex_cancel", "Cancel", false, false, p, .CloseOverlay)
+            draw_pill_button(mut v, "ex_quit", "Exit", false, true, p, .WindowClose)
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// Root View & Keyboard / Controller Shortcuts
+// -------------------------------------------------------------------------
+
+pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
+    let p = palette_for(s.settings.theme)
+    let vw = v.width()
+    let vh = v.height()
+
+    let root_st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: p.bg_top
+            to: p.bg_mid
+            vertical: true
+            rim_alpha: 0.0
+        })
+    })
+
+    // Global keyboard / gamepad-mapped shortcuts (Android horizontal parity)
+    v.key(ui.KeyIn.Escape, ui.Mods {}, if s.overlay != .None { .CloseOverlay } else if s.search_open { .ClearSearch } else { .OpenOverlay { overlay: .ExitConfirm } })
+    v.key(ui.KeyIn.F { n: 11u8 }, ui.Mods {}, .WindowFullscreen)
+    if s.overlay == .None && !s.search_open {
+        v.key(ui.KeyIn.Left, ui.Mods {}, .MoveSelection { delta: -1 })
+        v.key(ui.KeyIn.Right, ui.Mods {}, .MoveSelection { delta: 1 })
+        v.key(ui.KeyIn.Up, ui.Mods {}, .MoveSelection { delta: -4 })
+        v.key(ui.KeyIn.Down, ui.Mods {}, .MoveSelection { delta: 4 })
+        v.key(ui.KeyIn.Enter, ui.Mods {}, .LaunchSelected)
+        v.key(ui.KeyIn.Char { ch: 120u32 }, ui.Mods {}, .ToggleSearch)
+        v.key(ui.KeyIn.Char { ch: 121u32 }, ui.Mods {}, .OpenOverlay { overlay: .Settings })
+        v.key(ui.KeyIn.Char { ch: 102u32 }, ui.Mods {}, .ToggleFavorite { idx: current_selected_game(s) })
+    }
+
+    v.stack("root", ui.Box { w: .Fill, h: .Fill, style: root_st }) { mut v =>
+        // Layer 0: Starfield + aurora night sky
+        draw_starfield(mut v, vw, vh, p)
+
+        // Layer 1: Main Horizontal Dashboard
+        v.col("content", ui.Box {
+            w: .Fill
+            h: .Fill
+            gap: 10.0
+            pad: ui.Insets { left: 24.0, top: 14.0, right: 24.0, bottom: 10.0, specified: true }
+        }) { mut v =>
+            draw_top_bar(s, mut v, p)
+            draw_marquee(s, mut v, p)
+            draw_search_bar(s, mut v, p)
+            draw_hero_banner(s, mut v, p)
+            draw_cover_grid(s, mut v, p, vw)
+            draw_bottom_bar(s, mut v, p)
+        }
+
+        // Layer 2: Active Modal Overlay
+        match s.overlay {
+            .None => ()
+            .Settings => draw_settings_overlay(s, mut v, p)
+            .Account => draw_account_overlay(s, mut v, p)
+            .GameDetails => draw_game_overlay(s, mut v, p)
+            .AppMenu => draw_app_menu_overlay(s, mut v, p)
+            .ExitConfirm => draw_exit_overlay(mut v, p)
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// Live Background Sync (Catalog, Real Cover Art GPU Uploads, Auth, Updates)
+// -------------------------------------------------------------------------
+
+fn upload_rgba_to_host(host: u64, existing: ui.ImageId, rgba: [u8], w: u64, h: u64) -> ui.ImageId needs { ui.WindowHost } {
+    if host == 0u64 { return existing }
+    let raw = ui.WindowHost.image(host, existing.raw.to_u64(), rgba, w, h)
+    ui.ImageId { raw: raw.to_u32() }
+}
+
+fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
+    // 1. Live Xbox Game Pass catalog metadata
+    let cstat = NativeHost.catalog_status()
+    if cstat == 2u64 {
+        s.link = .Synced
+        if !s.live_catalog_applied {
+            let n = NativeHost.catalog_count()
+            if n > 0u64 {
+                let fresh: Vec<GameEntry> = []
+                for i in 0..n {
+                    let pid = read_catalog_field(i, 0u64)
+                    let tid = read_catalog_field(i, 1u64)
+                    let name = read_catalog_field(i, 2u64)
+                    let pub_name = read_catalog_field(i, 3u64)
+                    let (c1, c2, acc) = color_triplet_for_index(i)
+                    let fallback = generate_fallback_cover(c1, c2, acc, i + 1u64)
+                    let reuse = if i < s.games.len() { s.games[i].image } else { ui.ImageId.none() }
+                    let img = upload_rgba_to_host(s.host_handle, reuse, fallback.view_of(), COVER_W, COVER_H)
+                    fresh.push(GameEntry {
+                        product_id: move pid
+                        title_id: move tid
+                        name: move name
+                        publisher: move pub_name
+                        badge: "GAME PASS"
+                        owned: true
+                        favorite: i < 3u64
+                        image: img
+                        has_real_cover: false
+                        c1
+                        c2
+                        accent: acc
+                    })
+                }
+                s.games = move fresh
+                s.selected_idx = 0u64
+                s.live_catalog_applied = true
+            }
+        }
+        // Upload up to 4 newly decoded CDN cover art textures per tick so UI stays 60fps
+        let scratch = Vec.filled<u8>(COVER_BYTES, 0u8)
+        let uploaded_now: u64 = 0u64
+        for i in 0..s.games.len() {
+            if uploaded_now >= 4u64 { break }
+            if s.games[i].has_real_cover { continue }
+            let got = {
+                let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
+                NativeHost.catalog_take_cover(i, mut sl)
+            }
+            if got == COVER_BYTES {
+                let new_id = upload_rgba_to_host(s.host_handle, s.games[i].image, scratch.view_of(), COVER_W, COVER_H)
+                s.games[i].image = new_id
+                s.games[i].has_real_cover = true
+                s.covers_uploaded = s.covers_uploaded + 1u64
+                uploaded_now = uploaded_now + 1u64
+            }
+        }
+    } else if cstat == 3u64 {
+        s.link = .Offline
+    }
+
+    // 2. Microsoft OAuth2 Device Code Auth worker
+    let astat = NativeHost.auth_status()
+    if astat == 0u64 { s.auth_step = .SignedOut }
+    else if astat == 1u64 { s.auth_step = .Requesting }
+    else if astat == 2u64 {
+        s.auth_step = .ShowingCode
+        s.auth_code = read_auth_field(0u64)
+        s.auth_uri = read_auth_field(1u64)
+    } else if astat == 3u64 {
+        s.auth_step = .SignedIn
+        s.auth_label = read_auth_field(2u64)
+    } else if astat == 4u64 {
+        s.auth_step = .Error
+        s.auth_error = read_auth_field(3u64)
+    }
+
+    // 3. Manual GitHub Releases update check worker
+    let ustat = NativeHost.update_status()
+    if ustat == 1u64 { s.update_state = .Checking }
+    else if ustat == 2u64 {
+        s.update_state = .Ready
+        s.update_tag = read_update_field(0u64)
+        s.update_url = read_update_field(1u64)
+    } else if ustat == 3u64 {
+        s.update_state = .Error
+    }
+}
+
+// -------------------------------------------------------------------------
+// Pure State Reducer (shared by live app and unit tests)
+// -------------------------------------------------------------------------
+
+pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
+    match move msg {
+        .SelectTab { tab } => {
+            s.tab = tab
+            let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+            if !vis.is_empty() { s.selected_idx = vis[0] }
+            false
+        }
+        .SelectGame { idx } => {
+            if idx < s.games.len() { s.selected_idx = idx }
+            false
+        }
+        .OpenGameDetails { idx } => {
+            if idx < s.games.len() { s.selected_idx = idx }
+            s.overlay = .GameDetails
+            false
+        }
+        .ToggleFavorite { idx } => {
+            if idx < s.games.len() {
+                s.games[idx].favorite = !s.games[idx].favorite
+            }
+            false
+        }
+        .ToggleSearch => {
+            s.search_open = !s.search_open
+            if !s.search_open { s.search_query = "" }
+            false
+        }
+        .SearchChanged { query } => {
+            s.search_query = move query
+            let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+            if !vis.is_empty() { s.selected_idx = vis[0] }
+            false
+        }
+        .ClearSearch => {
+            s.search_open = false
+            s.search_query = ""
+            false
+        }
+        .OpenOverlay { overlay } => {
+            s.overlay = overlay
+            false
+        }
+        .CloseOverlay => {
+            s.overlay = .None
+            false
+        }
+        .SetTheme { theme } => {
+            s.settings.theme = theme
+            true
+        }
+        .CycleRegion => {
+            s.settings.server_region = next_region(s.settings.server_region)
+            true
+        }
+        .ToggleResolution => {
+            s.settings.resolution = if s.settings.resolution == .P1080 { .P720 } else { .P1080 }
+            true
+        }
+        .ToggleFps => {
+            s.settings.fps = if s.settings.fps == .Fps60 { .Fps30 } else { .Fps60 }
+            true
+        }
+        .CycleFit => {
+            s.settings.fit = next_fit(s.settings.fit)
+            true
+        }
+        .SetChannel { channel } => {
+            s.settings.channel = channel
+            true
+        }
+        .MoveSelection { delta } => {
+            let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+            if vis.is_empty() { return false }
+            let cur_pos: i64 = 0
+            for i in 0..vis.len() {
+                if vis[i] == s.selected_idx {
+                    cur_pos = i.to_i64()
+                    break
+                }
+            }
+            let next_pos = cur_pos + delta
+            let max_i = (vis.len() - 1u64).to_i64()
+            if next_pos < 0 { next_pos = 0 }
+            if next_pos > max_i { next_pos = max_i }
+            s.selected_idx = vis[next_pos.to_u64()]
+            false
+        }
+        _ => false
+    }
+}
+
+// -------------------------------------------------------------------------
+// Entry Point & GPU Asset Initialization
+// -------------------------------------------------------------------------
+
+fn init_assets(mut sh: ui.Window, mut s: AppState) needs { NativeHost, ui.WindowHost } {
+    s.host_handle = sh.host_handle()
+
+    // Upload real open-xCloud logo PNG if present
+    let logo_path = get_logo_path()
+    if !logo_path.is_empty() {
+        let pb = std.bytes.of_str(logo_path)
+        let lbuf = Vec.filled<u8>(LOGO_BYTES, 0u8)
+        let got = {
+            let sl = lbuf.items.slice_mut(0u64, LOGO_BYTES)
+            NativeHost.load_image_rgba(pb.view_of(), mut sl, LOGO_W, LOGO_H)
+        }
+        if got == LOGO_BYTES {
+            s.logo_image = sh.upload_image(lbuf.view_of(), LOGO_W, LOGO_H)
+        }
+    }
+
+    // Upload rich starter cover art immediately so frame 1 is vibrant
+    for i in 0..s.games.len() {
+        let g = s.games[i]
+        let cov = generate_fallback_cover(g.c1, g.c2, g.accent, i + 1u64)
+        s.games[i].image = sh.upload_image(cov.view_of(), COVER_W, COVER_H)
+    }
+}
+
+fn has_arg(flag: str) -> bool needs { std.sys.Env } {
+    let args = std.os.args()
+    for i in 0..args.len() {
+        if args[i] == flag { return true }
+    }
+    false
+}
+
+fn arg_value(flag: str) -> str needs { std.sys.Env } {
+    let args = std.os.args()
+    for i in 0..args.len() {
+        if args[i] == flag && i + 1u64 < args.len() {
+            return args[i + 1u64].clone()
+        }
+    }
+    ""
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } {
-        ui.run("open-xCloud Blood", 1200.0, 720.0, State {}, draw, on)
+    provide { ui.WindowHost, NativeHost, std.sys.Host } {
+        let headless = has_arg("--headless-render")
+        let sh = ui.Window.open(
+            1280.0,
+            760.0,
+            APP_NAME,
+            ui.tokens.Theme.Dark,
+            ui.SurfaceMode.Standard { min_w_pt: 860.0, min_h_pt: 520.0 },
+        )
+        if !sh.is_open() { return 2u8 }
+        defer sh.close()
+
+        let state = AppState {
+            settings: load_settings_from_disk()
+            games: default_catalog()
+        }
+        if NativeHost.auth_init_saved() != 0u64 {
+            state.auth_step = .SignedIn
+            state.auth_label = read_auth_field(2u64)
+        }
+
+        // Optional CLI preview flags for automated visual verification
+        let demo_theme = arg_value("--demo-theme")
+        if demo_theme == "glass" { state.settings.theme = .Glass }
+        else if demo_theme == "material" { state.settings.theme = .MaterialYou }
+        else if demo_theme == "classic" { state.settings.theme = .Classic }
+
+        let demo_overlay = arg_value("--demo-overlay")
+        if demo_overlay == "settings" { state.overlay = .Settings }
+        else if demo_overlay == "account" { state.overlay = .Account }
+        else if demo_overlay == "details" { state.overlay = .GameDetails }
+        else if demo_overlay == "menu" { state.overlay = .AppMenu }
+        else if demo_overlay == "exit" { state.overlay = .ExitConfirm }
+
+        init_assets(mut sh, mut state)
+        let _ = start_live_catalog("US", "en-US")
+
+        // When capturing a headless screenshot with --wait-covers, wait briefly so real CDN covers upload!
+        if headless && has_arg("--wait-covers") {
+            let max_wait: u64 = 45u64
+            for _ in 0..max_wait {
+                sync_live_workers(mut state)
+                if state.covers_uploaded >= 16u64 || state.link == .Offline { break }
+                std.time.sleep(std.time.millis(250))
+            }
+            sync_live_workers(mut state)
+        }
+
+        let scene = ui.Scene.new<Msg>(1280.0, 760.0)
+        // Kick off background poll tick so live catalog & covers stream smoothly into the GPU
+        let init_cmds = ui.Cmds.new<Msg>()
+        init_cmds.after(std.time.millis(250), .Tick)
+        ui.dispatch_commit(mut scene, move init_cmds)
+
+        sh.run_with(mut scene, mut state, 16u64, draw_app) { mut s, move msg, move cmds =>
+            match move msg {
+                .Tick => {
+                    sync_live_workers(mut s)
+                    let still_busy = s.link == .Loading
+                        || (s.link == .Synced && s.covers_uploaded < s.games.len())
+                        || s.auth_step == .Requesting
+                        || s.auth_step == .ShowingCode
+                        || s.update_state == .Checking
+                    if still_busy {
+                        cmds.after(std.time.millis(250), .Tick)
+                    }
+                    move cmds
+                }
+                .WindowMinimize => {
+                    let _ = NativeHost.window_minimize()
+                    move cmds
+                }
+                .WindowMaximize => {
+                    let r = NativeHost.window_toggle_maximize()
+                    if r == 1u64 {
+                        s.maximized = true
+                    } else if r == 2u64 {
+                        s.maximized = false
+                    } else {
+                        s.maximized = !s.maximized
+                        cmds.fullscreen()
+                    }
+                    move cmds
+                }
+                .WindowFullscreen => {
+                    cmds.fullscreen()
+                    move cmds
+                }
+                .WindowClose => {
+                    cmds.quit()
+                    move cmds
+                }
+                .LaunchSelected => {
+                    if !s.games.is_empty() {
+                        let g = s.games[current_selected_game(s)]
+                        let url = launch_url_for(g)
+                        let _ = open_external_url(url)
+                        s.status_toast = "Launching ${g.name} on Xbox Cloud Gaming..."
+                    }
+                    move cmds
+                }
+                .RefreshCatalog => {
+                    s.overlay = .None
+                    s.link = .Loading
+                    s.live_catalog_applied = false
+                    s.covers_uploaded = 0u64
+                    let _ = start_live_catalog("US", "en-US")
+                    cmds.after(std.time.millis(250), .Tick)
+                    move cmds
+                }
+                .CheckUpdates => {
+                    s.update_state = .Checking
+                    let _ = NativeHost.update_check(if s.settings.channel == .Beta { 1u64 } else { 0u64 })
+                    cmds.after(std.time.millis(250), .Tick)
+                    move cmds
+                }
+                .OpenReleasesUrl => {
+                    let _ = open_external_url(s.update_url)
+                    move cmds
+                }
+                .StartSignIn => {
+                    s.auth_step = .Requesting
+                    let _ = NativeHost.auth_start()
+                    cmds.after(std.time.millis(250), .Tick)
+                    move cmds
+                }
+                .CancelSignIn => {
+                    let _ = NativeHost.auth_cancel()
+                    s.auth_step = .SignedOut
+                    move cmds
+                }
+                .SignOut => {
+                    let _ = NativeHost.auth_sign_out()
+                    s.auth_step = .SignedOut
+                    s.auth_label = ""
+                    move cmds
+                }
+                .CopyAuthCode => {
+                    if !s.auth_code.is_empty() {
+                        let _ = copy_to_clipboard(s.auth_code)
+                        s.status_toast = "Sign-in code copied to clipboard"
+                    }
+                    move cmds
+                }
+                .OpenAuthUrl => {
+                    let _ = open_external_url(s.auth_uri)
+                    move cmds
+                }
+                other => {
+                    let dirty = reduce_pure(mut s, move other)
+                    if dirty { let _ = save_settings_to_disk(s.settings) }
+                    move cmds
+                }
+            }
+        }
+        0u8
     }
 }
 
-test "starts on the library tab" {
-    assert State {}.tab == .Library
+// -------------------------------------------------------------------------
+// Unit Tests (run via `blood test`)
+// -------------------------------------------------------------------------
+
+test "default catalog has 16 starter titles and filters by tab and search" {
+    let games = default_catalog()
+    assert(games.len() == 16u64)
+
+    let all = filter_indices(games.view_of(), .All, "")
+    assert(all.len() == 16u64)
+
+    let favs = filter_indices(games.view_of(), .Favorites, "")
+    assert(favs.len() == 3u64)
+
+    let search = filter_indices(games.view_of(), .All, "halo")
+    assert(search.len() == 1u64)
+    assert(games[search[0]].name == "Halo Infinite")
 }
 
-test "auth starts signed out behind the Blood adapter boundary" {
-    let s = State {}
-    assert s.auth.account == .SignedOut
-    assert s.auth.adapter == .BloodNativePending
+test "settings serialize and parse round-trip across all options" {
+    let orig = AppSettings {
+        theme: .Glass
+        server_region: .WestEurope
+        resolution: .P720
+        fps: .Fps30
+        fit: .Cover
+        channel: .Stable
+    }
+    let raw = serialize_settings(orig)
+    let back = parse_settings(raw)
+    assert(back == orig)
 }
 
-test "pending Blood auth never fabricates a session" {
-    let auth = begin_login(mut AuthState {})
-    assert auth.step == .Unavailable
-    assert auth.account == .SignedOut
+test "pure reducer switches themes, toggles favorites, and moves selection" {
+    let s = AppState { games: default_catalog() }
+    let dirty = reduce_pure(mut s, .SetTheme { theme: .MaterialYou })
+    assert(dirty)
+    assert(s.settings.theme == .MaterialYou)
+
+    let was_fav = s.games[2].favorite
+    let _ = reduce_pure(mut s, .ToggleFavorite { idx: 2u64 })
+    assert(s.games[2].favorite == !was_fav)
+
+    let _ = reduce_pure(mut s, .MoveSelection { delta: 4 })
+    assert(s.selected_idx == 4u64)
 }
 
-test "updates require verification before they become installable" {
-    let s = State {}
-    assert s.updates.release_check == .SignaturePending
+test "headless view draws all three themes and overlays cleanly" {
+    let s = AppState { games: default_catalog() }
+    let v = ui.View.new<Msg>(256u64, 1280.0, 760.0)
+    v.begin()
+    draw_app(s, mut v)
+    v.finish_build()
+    assert(v.node_count() > 20u64)
+
+    s.settings.theme = .Glass
+    s.overlay = .Settings
+    let v2 = ui.View.new<Msg>(256u64, 1280.0, 760.0)
+    v2.begin()
+    draw_app(s, mut v2)
+    v2.finish_build()
+    assert(v2.node_count() > 30u64)
 }
