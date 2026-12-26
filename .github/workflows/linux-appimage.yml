@@ -113,7 +113,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
-          BLOOD_CC: clang-18
+          BLOOD_CC: ${{ github.workspace }}/blood/packaging/linux/blood-clang
           APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
           BLOOD_TARGET_DIR: ${{ github.workspace }}/linux/target
         run: ./blood/packaging/linux/build-appimage.sh
