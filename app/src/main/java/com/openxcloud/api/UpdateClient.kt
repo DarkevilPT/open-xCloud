@@ -1,15 +1,20 @@
 package com.openxcloud.api
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.w3c.dom.Element
+import org.xml.sax.InputSource
+import java.io.StringReader
+import java.net.URI
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * One published build. GitHub carries two channels: a release without the prerelease flag is the
- * stable build, and the prerelease ones are the debug builds tagged `-beta`.
+ * One published build. Android release metadata is read from GitHub's public Atom feed so update
+ * checks do not consume the shared unauthenticated REST API rate limit. APKs are accepted only
+ * when their exact channel-specific asset and a SHA-256 sidecar are available.
  */
 data class AppRelease(
     val tag: String,
@@ -18,84 +23,164 @@ data class AppRelease(
     val apkUrl: String,
     val apkSize: Long,
     val prerelease: Boolean,
-    /** `sha256:…` for the asset, when GitHub publishes one. */
     val sha256: String? = null,
+)
+
+internal data class ReleaseCandidate(
+    val tag: String,
+    val version: String,
+    val title: String,
+    val prerelease: Boolean,
 )
 
 class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
 
     suspend fun releases(): List<AppRelease> = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("https://api.github.com/repos/DarkevilPT/open-xCloud/releases?per_page=40")
-            .header("Accept", "application/vnd.github+json")
+            .url(RELEASES_FEED_URL)
+            .header("Accept", "application/atom+xml")
             .header("User-Agent", "open-xCloud-Android")
             .build()
-        client.newCall(request).execute().use { response ->
+        val candidates = client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException("GitHub HTTP ${response.code}")
-            val array = JSONArray(body)
-            (0 until array.length()).mapNotNull { index -> parse(array.optJSONObject(index)) }
+            if (!response.isSuccessful) {
+                throw IllegalStateException("GitHub releases feed HTTP ${response.code}")
+            }
+            parseReleaseFeed(body)
         }
+        listOfNotNull(
+            latestAvailable(candidates.filterNot { it.prerelease }),
+            latestAvailable(candidates.filter { it.prerelease }),
+        )
     }
 
     /** The newest released build the tag says is stable. */
     fun stable(list: List<AppRelease>): AppRelease? =
         list.filterNot { it.prerelease }.maxWithOrNull(compareVersionsComparator)
 
-    /** The newest beta build, which is the debug channel. */
+    /** The newest beta build, or the newest available build when no beta has an APK. */
     fun beta(list: List<AppRelease>): AppRelease? =
         list.filter { it.prerelease }.maxWithOrNull(compareVersionsComparator)
             ?: list.maxWithOrNull(compareVersionsComparator)
 
-    private fun parse(json: JSONObject?): AppRelease? {
-        if (json == null) return null
-        val assets = json.optJSONArray("assets") ?: JSONArray()
-        val version = json.optString("tag_name").trim().removePrefix("v")
-        if (version.isBlank()) return null
-        val prerelease = json.optBoolean("prerelease", false)
-        var selected: JSONObject? = null
-        var selectedPriority = 0
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            val name = asset.optString("name")
-            val priority = apkAssetPriority(name, version, prerelease)
-            if (priority > selectedPriority) {
-                selected = asset
-                selectedPriority = priority
-            }
+    private fun latestAvailable(candidates: List<ReleaseCandidate>): AppRelease? {
+        val ordered = candidates.sortedWith { left, right ->
+            compareVersions(right.version, left.version)
         }
-        val asset = selected ?: return null
-        val apkUrl = asset.optString("browser_download_url").trim()
-        if (apkUrl.isBlank()) return null
-        val tag = json.optString("tag_name").trim()
-        if (tag.isBlank()) return null
-        return AppRelease(
+        for (candidate in ordered.take(MAX_RELEASE_CANDIDATES)) {
+            val assetName = expectedApkAssetName(candidate.version, candidate.prerelease)
+            val apkUrl = releaseAssetUrl(candidate.tag, assetName)
+            val digest = fetchSha256("$apkUrl.sha256") ?: continue
+            val size = apkSize(apkUrl) ?: continue
+            return AppRelease(
+                tag = candidate.tag,
+                version = candidate.version,
+                notes = candidate.title,
+                apkUrl = apkUrl,
+                apkSize = size,
+                prerelease = candidate.prerelease,
+                sha256 = digest,
+            )
+        }
+        return null
+    }
+
+    private fun fetchSha256(url: String): String? {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "open-xCloud-Android")
+            .build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            parseSha256(response.body?.string().orEmpty())
+        }
+    }
+
+    private fun apkSize(url: String): Long? {
+        val request = Request.Builder()
+            .url(url)
+            .head()
+            .header("User-Agent", "open-xCloud-Android")
+            .build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            response.header("Content-Length")?.toLongOrNull()
+                ?: response.body?.contentLength()?.takeIf { it > 0 }
+                ?: 0L
+        }
+    }
+
+    private companion object {
+        const val RELEASES_FEED_URL = "https://github.com/DarkevilPT/open-xCloud/releases.atom"
+        const val MAX_RELEASE_CANDIDATES = 5
+    }
+}
+
+internal fun parseReleaseFeed(xml: String): List<ReleaseCandidate> {
+    val factory = DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = true
+        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        setFeature("http://xml.org/sax/features/external-general-entities", false)
+        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+    }
+    val document = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+    val entries = document.getElementsByTagNameNS(ATOM_NAMESPACE, "entry")
+    return (0 until entries.length).mapNotNull { index ->
+        val entry = entries.item(index) as? Element ?: return@mapNotNull null
+        val links = entry.getElementsByTagNameNS(ATOM_NAMESPACE, "link")
+        val link = (0 until links.length)
+            .asSequence()
+            .mapNotNull { links.item(it) as? Element }
+            .firstOrNull { it.getAttribute("rel") == "alternate" }
+            ?: return@mapNotNull null
+        val uri = runCatching { URI(link.getAttribute("href")) }.getOrNull()
+            ?: return@mapNotNull null
+        val prefix = "/DarkevilPT/open-xCloud/releases/tag/"
+        val path = uri.path.orEmpty()
+        if (uri.scheme != "https" || uri.host != "github.com" || !path.startsWith(prefix)) {
+            return@mapNotNull null
+        }
+        val tag = path.removePrefix(prefix).takeIf { '/' !in it }
+            ?: return@mapNotNull null
+        if (!ANDROID_RELEASE_TAG.matches(tag)) return@mapNotNull null
+        val version = tag.removePrefix("v")
+        val title = entry.getElementsByTagNameNS(ATOM_NAMESPACE, "title")
+            .item(0)?.textContent.orEmpty().trim()
+        ReleaseCandidate(
             tag = tag,
             version = version,
-            notes = json.optString("body").trim(),
-            apkUrl = apkUrl,
-            apkSize = asset.optLong("size"),
-            prerelease = prerelease,
-            sha256 = asset.optString("digest", "").removePrefix("sha256:").takeIf { it.isNotBlank() },
+            title = title,
+            prerelease = '-' in version,
         )
     }
 }
 
-/**
- * Stable releases use the exact versioned APK name; beta releases use `-debug`. The old
- * `-clean-install-debug` assets are deliberately ignored so the updater never downloads an APK
- * that is known not to carry the release signing key.
- */
+internal fun expectedApkAssetName(version: String, prerelease: Boolean): String =
+    if (prerelease) "open-xCloud-$version-debug.apk" else "open-xCloud-$version.apk"
+
 internal fun apkAssetPriority(name: String, version: String, prerelease: Boolean): Int {
     if (!name.endsWith(".apk", ignoreCase = true)) return 0
     if (name.contains("clean-install-debug", ignoreCase = true)) return 0
-    val preferred = if (prerelease) {
-        "open-xCloud-${version}-debug.apk"
-    } else {
-        "open-xCloud-${version}.apk"
-    }
-    return if (name.equals(preferred, ignoreCase = true)) 2 else 1
+    return if (name.equals(expectedApkAssetName(version, prerelease), ignoreCase = true)) 2 else 1
 }
+
+internal fun releaseAssetUrl(tag: String, assetName: String): String =
+    "https://github.com/DarkevilPT/open-xCloud/releases/download/" +
+        "${encodePathSegment(tag)}/${encodePathSegment(assetName)}"
+
+internal fun parseSha256(content: String): String? {
+    val hash = content.trim().split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
+    return hash.takeIf { SHA256_PATTERN.matches(it) }?.lowercase()
+}
+
+private fun encodePathSegment(value: String): String =
+    java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
+
+private const val ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
+private val ANDROID_RELEASE_TAG =
+    Regex("^v?\\d+\\.\\d+\\.\\d+(?:-(?:alpha|beta|rc)(?:[.-][0-9A-Za-z]+)*)?(?:\\+[0-9A-Za-z.-]+)?$")
+private val SHA256_PATTERN = Regex("(?i)^[a-f0-9]{64}$")
 
 /**
  * True when [tag] and [installed] are the same build, down to the beta number: `beta.5` and

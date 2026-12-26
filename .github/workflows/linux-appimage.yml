@@ -13,7 +13,7 @@ on:
       release_tag:
         description: Existing GitHub Release that should receive the Linux assets
         required: true
-        default: v0.15.12
+        default: v0.15.13
       publish:
         description: Upload the AppImage and checksums to that release
         type: boolean
@@ -68,13 +68,6 @@ jobs:
           sudo cp -a /tmp/wgpu-native/unpacked/lib/libwgpu_native.so /usr/local/lib/
           sudo ldconfig
 
-      - name: Download pinned ARM64 AppImage tool
-        run: |
-          mkdir -p blood/.tools
-          curl -fL --retry 3             -o blood/.tools/appimagetool-aarch64.AppImage             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
-          echo "d6a061996de690434996c2a523eafedd0a23780aaf02d69ce364537e71607e94  blood/.tools/appimagetool-aarch64.AppImage"             | sha256sum --check
-          chmod +x blood/.tools/appimagetool-aarch64.AppImage
-
       - name: Download pinned Blood compiler
         run: |
           mkdir -p blood/.tools
@@ -88,12 +81,12 @@ jobs:
           BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
           BLOOD_CC: ${{ github.workspace }}/blood/packaging/linux/blood-clang
           OPENXCLOUD_CLANG: clang-19
-          APPIMAGETOOL: ${{ github.workspace }}/blood/.tools/appimagetool-aarch64.AppImage
           OPENXCLOUD_TARGET_DIR: ${{ github.workspace }}/blood/target
         run: |
           ./blood/packaging/linux/build-appimage.sh
-          # Verify the built ARM64 AppImage renders a real Vulkan frame cleanly
-          APPIMAGE_EXTRACT_AND_RUN=1 ./blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage             --headless-render /tmp/arm64-smoke.png --frames 2
+          # The self-extracting executable must launch without FUSE or an opt-in environment variable.
+          file blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage | grep -q "shell script"
+          env -u APPIMAGE_EXTRACT_AND_RUN ./blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage             --headless-render /tmp/arm64-smoke.png --frames 2
           test -s /tmp/arm64-smoke.png
           file /tmp/arm64-smoke.png | grep -q "PNG image data"
 
