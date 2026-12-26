@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.17"
+pub const APP_VERSION: str = "0.15.18"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -44,8 +44,20 @@ pub enum Msg {
     ToggleStatsOverlay
     ToggleTouchControls
     StreamSendGuide
+    TogglePadDrawer
+    SetPadStyle { style: PadStyle }
+    SetPadPreset { preset: PadPreset }
+    SetPadOpacity { opacity: u64 }
+    SetPadScale { scale: u64 }
+    CyclePadStyle
+    CyclePadPreset
+    CyclePadOpacity
+    CyclePadScale
     PadButton { button: u64, pressed: bool }
-    PadStick { stick: u64, x: i64, y: i64 }
+    PadDpad { mask: u64, active: bool }
+    PadStickDown { stick: u64, x: i64, y: i64, click_thumb: bool }
+    PadStickMove { stick: u64, x: i64, y: i64 }
+    PadStickUp { stick: u64 }
     PadTrigger { which: u64, pressed: bool }
     StreamKey { key: ui.KeyIn, pressed: bool }
     StreamText { text: str }
@@ -133,6 +145,16 @@ pub struct AppState {
     diag_qr_image: ui.ImageId = ui.ImageId.none()
     diag_qr_w: u64 = 0u64
     diag_qr_h: u64 = 0u64
+    pad_drawer_open: bool = false
+    pad_held_buttons: u64 = 0u64
+    pad_dpad_mask: u64 = 0u64
+    pad_dpad_held: bool = false
+    pad_lt_held: bool = false
+    pad_rt_held: bool = false
+    pad_lstick_held: bool = false
+    pad_rstick_held: bool = false
+    pad_lstick_thumb: bool = false
+    pad_rstick_thumb: bool = false
     pad_lx: i64 = 0
     pad_ly: i64 = 0
     pad_rx: i64 = 0
@@ -233,162 +255,6 @@ fn draw_pill_button(
         font: font_centered(12.5, ui.FACE_BOLD)
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 36.0 }, st, move msg)
-}
-
-fn draw_pad_button(mut v: ui.View<Msg>, key: str, label: str, button: u64, p: Palette) {
-    let st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x0B1320u32, 0.72))
-        hover_bg: .Some(p.pill_hover)
-        pressed_bg: .Some(p.pill_active)
-        border_w: 1.0
-        border: .Some(ui.Color.with_alpha(p.accent, 0.55))
-        color: .Some(p.text_primary)
-        radius: 999.0
-        corners: .Capsule
-        pad: ui.Insets.xy(14.0, 9.0)
-        font: font_centered(12.5, ui.FACE_BOLD)
-    })
-    let lbl_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_centered(12.5, ui.FACE_BOLD) })
-    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, justify: .Center, style: st }) { mut v =>
-        v.text("${key}_lbl", label, lbl_st)
-    }
-    v.on_input { move ev =>
-        match ev.kind {
-            .Down { .. } => .Send(.PadButton { button, pressed: true })
-            .Up { .. } => .Send(.PadButton { button, pressed: false })
-            .Cancel => .Send(.PadButton { button, pressed: false })
-            _ => .Pass
-        }
-    }
-}
-
-fn draw_pad_circle(mut v: ui.View<Msg>, key: str, label: str, button: u64, size: f32, p: Palette) {
-    let st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
-        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
-        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
-        border_w: 1.4
-        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
-        radius: 999.0
-        corners: .Capsule
-        font: font_centered(13.0, ui.FACE_BOLD)
-    })
-    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(13.0, ui.FACE_BOLD) })
-    v.row(key, ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, align: .Center, justify: .Center, style: st }) { mut v =>
-        v.text("${key}_lbl", label, lbl_st)
-    }
-    v.on_input { move ev =>
-        match ev.kind {
-            .Down { .. } => .Send(.PadButton { button, pressed: true })
-            .Up { .. } => .Send(.PadButton { button, pressed: false })
-            .Cancel => .Send(.PadButton { button, pressed: false })
-            _ => .Pass
-        }
-    }
-}
-
-fn draw_pad_trigger(mut v: ui.View<Msg>, key: str, label: str, which: u64, p: Palette) {
-    let st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
-        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
-        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
-        border_w: 1.4
-        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
-        radius: 999.0
-        corners: .Capsule
-        font: font_centered(12.5, ui.FACE_BOLD)
-    })
-    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(12.5, ui.FACE_BOLD) })
-    v.row(key, ui.Box { w: .Fixed { pt: 92.0 }, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
-        v.text("${key}_lbl", label, lbl_st)
-    }
-    v.on_input { move ev =>
-        match ev.kind {
-            .Down { .. } => .Send(.PadTrigger { which, pressed: true })
-            .Up { .. } => .Send(.PadTrigger { which, pressed: false })
-            .Cancel => .Send(.PadTrigger { which, pressed: false })
-            _ => .Pass
-        }
-    }
-}
-
-fn pad_stick_msg(ev: ui.InputEvent, stick: u64) -> Msg {
-    let cx = ev.rect.w * 0.5
-    let cy = ev.rect.h * 0.5
-    let rad = ev.rect.w * 0.42
-    let nx = (ev.x - cx) / rad
-    let ny = (ev.y - cy) / rad
-    if nx > 1.0 { nx = 1.0 } else if nx < -1.0 { nx = -1.0 }
-    if ny > 1.0 { ny = 1.0 } else if ny < -1.0 { ny = -1.0 }
-    let ax_abs = if nx >= 0.0 { nx } else { -nx }
-    let ay_abs = if ny >= 0.0 { ny } else { -ny }
-    let ax = (nx * 32767.0).to_i64()
-    let ay = (-ny * 32767.0).to_i64()
-    if ax_abs < 0.08 { ax = 0 }
-    if ay_abs < 0.08 { ay = 0 }
-    .PadStick { stick, x: ax, y: ay }
-}
-
-fn draw_pad_stick(mut v: ui.View<Msg>, key: str, stick: u64, ax: i64, ay: i64, p: Palette) {
-    let outer_st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.24))
-        border_w: 1.4
-        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
-        radius: 999.0
-        corners: .Capsule
-    })
-    let knob_st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.62))
-        radius: 999.0
-        corners: .Capsule
-    })
-    let ox = ((ax.to_f64() / 32767.0) * 21.0).to_f32()
-    let oy = ((ay.to_f64() / 32767.0) * 21.0).to_f32()
-    let left_pad = 21.0 + ox
-    let top_pad = 21.0 - oy
-    v.row(key, ui.Box { w: .Fixed { pt: 124.0 }, h: .Fixed { pt: 124.0 }, align: .Center, justify: .Center, style: outer_st }) { mut v =>
-        v.col("${key}_track_y", ui.Box { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 100.0 }, align: .Center, justify: .Start }) { mut v =>
-            v.spacer("${key}_top", .Fill, .Fixed { pt: top_pad })
-            v.row("${key}_track_x", ui.Box { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Start }) { mut v =>
-                v.spacer("${key}_left", .Fixed { pt: left_pad }, .Fill)
-                v.row("${key}_knob", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, style: knob_st }) { mut v =>
-                    v.spacer("${key}_knob_sp", .Fill, .Fill)
-                }
-            }
-        }
-    }
-    v.on_input { move ev =>
-        match ev.kind {
-            .Down { .. } => .Send(pad_stick_msg(ev, stick))
-            .Move => .Send(pad_stick_msg(ev, stick))
-            .Up { .. } => .Send(.PadStick { stick, x: 0, y: 0 })
-            .Cancel => .Send(.PadStick { stick, x: 0, y: 0 })
-            _ => .Pass
-        }
-    }
-}
-
-fn draw_pad_guide(mut v: ui.View<Msg>, p: Palette) {
-    let st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
-        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
-        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
-        border_w: 1.4
-        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
-        radius: 999.0
-        corners: .Capsule
-        font: font_centered(13.0, ui.FACE_BOLD)
-    })
-    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(13.0, ui.FACE_BOLD) })
-    v.row("pad_g", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
-        v.text("pad_g_lbl", "G", lbl_st)
-    }
-    v.on_input { move ev =>
-        match ev.kind {
-            .Down { .. } => .Send(.StreamSendGuide)
-            _ => .Pass
-        }
-    }
 }
 
 fn draw_circle_icon_btn(
@@ -1246,54 +1112,67 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         font: font_ui(12.0, ui.FACE_REGULAR)
     })
 
-    draw_modal_frame(mut v, "settings_modal", "Settings", 640.0, p) { mut v =>
-        // Appearance Theme
-        v.text("sec_look", "APPEARANCE THEME", sec_st)
-        v.row("theme_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
-            draw_pill_button(mut v, "th_classic", "Classic", s.settings.theme == .Classic, s.settings.theme == .Classic, p, .SetTheme { theme: .Classic })
-            draw_pill_button(mut v, "th_glass", "Liquid Glass", s.settings.theme == .Glass, s.settings.theme == .Glass, p, .SetTheme { theme: .Glass })
-            draw_pill_button(mut v, "th_mat", "Material You", s.settings.theme == .MaterialYou, s.settings.theme == .MaterialYou, p, .SetTheme { theme: .MaterialYou })
-        }
-
-        // Cloud Streaming
-        v.text("sec_stream", "CLOUD STREAMING", sec_st)
-        v.col("stream_rows", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
-            draw_setting_row(mut v, "sr_region", "Preferred Server Region", "Force an Xbox Cloud Gaming edge region (or Auto)", region_label(s.settings.server_region), p, .CycleRegion)
-            draw_setting_row(mut v, "sr_res", "Stream Resolution", "Target video resolution", resolution_label(s.settings.resolution), p, .ToggleResolution)
-            draw_setting_row(mut v, "sr_fps", "Frame Rate", "Target cloud refresh rate", fps_label(s.settings.fps), p, .ToggleFps)
-            draw_setting_row(mut v, "sr_fit", "Screen Fit", "How the stream fits your display", fit_label(s.settings.fit), p, .CycleFit)
-            draw_setting_row(mut v, "sr_stats", "Stats Overlay", "Show live stream FPS and bitrate stats during play", if s.settings.stats_overlay { "On" } else { "Off" }, p, .ToggleStatsOverlay)
-            draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Touch gamepad: sticks, D-pad, triggers, face buttons during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
-        }
-
-        // Diagnostics
-        v.text("sec_diag", "DIAGNOSTICS", sec_st)
-        v.row("diag_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st, align: .Center, justify: .SpaceBetween }) { mut v =>
-            v.text("diag_desc", "Record of app, auth, catalog and stream events written to disk", note_st)
-            draw_pill_button(mut v, "btn_diag", "Open Diagnostics", false, false, p, .OpenOverlay { overlay: .Diagnostics })
-        }
-
-        // Manual Updates (no auto-downloads)
-        v.text("sec_upd", "UPDATES (MANUAL CHECK)", sec_st)
-        v.col("upd_card", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
-            v.row("upd_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center, justify: .SpaceBetween }) { mut v =>
-                v.row("ch_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
-                    draw_pill_button(mut v, "ch_beta", "Beta Channel", s.settings.channel == .Beta, false, p, .SetChannel { channel: .Beta })
-                    draw_pill_button(mut v, "ch_stable", "Stable Channel", s.settings.channel == .Stable, false, p, .SetChannel { channel: .Stable })
+    draw_modal_frame(mut v, "settings_modal", "Settings", 660.0, p) { mut v =>
+        v.scroll("settings_scroll", ui.Box { w: .Fill, h: .Fixed { pt: 520.0 } }) { mut v =>
+            v.col("settings_body", ui.Box { w: .Fill, h: .Hug, gap: 12.0, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 8.0, specified: true } }) { mut v =>
+                // Appearance Theme
+                v.text("sec_look", "APPEARANCE THEME", sec_st)
+                v.row("theme_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
+                    draw_pill_button(mut v, "th_classic", "Classic", s.settings.theme == .Classic, s.settings.theme == .Classic, p, .SetTheme { theme: .Classic })
+                    draw_pill_button(mut v, "th_glass", "Liquid Glass", s.settings.theme == .Glass, s.settings.theme == .Glass, p, .SetTheme { theme: .Glass })
+                    draw_pill_button(mut v, "th_mat", "Material You", s.settings.theme == .MaterialYou, s.settings.theme == .MaterialYou, p, .SetTheme { theme: .MaterialYou })
                 }
-                let check_lbl = if s.update_state == .Checking { "Checking..." } else { "Check Now" }
-                draw_pill_button(mut v, "btn_check_upd", check_lbl, false, true, p, .CheckUpdates)
-            }
-            let upd_msg = match s.update_state {
-                .Idle => "Current build: v${APP_VERSION} • Manual update check only"
-                .Checking => "Checking GitHub Releases..."
-                .Ready => "Latest release on GitHub: ${s.update_tag} (current: v${APP_VERSION})"
-                .Error => "Could not reach GitHub Releases — try again later"
-            }
-            v.row("upd_res", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
-                v.text("um", upd_msg, note_st)
-                if s.update_state == .Ready {
-                    draw_pill_button(mut v, "open_rel", "Open Release", false, false, p, .OpenReleasesUrl)
+
+                // Cloud Streaming
+                v.text("sec_stream", "CLOUD STREAMING", sec_st)
+                v.col("stream_rows", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                    draw_setting_row(mut v, "sr_region", "Preferred Server Region", "Force an Xbox Cloud Gaming edge region (or Auto)", region_label(s.settings.server_region), p, .CycleRegion)
+                    draw_setting_row(mut v, "sr_res", "Stream Resolution", "Target video resolution", resolution_label(s.settings.resolution), p, .ToggleResolution)
+                    draw_setting_row(mut v, "sr_fps", "Frame Rate", "Target cloud refresh rate", fps_label(s.settings.fps), p, .ToggleFps)
+                    draw_setting_row(mut v, "sr_fit", "Screen Fit", "How the stream fits your display", fit_label(s.settings.fit), p, .CycleFit)
+                    draw_setting_row(mut v, "sr_stats", "Stats Overlay", "Show live stream FPS and bitrate stats during play", if s.settings.stats_overlay { "On" } else { "Off" }, p, .ToggleStatsOverlay)
+                }
+
+                // On-Screen Controller
+                v.text("sec_pad", "ON-SCREEN CONTROLLER", sec_st)
+                v.col("pad_rows", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                    draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Show touch gamepad with sticks, 8-way D-pad & triggers during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
+                    draw_setting_row(mut v, "sr_pad_style", "Controller Theme", "Switch between neutral Generic Glass and authentic Xbox Controller style", pad_style_label(s.settings.pad_style), p, .CyclePadStyle)
+                    draw_setting_row(mut v, "sr_pad_preset", "Layout Preset", pad_preset_desc(s.settings.pad_preset), pad_preset_label(s.settings.pad_preset), p, .CyclePadPreset)
+                    draw_setting_row(mut v, "sr_pad_op", "Controller Opacity", "Transparency of the on-screen buttons and sticks", "${clamp_pad_opacity(s.settings.pad_opacity)}%", p, .CyclePadOpacity)
+                    draw_setting_row(mut v, "sr_pad_sc", "Controller Size", "Overall scale of the on-screen controls", "${clamp_pad_scale(s.settings.pad_scale)}%", p, .CyclePadScale)
+                }
+
+                // Diagnostics
+                v.text("sec_diag", "DIAGNOSTICS", sec_st)
+                v.row("diag_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st, align: .Center, justify: .SpaceBetween }) { mut v =>
+                    v.text("diag_desc", "Record of app, auth, catalog and stream events written to disk", note_st)
+                    draw_pill_button(mut v, "btn_diag", "Open Diagnostics", false, false, p, .OpenOverlay { overlay: .Diagnostics })
+                }
+
+                // Manual Updates (no auto-downloads)
+                v.text("sec_upd", "UPDATES (MANUAL CHECK)", sec_st)
+                v.col("upd_card", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
+                    v.row("upd_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.row("ch_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                            draw_pill_button(mut v, "ch_beta", "Beta Channel", s.settings.channel == .Beta, false, p, .SetChannel { channel: .Beta })
+                            draw_pill_button(mut v, "ch_stable", "Stable Channel", s.settings.channel == .Stable, false, p, .SetChannel { channel: .Stable })
+                        }
+                        let check_lbl = if s.update_state == .Checking { "Checking..." } else { "Check Now" }
+                        draw_pill_button(mut v, "btn_check_upd", check_lbl, false, true, p, .CheckUpdates)
+                    }
+                    let upd_msg = match s.update_state {
+                        .Idle => "Current build: v${APP_VERSION} • Manual update check only"
+                        .Checking => "Checking GitHub Releases..."
+                        .Ready => "Latest release on GitHub: ${s.update_tag} (current: v${APP_VERSION})"
+                        .Error => "Could not reach GitHub Releases — try again later"
+                    }
+                    v.row("upd_res", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.text("um", upd_msg, note_st)
+                        if s.update_state == .Ready {
+                            draw_pill_button(mut v, "open_rel", "Open Release", false, false, p, .OpenReleasesUrl)
+                        }
+                    }
                 }
             }
         }
@@ -1522,6 +1401,7 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
     // Stream-mode shortcuts
     v.key(ui.KeyIn.F { n: 1u8 }, ui.Mods {}, .StreamSendGuide)
     v.key(ui.KeyIn.F { n: 2u8 }, ui.Mods {}, .ToggleStreamHud)
+    v.key(ui.KeyIn.F { n: 3u8 }, ui.Mods {}, .TogglePadDrawer)
     v.key(ui.KeyIn.F { n: 11u8 }, ui.Mods {}, .WindowFullscreen)
     v.key(ui.KeyIn.Escape, ui.Mods {}, .ToggleStreamHud)
 
@@ -1598,58 +1478,9 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
             }
         }
 
-        // Layer 1.5: On-screen gamepad controls (touch/pointer parity with Android)
+        // Layer 1.5: On-screen virtual gamepad (Generic Glass / Xbox Controller + 6 Presets)
         if s.settings.touch_controls && !s.stream_image.is_none() {
-            v.col("pad_layer", ui.Box {
-                w: .Fill
-                h: .Fill
-                justify: .SpaceBetween
-                pad: ui.Insets { left: 26.0, top: 68.0, right: 26.0, bottom: 22.0, specified: true }
-            }) { mut v =>
-                v.row("pad_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
-                    v.row("pad_tl", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
-                        draw_pad_trigger(mut v, "pad_lt", "LT", 0u64, p)
-                        draw_pad_trigger(mut v, "pad_lb", "LB", 1u64, p)
-                    }
-                    draw_pad_guide(mut v, p)
-                    v.row("pad_tr", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
-                        draw_pad_trigger(mut v, "pad_rb", "RB", 2u64, p)
-                        draw_pad_trigger(mut v, "pad_rt", "RT", 3u64, p)
-                    }
-                }
-                v.row("pad_mid", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
-                    v.col("pad_dpad", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .Center }) { mut v =>
-                        draw_pad_circle(mut v, "pad_up", "▲", XBTN_DPAD_UP, 52.0, p)
-                        v.row("pad_dpad_lr", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .Center }) { mut v =>
-                            draw_pad_circle(mut v, "pad_left_b", "◀", XBTN_DPAD_LEFT, 52.0, p)
-                            draw_pad_circle(mut v, "pad_right_b", "▶", XBTN_DPAD_RIGHT, 52.0, p)
-                        }
-                        draw_pad_circle(mut v, "pad_down", "▼", XBTN_DPAD_DOWN, 52.0, p)
-                    }
-                    v.col("pad_abxy", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
-                        draw_pad_circle(mut v, "pad_y", "Y", XBTN_Y, 62.0, p)
-                        v.row("pad_abxy_mid", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
-                            draw_pad_circle(mut v, "pad_x", "X", XBTN_X, 62.0, p)
-                            draw_pad_circle(mut v, "pad_b", "B", XBTN_B, 62.0, p)
-                        }
-                        draw_pad_circle(mut v, "pad_a", "A", XBTN_A, 62.0, p)
-                    }
-                }
-                v.row("pad_bot", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
-                    v.row("pad_bl", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
-                        draw_pad_circle(mut v, "pad_ls", "LS", XBTN_LTHUMB, 46.0, p)
-                        draw_pad_stick(mut v, "pad_lstick", 0u64, s.pad_lx, s.pad_ly, p)
-                    }
-                    v.row("pad_bc", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
-                        draw_pad_circle(mut v, "pad_view", "View", XBTN_VIEW, 52.0, p)
-                        draw_pad_circle(mut v, "pad_menu", "Menu", XBTN_MENU, 52.0, p)
-                    }
-                    v.row("pad_br", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
-                        draw_pad_stick(mut v, "pad_rstick", 1u64, s.pad_rx, s.pad_ry, p)
-                        draw_pad_circle(mut v, "pad_rs", "RS", XBTN_RTHUMB, 46.0, p)
-                    }
-                }
-            }
+            draw_touch_gamepad(s, mut v, p, vw, vh)
         }
 
         // Layer 2: Floating Top HUD + Bottom Controls Hint
@@ -1674,6 +1505,12 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
                         v.text("sh_stat", badge, stat_st)
                     }
                     v.row("sh_right", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                        let pad_btn_lbl = if s.settings.touch_controls {
+                            "Pad: ${pad_style_short(s.settings.pad_style)}"
+                        } else {
+                            "Pad: Off"
+                        }
+                        draw_pill_button(mut v, "sh_pad", pad_btn_lbl, s.pad_drawer_open || s.settings.touch_controls, false, p, .TogglePadDrawer)
                         draw_pill_button(mut v, "sh_guide", "Xbox Guide", false, false, p, .StreamSendGuide)
                         draw_pill_button(mut v, "sh_fit", fit_label(s.settings.fit), false, false, p, .CycleFit)
                         draw_pill_button(mut v, "sh_full", "Fullscreen", false, false, p, .WindowFullscreen)
@@ -1681,15 +1518,25 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
                         draw_pill_button(mut v, "sh_exit", "End Stream", false, true, p, .StopStream)
                     }
                 }
-                v.row("sh_bot", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
-                    v.text("sh_hint", "Gamepad auto-detected • Keyboard: Arrows=D-Pad, Enter/Space=A, Backspace=B, Tab=View, F1=Xbox Guide, F2/Esc=HUD, F11=Fullscreen", hint_st)
+                if !s.settings.touch_controls || s.stream_image.is_none() {
+                    v.row("sh_bot", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                        v.text("sh_hint", "Gamepad auto-detected • F1=Guide, F2=HUD, F3=Controller Presets, F11=Fullscreen", hint_st)
+                    }
+                } else {
+                    v.spacer("sh_bot_sp", .Fill, .Fixed { pt: 1.0 })
                 }
             } else {
-                v.row("sh_mini", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                v.row("sh_mini", ui.Box { w: .Fill, h: .Hug, gap: 8.0, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "sh_pad_mini", "Pad (F3)", s.pad_drawer_open, false, p, .TogglePadDrawer)
                     draw_pill_button(mut v, "sh_show", "HUD (F2)", false, false, p, .ToggleStreamHud)
                 }
                 v.spacer("sh_sp", .Fill, .Fill)
             }
+        }
+
+        // Layer 3: Live In-Stream Controller Preset & Style Quick Drawer
+        if s.pad_drawer_open {
+            draw_pad_quick_drawer(s, mut v, p)
         }
     }
 }
@@ -2183,6 +2030,42 @@ pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
             s.settings.touch_controls = !s.settings.touch_controls
             true
         }
+        .TogglePadDrawer => {
+            s.pad_drawer_open = !s.pad_drawer_open
+            false
+        }
+        .SetPadStyle { style } => {
+            s.settings.pad_style = style
+            true
+        }
+        .SetPadPreset { preset } => {
+            s.settings.pad_preset = preset
+            true
+        }
+        .SetPadOpacity { opacity } => {
+            s.settings.pad_opacity = clamp_pad_opacity(opacity)
+            true
+        }
+        .SetPadScale { scale } => {
+            s.settings.pad_scale = clamp_pad_scale(scale)
+            true
+        }
+        .CyclePadStyle => {
+            s.settings.pad_style = next_pad_style(s.settings.pad_style)
+            true
+        }
+        .CyclePadPreset => {
+            s.settings.pad_preset = next_pad_preset(s.settings.pad_preset)
+            true
+        }
+        .CyclePadOpacity => {
+            s.settings.pad_opacity = next_pad_opacity(s.settings.pad_opacity)
+            true
+        }
+        .CyclePadScale => {
+            s.settings.pad_scale = next_pad_scale(s.settings.pad_scale)
+            true
+        }
         .SetChannel { channel } => {
             s.settings.channel = channel
             true
@@ -2240,6 +2123,22 @@ fn handle_stream_key(key: ui.KeyIn, pressed: bool) needs { NativeHost } {
         }
         _ => ()
     }
+}
+
+fn clear_virtual_pad_state(mut s: AppState) {
+    s.pad_held_buttons = 0u64
+    s.pad_dpad_mask = 0u64
+    s.pad_dpad_held = false
+    s.pad_lt_held = false
+    s.pad_rt_held = false
+    s.pad_lstick_held = false
+    s.pad_rstick_held = false
+    s.pad_lstick_thumb = false
+    s.pad_rstick_thumb = false
+    s.pad_lx = 0
+    s.pad_ly = 0
+    s.pad_rx = 0
+    s.pad_ry = 0
 }
 
 fn release_all_stream_keys() needs { NativeHost } {
@@ -2383,12 +2282,35 @@ pub fn main() -> u8 {
         }
 
         init_assets(mut sh, mut state)
+        let demo_preset = arg_value("--demo-pad-preset")
+        if demo_preset == "compact" { state.settings.pad_preset = .Compact }
+        else if demo_preset == "fps" { state.settings.pad_preset = .Fps }
+        else if demo_preset == "racing" { state.settings.pad_preset = .Racing }
+        else if demo_preset == "rpg" { state.settings.pad_preset = .ActionRpg }
+        else if demo_preset == "minimal" { state.settings.pad_preset = .Minimal }
+        else if demo_preset == "standard" { state.settings.pad_preset = .Standard }
+
         if demo_overlay == "stream" && !state.games.is_empty() {
             state.stream_active = true
             state.stream_title = state.games[0].name.clone()
             state.stream_cover = state.games[0].image
             state.stream_status = 2u64
             state.stream_msg = "Provisioning Xbox Cloud console..."
+        } else if (demo_overlay == "pad-xbox" || demo_overlay == "pad-generic" || demo_overlay == "pad-drawer") && !state.games.is_empty() {
+            state.stream_active = true
+            state.stream_title = state.games[0].name.clone()
+            state.stream_image = state.games[0].image
+            state.stream_frame_w = 1280u64
+            state.stream_frame_h = 720u64
+            state.stream_status = 4u64
+            state.stream_stats = "1920x1080 • 60 FPS • H.264"
+            state.settings.touch_controls = true
+            state.settings.pad_style = if demo_overlay == "pad-generic" { .Generic } else { .Xbox }
+            state.pad_drawer_open = demo_overlay == "pad-drawer"
+            state.pad_lx = 18000
+            state.pad_ly = 12000
+            state.pad_held_buttons = XBTN_A
+            state.pad_dpad_mask = XBTN_DPAD_UP | XBTN_DPAD_RIGHT
         }
         let _ = start_live_catalog("US", "en-US")
 
@@ -2509,6 +2431,8 @@ pub fn main() -> u8 {
                 .StopStream => {
                     log_diag("ui: stop stream requested")
                     release_all_stream_keys()
+                    clear_virtual_pad_state(mut s)
+                    s.pad_drawer_open = false
                     let _ = NativeHost.stream_stop()
                     release_host_image(s.host_handle, s.stream_image)
                     s.stream_image = ui.ImageId.none()
@@ -2523,6 +2447,8 @@ pub fn main() -> u8 {
                 }
                 .RetryStream => {
                     if !s.stream_title_id.is_empty() {
+                        release_all_stream_keys()
+                        clear_virtual_pad_state(mut s)
                         let (w, h) = resolution_dims(s.settings.resolution)
                         let fps = fps_value(s.settings.fps)
                         let kbps = stream_bitrate_kbps(s.settings.resolution, s.settings.fps)
@@ -2542,18 +2468,89 @@ pub fn main() -> u8 {
                 }
                 .PadButton { button, pressed } => {
                     let _ = NativeHost.stream_set_key_button(button, if pressed { 1u64 } else { 0u64 })
+                    if pressed {
+                        s.pad_held_buttons = s.pad_held_buttons | button
+                    } else {
+                        s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ button)
+                    }
                     move cmds
                 }
-                .PadStick { stick, x, y } => {
+                .PadDpad { mask, active } => {
+                    let dpad_bits = XBTN_DPAD_UP | XBTN_DPAD_DOWN | XBTN_DPAD_LEFT | XBTN_DPAD_RIGHT
+                    let prev = s.pad_dpad_mask
+                    let next = if active { mask & dpad_bits } else { 0u64 }
+                    let cleared = prev & (0xFFFFu64 ^ next)
+                    if cleared != 0u64 {
+                        let _ = NativeHost.stream_set_key_button(cleared, 0u64)
+                    }
+                    if next != 0u64 {
+                        let _ = NativeHost.stream_set_key_button(next, 1u64)
+                    }
+                    s.pad_dpad_mask = next
+                    s.pad_dpad_held = active
+                    move cmds
+                }
+                .PadStickDown { stick, x, y, click_thumb } => {
                     let base = if stick == 0u64 { 0u64 } else { 2u64 }
                     let _ = NativeHost.stream_set_key_axis(base, x)
                     let _ = NativeHost.stream_set_key_axis(base + 1u64, y)
                     if stick == 0u64 {
+                        s.pad_lstick_held = true
                         s.pad_lx = x
                         s.pad_ly = y
+                        if click_thumb {
+                            s.pad_lstick_thumb = true
+                            s.pad_held_buttons = s.pad_held_buttons | XBTN_LTHUMB
+                            let _ = NativeHost.stream_set_key_button(XBTN_LTHUMB, 1u64)
+                        }
                     } else {
+                        s.pad_rstick_held = true
                         s.pad_rx = x
                         s.pad_ry = y
+                        if click_thumb {
+                            s.pad_rstick_thumb = true
+                            s.pad_held_buttons = s.pad_held_buttons | XBTN_RTHUMB
+                            let _ = NativeHost.stream_set_key_button(XBTN_RTHUMB, 1u64)
+                        }
+                    }
+                    move cmds
+                }
+                .PadStickMove { stick, x, y } => {
+                    if stick == 0u64 && s.pad_lstick_held {
+                        let _ = NativeHost.stream_set_key_axis(0u64, x)
+                        let _ = NativeHost.stream_set_key_axis(1u64, y)
+                        s.pad_lx = x
+                        s.pad_ly = y
+                    } else if stick != 0u64 && s.pad_rstick_held {
+                        let _ = NativeHost.stream_set_key_axis(2u64, x)
+                        let _ = NativeHost.stream_set_key_axis(3u64, y)
+                        s.pad_rx = x
+                        s.pad_ry = y
+                    }
+                    move cmds
+                }
+                .PadStickUp { stick } => {
+                    let base = if stick == 0u64 { 0u64 } else { 2u64 }
+                    let _ = NativeHost.stream_set_key_axis(base, 0)
+                    let _ = NativeHost.stream_set_key_axis(base + 1u64, 0)
+                    if stick == 0u64 {
+                        s.pad_lstick_held = false
+                        s.pad_lx = 0
+                        s.pad_ly = 0
+                        if s.pad_lstick_thumb {
+                            s.pad_lstick_thumb = false
+                            s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ XBTN_LTHUMB)
+                            let _ = NativeHost.stream_set_key_button(XBTN_LTHUMB, 0u64)
+                        }
+                    } else {
+                        s.pad_rstick_held = false
+                        s.pad_rx = 0
+                        s.pad_ry = 0
+                        if s.pad_rstick_thumb {
+                            s.pad_rstick_thumb = false
+                            s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ XBTN_RTHUMB)
+                            let _ = NativeHost.stream_set_key_button(XBTN_RTHUMB, 0u64)
+                        }
                     }
                     move cmds
                 }
@@ -2561,9 +2558,15 @@ pub fn main() -> u8 {
                     if which == 0u64 || which == 3u64 {
                         let axis = if which == 0u64 { 4u64 } else { 5u64 }
                         let _ = NativeHost.stream_set_key_axis(axis, if pressed { 65535 } else { 0 })
+                        if which == 0u64 { s.pad_lt_held = pressed } else { s.pad_rt_held = pressed }
                     } else {
                         let btn = if which == 1u64 { XBTN_LB } else { XBTN_RB }
                         let _ = NativeHost.stream_set_key_button(btn, if pressed { 1u64 } else { 0u64 })
+                        if pressed {
+                            s.pad_held_buttons = s.pad_held_buttons | btn
+                        } else {
+                            s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ btn)
+                        }
                     }
                     move cmds
                 }
@@ -2581,6 +2584,7 @@ pub fn main() -> u8 {
                 }
                 .StreamReleaseKeys => {
                     release_all_stream_keys()
+                    clear_virtual_pad_state(mut s)
                     move cmds
                 }
                 .SelectTab { tab } => {
@@ -2798,6 +2802,10 @@ test "settings serialize and parse round-trip across all options" {
         channel: .Stable
         stats_overlay: false
         touch_controls: false
+        pad_style: .Generic
+        pad_preset: .Fps
+        pad_opacity: 90u64
+        pad_scale: 110u64
     }
     let raw = serialize_settings(orig)
     let back = parse_settings(raw)

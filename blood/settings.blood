@@ -37,6 +37,22 @@ pub enum UpdateChannel {
 }
 
 @derive(Copy, Eq)
+pub enum PadStyle {
+    Generic
+    Xbox
+}
+
+@derive(Copy, Eq)
+pub enum PadPreset {
+    Standard
+    Compact
+    Fps
+    Racing
+    ActionRpg
+    Minimal
+}
+
+@derive(Copy, Eq)
 pub struct AppSettings {
     theme: ThemeMode = ThemeMode.Classic
     server_region: ServerRegion = ServerRegion.Auto
@@ -46,6 +62,10 @@ pub struct AppSettings {
     channel: UpdateChannel = UpdateChannel.Beta
     stats_overlay: bool = true
     touch_controls: bool = true
+    pad_style: PadStyle = PadStyle.Xbox
+    pad_preset: PadPreset = PadPreset.Standard
+    pad_opacity: u64 = 75u64
+    pad_scale: u64 = 100u64
 }
 
 pub fn region_code(r: ServerRegion) -> str {
@@ -142,6 +162,94 @@ pub fn channel_label(c: UpdateChannel) -> str {
     }
 }
 
+pub fn pad_style_label(st: PadStyle) -> str {
+    match st {
+        .Generic => "Generic Glass"
+        .Xbox => "Xbox Controller"
+    }
+}
+
+pub fn pad_style_short(st: PadStyle) -> str {
+    match st {
+        .Generic => "Generic"
+        .Xbox => "Xbox"
+    }
+}
+
+pub fn next_pad_style(st: PadStyle) -> PadStyle {
+    match st {
+        .Xbox => .Generic
+        .Generic => .Xbox
+    }
+}
+
+pub fn pad_preset_label(pr: PadPreset) -> str {
+    match pr {
+        .Standard => "Xbox Standard"
+        .Compact => "Compact"
+        .Fps => "FPS / Shooter"
+        .Racing => "Racing"
+        .ActionRpg => "Action / RPG"
+        .Minimal => "Retro 2D"
+    }
+}
+
+pub fn pad_preset_desc(pr: PadPreset) -> str {
+    match pr {
+        .Standard => "Balanced Xbox layout for every genre"
+        .Compact => "Smaller controls tucked to the edges for wide view"
+        .Fps => "Oversized sticks & triggers with raised ABXY"
+        .Racing => "Large LT/RT brake & throttle pedals + steering stick"
+        .ActionRpg => "Prominent ABXY skills & 8-way D-pad for flasks/slots"
+        .Minimal => "Large 8-way D-pad & ABXY for 2D, indie & fighting games"
+    }
+}
+
+pub fn next_pad_preset(pr: PadPreset) -> PadPreset {
+    match pr {
+        .Standard => .Compact
+        .Compact => .Fps
+        .Fps => .Racing
+        .Racing => .ActionRpg
+        .ActionRpg => .Minimal
+        .Minimal => .Standard
+    }
+}
+
+pub fn clamp_pad_opacity(v: u64) -> u64 {
+    if v <= 45u64 { 40u64 }
+    else if v <= 65u64 { 55u64 }
+    else if v <= 82u64 { 75u64 }
+    else if v <= 95u64 { 90u64 }
+    else { 100u64 }
+}
+
+pub fn next_pad_opacity(v: u64) -> u64 {
+    let c = clamp_pad_opacity(v)
+    if c == 40u64 { 55u64 }
+    else if c == 55u64 { 75u64 }
+    else if c == 75u64 { 90u64 }
+    else if c == 90u64 { 100u64 }
+    else { 40u64 }
+}
+
+pub fn clamp_pad_scale(v: u64) -> u64 {
+    if v <= 85u64 { 80u64 }
+    else if v <= 95u64 { 90u64 }
+    else if v <= 105u64 { 100u64 }
+    else if v <= 115u64 { 110u64 }
+    else { 120u64 }
+}
+
+pub fn next_pad_scale(v: u64) -> u64 {
+    let c = clamp_pad_scale(v)
+    if c == 80u64 { 90u64 }
+    else if c == 90u64 { 100u64 }
+    else if c == 100u64 { 110u64 }
+    else if c == 110u64 { 120u64 }
+    else { 80u64 }
+}
+
 pub fn serialize_settings(s: AppSettings) -> str {
     let t = match s.theme { .Classic => "classic", .Glass => "glass", .MaterialYou => "material" }
     let reg = region_code(s.server_region)
@@ -151,6 +259,17 @@ pub fn serialize_settings(s: AppSettings) -> str {
     let ch = match s.channel { .Beta => "beta", .Stable => "stable" }
     let stats = if s.stats_overlay { "1" } else { "0" }
     let touch = if s.touch_controls { "1" } else { "0" }
+    let ps = match s.pad_style { .Generic => "generic", .Xbox => "xbox" }
+    let pp = match s.pad_preset {
+        .Standard => "standard"
+        .Compact => "compact"
+        .Fps => "fps"
+        .Racing => "racing"
+        .ActionRpg => "action_rpg"
+        .Minimal => "minimal"
+    }
+    let po = clamp_pad_opacity(s.pad_opacity)
+    let psc = clamp_pad_scale(s.pad_scale)
     "theme=${t}
 region=${reg}
 resolution=${res}
@@ -159,6 +278,10 @@ fit=${fit}
 channel=${ch}
 stats=${stats}
 touch=${touch}
+pad_style=${ps}
+pad_preset=${pp}
+pad_opacity=${po}
+pad_scale=${psc}
 "
 }
 
@@ -190,6 +313,24 @@ pub fn parse_settings(raw: str) -> AppSettings {
         else if line == "stats=0" { s.stats_overlay = false }
         else if line == "touch=1" { s.touch_controls = true }
         else if line == "touch=0" { s.touch_controls = false }
+        else if line == "pad_style=generic" { s.pad_style = .Generic }
+        else if line == "pad_style=xbox" { s.pad_style = .Xbox }
+        else if line == "pad_preset=standard" { s.pad_preset = .Standard }
+        else if line == "pad_preset=compact" { s.pad_preset = .Compact }
+        else if line == "pad_preset=fps" { s.pad_preset = .Fps }
+        else if line == "pad_preset=racing" { s.pad_preset = .Racing }
+        else if line == "pad_preset=action_rpg" { s.pad_preset = .ActionRpg }
+        else if line == "pad_preset=minimal" { s.pad_preset = .Minimal }
+        else if line == "pad_opacity=40" { s.pad_opacity = 40u64 }
+        else if line == "pad_opacity=55" { s.pad_opacity = 55u64 }
+        else if line == "pad_opacity=75" { s.pad_opacity = 75u64 }
+        else if line == "pad_opacity=90" { s.pad_opacity = 90u64 }
+        else if line == "pad_opacity=100" { s.pad_opacity = 100u64 }
+        else if line == "pad_scale=80" { s.pad_scale = 80u64 }
+        else if line == "pad_scale=90" { s.pad_scale = 90u64 }
+        else if line == "pad_scale=100" { s.pad_scale = 100u64 }
+        else if line == "pad_scale=110" { s.pad_scale = 110u64 }
+        else if line == "pad_scale=120" { s.pad_scale = 120u64 }
     }
     s
 }

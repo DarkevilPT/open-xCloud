@@ -1,0 +1,1324 @@
+namespace open_xcloud
+
+priv const PAD_TAU: f32 = 6.2831855
+priv const PAD_STICK_DEADZONE: f32 = 0.08
+priv const PAD_DPAD_DEADZONE: f32 = 0.14
+priv const PAD_DPAD_DIAG_THRESH: f32 = 0.38
+
+@derive(Copy, Eq)
+pub struct PadSlot {
+    x: f32
+    y: f32
+    size: f32
+}
+
+@derive(Copy, Eq)
+pub struct PadLayout {
+    lt: PadSlot
+    lb: PadSlot
+    rt: PadSlot
+    rb: PadSlot
+    dpad: PadSlot
+    lstick: PadSlot
+    rstick: PadSlot
+    abxy: PadSlot
+    ls: PadSlot
+    rs: PadSlot
+    view: PadSlot
+    menu: PadSlot
+    guide: PadSlot
+}
+
+pub fn pad_layout_for_preset(preset: PadPreset) -> PadLayout {
+    match preset {
+        .Standard => PadLayout {
+            lt: PadSlot { x: 0.095, y: 0.145, size: 1.00 }
+            lb: PadSlot { x: 0.205, y: 0.155, size: 0.96 }
+            rt: PadSlot { x: 0.905, y: 0.145, size: 1.00 }
+            rb: PadSlot { x: 0.795, y: 0.155, size: 0.96 }
+            dpad: PadSlot { x: 0.125, y: 0.445, size: 1.00 }
+            lstick: PadSlot { x: 0.220, y: 0.775, size: 1.00 }
+            rstick: PadSlot { x: 0.780, y: 0.775, size: 1.00 }
+            abxy: PadSlot { x: 0.870, y: 0.445, size: 1.00 }
+            ls: PadSlot { x: 0.082, y: 0.840, size: 0.95 }
+            rs: PadSlot { x: 0.918, y: 0.840, size: 0.95 }
+            view: PadSlot { x: 0.425, y: 0.890, size: 0.96 }
+            guide: PadSlot { x: 0.500, y: 0.875, size: 1.00 }
+            menu: PadSlot { x: 0.575, y: 0.890, size: 0.96 }
+        }
+        .Compact => PadLayout {
+            lt: PadSlot { x: 0.075, y: 0.135, size: 0.84 }
+            lb: PadSlot { x: 0.172, y: 0.142, size: 0.80 }
+            rt: PadSlot { x: 0.925, y: 0.135, size: 0.84 }
+            rb: PadSlot { x: 0.828, y: 0.142, size: 0.80 }
+            dpad: PadSlot { x: 0.095, y: 0.460, size: 0.82 }
+            lstick: PadSlot { x: 0.175, y: 0.815, size: 0.84 }
+            rstick: PadSlot { x: 0.825, y: 0.815, size: 0.84 }
+            abxy: PadSlot { x: 0.905, y: 0.460, size: 0.82 }
+            ls: PadSlot { x: 0.060, y: 0.875, size: 0.78 }
+            rs: PadSlot { x: 0.940, y: 0.875, size: 0.78 }
+            view: PadSlot { x: 0.440, y: 0.915, size: 0.82 }
+            guide: PadSlot { x: 0.500, y: 0.905, size: 0.86 }
+            menu: PadSlot { x: 0.560, y: 0.915, size: 0.82 }
+        }
+        .Fps => PadLayout {
+            lt: PadSlot { x: 0.112, y: 0.155, size: 1.20 }
+            lb: PadSlot { x: 0.242, y: 0.150, size: 0.92 }
+            rt: PadSlot { x: 0.888, y: 0.155, size: 1.20 }
+            rb: PadSlot { x: 0.758, y: 0.150, size: 0.92 }
+            dpad: PadSlot { x: 0.095, y: 0.410, size: 0.80 }
+            lstick: PadSlot { x: 0.195, y: 0.740, size: 1.16 }
+            rstick: PadSlot { x: 0.790, y: 0.740, size: 1.16 }
+            abxy: PadSlot { x: 0.890, y: 0.400, size: 1.02 }
+            ls: PadSlot { x: 0.072, y: 0.845, size: 0.96 }
+            rs: PadSlot { x: 0.928, y: 0.845, size: 0.96 }
+            view: PadSlot { x: 0.430, y: 0.900, size: 0.92 }
+            guide: PadSlot { x: 0.500, y: 0.890, size: 0.94 }
+            menu: PadSlot { x: 0.570, y: 0.900, size: 0.92 }
+        }
+        .Racing => PadLayout {
+            lt: PadSlot { x: 0.120, y: 0.160, size: 1.28 }
+            lb: PadSlot { x: 0.262, y: 0.150, size: 0.88 }
+            rt: PadSlot { x: 0.880, y: 0.160, size: 1.28 }
+            rb: PadSlot { x: 0.738, y: 0.150, size: 0.88 }
+            dpad: PadSlot { x: 0.095, y: 0.425, size: 0.76 }
+            lstick: PadSlot { x: 0.185, y: 0.750, size: 1.20 }
+            rstick: PadSlot { x: 0.825, y: 0.805, size: 0.82 }
+            abxy: PadSlot { x: 0.875, y: 0.455, size: 1.08 }
+            ls: PadSlot { x: 0.068, y: 0.875, size: 0.82 }
+            rs: PadSlot { x: 0.935, y: 0.875, size: 0.80 }
+            view: PadSlot { x: 0.430, y: 0.900, size: 0.92 }
+            guide: PadSlot { x: 0.500, y: 0.890, size: 0.94 }
+            menu: PadSlot { x: 0.570, y: 0.900, size: 0.92 }
+        }
+        .ActionRpg => PadLayout {
+            lt: PadSlot { x: 0.095, y: 0.145, size: 1.06 }
+            lb: PadSlot { x: 0.212, y: 0.155, size: 1.04 }
+            rt: PadSlot { x: 0.905, y: 0.145, size: 1.06 }
+            rb: PadSlot { x: 0.788, y: 0.155, size: 1.04 }
+            dpad: PadSlot { x: 0.120, y: 0.435, size: 1.08 }
+            lstick: PadSlot { x: 0.210, y: 0.770, size: 1.12 }
+            rstick: PadSlot { x: 0.725, y: 0.800, size: 0.92 }
+            abxy: PadSlot { x: 0.872, y: 0.485, size: 1.16 }
+            ls: PadSlot { x: 0.075, y: 0.855, size: 0.92 }
+            rs: PadSlot { x: 0.925, y: 0.855, size: 0.90 }
+            view: PadSlot { x: 0.425, y: 0.900, size: 0.96 }
+            guide: PadSlot { x: 0.500, y: 0.890, size: 0.96 }
+            menu: PadSlot { x: 0.575, y: 0.900, size: 0.96 }
+        }
+        .Minimal => PadLayout {
+            lt: PadSlot { x: 0.095, y: 0.145, size: 0.90 }
+            lb: PadSlot { x: 0.200, y: 0.152, size: 0.92 }
+            rt: PadSlot { x: 0.905, y: 0.145, size: 0.90 }
+            rb: PadSlot { x: 0.800, y: 0.152, size: 0.92 }
+            dpad: PadSlot { x: 0.140, y: 0.555, size: 1.22 }
+            lstick: PadSlot { x: 0.305, y: 0.835, size: 0.72 }
+            rstick: PadSlot { x: 0.695, y: 0.835, size: 0.72 }
+            abxy: PadSlot { x: 0.860, y: 0.555, size: 1.18 }
+            ls: PadSlot { x: 0.068, y: 0.885, size: 0.78 }
+            rs: PadSlot { x: 0.932, y: 0.885, size: 0.78 }
+            view: PadSlot { x: 0.435, y: 0.905, size: 0.90 }
+            guide: PadSlot { x: 0.500, y: 0.895, size: 0.92 }
+            menu: PadSlot { x: 0.565, y: 0.905, size: 0.90 }
+        }
+    }
+}
+
+/// Circular radial clamping + smooth deadzone rescaling for a 360-degree analog thumbstick.
+pub fn pad_compute_stick_xy(local_x: f32, local_y: f32, box_w: f32, box_h: f32) -> (i64, i64) {
+    let cx = box_w * 0.5
+    let cy = box_h * 0.5
+    let min_side = if box_w < box_h { box_w } else { box_h }
+    let rad = min_side * 0.40
+    if rad <= 1.0 { return (0, 0) }
+    let dx = (local_x - cx) / rad
+    let dy = (local_y - cy) / rad
+    let dist = std.f32.sqrt(dx * dx + dy * dy)
+    if dist < PAD_STICK_DEADZONE {
+        return (0, 0)
+    }
+    let clamped_r = if dist > 1.0 { 1.0 } else { dist }
+    let rescaled = (clamped_r - PAD_STICK_DEADZONE) / (1.0 - PAD_STICK_DEADZONE)
+    let nx = (dx / dist) * rescaled
+    let ny = (dy / dist) * rescaled
+    let ax = (nx * 32767.0).to_i64()
+    let ay = (-ny * 32767.0).to_i64()
+    let ax_c = if ax > 32767 { 32767 } else if ax < -32767 { -32767 } else { ax }
+    let ay_c = if ay > 32767 { 32767 } else if ay < -32767 { -32767 } else { ay }
+    (ax_c, ay_c)
+}
+
+/// True 8-way slideable D-pad hit computation (supports N, NE, E, SE, S, SW, W, NW).
+pub fn pad_compute_dpad_mask(local_x: f32, local_y: f32, box_w: f32, box_h: f32) -> u64 {
+    let cx = box_w * 0.5
+    let cy = box_h * 0.5
+    let min_side = if box_w < box_h { box_w } else { box_h }
+    let rad = min_side * 0.5
+    if rad <= 1.0 { return 0u64 }
+    let dx = (local_x - cx) / rad
+    let dy = (local_y - cy) / rad
+    let dist = std.f32.sqrt(dx * dx + dy * dy)
+    if dist < PAD_DPAD_DEADZONE {
+        return 0u64
+    }
+    let nx = dx / dist
+    let ny = dy / dist
+    let mask = 0u64
+    if ny < -PAD_DPAD_DIAG_THRESH { mask = mask | XBTN_DPAD_UP }
+    if ny > PAD_DPAD_DIAG_THRESH { mask = mask | XBTN_DPAD_DOWN }
+    if nx < -PAD_DPAD_DIAG_THRESH { mask = mask | XBTN_DPAD_LEFT }
+    if nx > PAD_DPAD_DIAG_THRESH { mask = mask | XBTN_DPAD_RIGHT }
+    mask
+}
+
+priv fn pad_pt(x: f32, y: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt { x, y }
+}
+
+priv fn pad_stroke(ink: ui.Color, w: f32) -> ui.canvas.StrokeStyle {
+    ui.canvas.StrokeStyle { width: w, ink, caps: ui.CAP_ROUND }
+}
+
+priv fn clamp_pos(val: f32, lo: f32, hi: f32) -> f32 {
+    if hi < lo { return lo }
+    if val < lo { lo } else if val > hi { hi } else { val }
+}
+
+priv fn place_pad_at(mut v: ui.View<Msg>, key: str, x: f32, y: f32, body: |mut ui.View<Msg>| -> ()) {
+    let lx = if x < 0.0 { 0.0 } else { x }
+    let ly = if y < 0.0 { 0.0 } else { y }
+    v.col("${key}_pos", ui.Box {
+        w: .Hug
+        h: .Hug
+        pad: ui.Insets { left: lx, top: ly, right: 0.0, bottom: 0.0, specified: true }
+    }) { mut v =>
+        body(mut v)
+    }
+}
+
+priv fn pad_place_center(
+    slot: PadSlot,
+    w: f32,
+    h: f32,
+    vw: f32,
+    vh: f32,
+    top_safe: f32,
+) -> (f32, f32) {
+    let x = clamp_pos(vw * slot.x - w * 0.5, 10.0, vw - w - 10.0)
+    let y = clamp_pos(vh * slot.y - h * 0.5, top_safe, vh - h - 10.0)
+    (x, y)
+}
+
+/// Vector Xbox Nexus emblem (glowing curved X arms inside sphere).
+priv fn draw_xbox_nexus_glyph(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color, ring_ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 32.0
+        c.arc(pad_pt(16.0 * s, 16.0 * s), 12.2 * s, 0.0, PAD_TAU, pad_stroke(ring_ink, 1.5 * s))
+        let xst = pad_stroke(ink, 2.7 * s)
+        // Upper-left to lower-right curved Xbox arm
+        c.quad_bezier(pad_pt(8.6 * s, 9.2 * s), pad_pt(16.2 * s, 14.5 * s), pad_pt(23.2 * s, 23.2 * s), xst)
+        // Upper-right to lower-left curved Xbox arm
+        c.quad_bezier(pad_pt(23.4 * s, 9.2 * s), pad_pt(15.8 * s, 14.5 * s), pad_pt(8.8 * s, 23.2 * s), xst)
+    }
+}
+
+/// Vector Xbox View glyph (two crisp overlapping windows).
+priv fn draw_pad_view_glyph(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = pad_stroke(ink, 1.85 * s)
+        // Back window (top-left)
+        c.line(pad_pt(5.2 * s, 6.2 * s), pad_pt(14.0 * s, 6.2 * s), st)
+        c.line(pad_pt(5.2 * s, 6.2 * s), pad_pt(5.2 * s, 13.8 * s), st)
+        c.line(pad_pt(5.2 * s, 13.8 * s), pad_pt(8.4 * s, 13.8 * s), st)
+        c.line(pad_pt(14.0 * s, 6.2 * s), pad_pt(14.0 * s, 9.4 * s), st)
+        // Front window (bottom-right)
+        c.line(pad_pt(10.0 * s, 10.4 * s), pad_pt(18.8 * s, 10.4 * s), st)
+        c.line(pad_pt(18.8 * s, 10.4 * s), pad_pt(18.8 * s, 18.0 * s), st)
+        c.line(pad_pt(18.8 * s, 18.0 * s), pad_pt(10.0 * s, 18.0 * s), st)
+        c.line(pad_pt(10.0 * s, 18.0 * s), pad_pt(10.0 * s, 10.4 * s), st)
+    }
+}
+
+/// Vector Xbox Menu glyph (three horizontal bars).
+priv fn draw_pad_menu_glyph(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = pad_stroke(ink, 2.1 * s)
+        c.line(pad_pt(5.5 * s, 7.2 * s), pad_pt(18.5 * s, 7.2 * s), st)
+        c.line(pad_pt(5.5 * s, 12.0 * s), pad_pt(18.5 * s, 12.0 * s), st)
+        c.line(pad_pt(5.5 * s, 16.8 * s), pad_pt(18.5 * s, 16.8 * s), st)
+    }
+}
+
+/// Crisp vector gamepad icon for the in-stream HUD Pad button.
+pub fn draw_icon_gamepad<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = pad_stroke(ink, 1.85 * s)
+        // Top bridge & curved handles
+        c.line(pad_pt(6.8 * s, 7.5 * s), pad_pt(17.2 * s, 7.5 * s), st)
+        c.quad_bezier(pad_pt(6.8 * s, 7.5 * s), pad_pt(2.6 * s, 11.5 * s), pad_pt(4.5 * s, 17.6 * s), st)
+        c.quad_bezier(pad_pt(17.2 * s, 7.5 * s), pad_pt(21.4 * s, 11.5 * s), pad_pt(19.5 * s, 17.6 * s), st)
+        c.quad_bezier(pad_pt(4.5 * s, 17.6 * s), pad_pt(8.8 * s, 14.5 * s), pad_pt(12.0 * s, 15.0 * s), st)
+        c.quad_bezier(pad_pt(19.5 * s, 17.6 * s), pad_pt(15.2 * s, 14.5 * s), pad_pt(12.0 * s, 15.0 * s), st)
+        // Mini D-pad
+        c.line(pad_pt(7.2 * s, 11.5 * s), pad_pt(10.2 * s, 11.5 * s), pad_stroke(ink, 1.6 * s))
+        c.line(pad_pt(8.7 * s, 10.0 * s), pad_pt(8.7 * s, 13.0 * s), pad_stroke(ink, 1.6 * s))
+        // Mini ABXY dots
+        c.arc(pad_pt(15.8 * s, 10.6 * s), 0.7 * s, 0.0, PAD_TAU, pad_stroke(ink, 1.6 * s))
+        c.arc(pad_pt(14.6 * s, 12.2 * s), 0.7 * s, 0.0, PAD_TAU, pad_stroke(ink, 1.6 * s))
+    }
+}
+
+priv fn draw_pad_trigger_ctl(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    which: u64,
+    w: f32,
+    h: f32,
+    pressed: bool,
+    style: PadStyle,
+    op: f32,
+) {
+    let is_xbox = style == .Xbox
+    let is_trigger = which == 0u64 || which == 3u64
+    let rad = if is_trigger { h * 0.38 } else { 999.0 }
+
+    let bg_top = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x2E8E28u32, (0.86 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xDCE8F8u32, (0.42 * op).min(1.0)) }
+    } else if is_xbox {
+        ui.Color.from_rgb(0x232A35u32, (0.80 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x0B1018u32, (0.48 * op).min(1.0))
+    }
+    let bg_bot = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x165214u32, (0.90 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x9FB4CCu32, (0.34 * op).min(1.0)) }
+    } else if is_xbox {
+        ui.Color.from_rgb(0x10141Bu32, (0.88 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x05080Du32, (0.42 * op).min(1.0))
+    }
+    let border_col = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x7BE33Au32, (0.98 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xFFFFFFu32, (0.95 * op).min(1.0)) }
+    } else if is_xbox {
+        ui.Color.from_rgb(0x7BE33Au32, (if is_trigger { 0.58 } else { 0.42 }) * op)
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.44 * op)
+    }
+    let text_col = if pressed {
+        ui.Color.from_rgb(0xFFFFFFu32, (0.99 * op).min(1.0))
+    } else if is_xbox {
+        ui.Color.from_rgb(0xE8F1FAu32, (0.94 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0xF0F5FCu32, (0.90 * op).min(1.0))
+    }
+
+    let shell_st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: bg_top
+            to: bg_bot
+            vertical: true
+            rim_alpha: if is_xbox { 0.24 * op } else { 0.10 * op }
+        })
+        border_w: if pressed { 2.0 } else { 1.4 }
+        border: .Some(border_col)
+        radius: rad
+        corners: if is_trigger { .Rounded } else { .Capsule }
+        shadow_blur: if is_xbox { 10.0 } else { 6.0 }
+        shadow_dy: 3.0
+        shadow_alpha: 0.35 * op
+    })
+    let lbl_st = v.style(ui.Style {
+        color: .Some(text_col)
+        font: font_centered((h * 0.30).max(11.0), ui.FACE_BOLD)
+    })
+    let bar_bg = v.style(ui.Style {
+        bg: .Some(if pressed {
+            if is_xbox { ui.Color.from_rgb(0x7BE33Au32, (0.95 * op).min(1.0)) }
+            else { ui.Color.from_rgb(0xFFFFFFu32, (0.90 * op).min(1.0)) }
+        } else {
+            ui.Color.from_rgb(0xFFFFFFu32, 0.16 * op)
+        })
+        radius: 999.0
+        corners: .Capsule
+    })
+
+    v.col(key, ui.Box {
+        w: .Fixed { pt: w }
+        h: .Fixed { pt: h }
+        align: .Center
+        justify: .Center
+        gap: if is_trigger { 4.0 } else { 0.0 }
+        style: shell_st
+    }) { mut v =>
+        v.text("${key}_lbl", label, lbl_st)
+        if is_trigger {
+            v.row("${key}_bar", ui.Box { w: .Fixed { pt: w * 0.56 }, h: .Fixed { pt: 3.5 }, style: bar_bg }) { mut v =>
+                v.spacer("${key}_bsp", .Fill, .Fill)
+            }
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.PadTrigger { which, pressed: true })
+            .Up { .. } => .Send(.PadTrigger { which, pressed: false })
+            .Cancel => .Send(.PadTrigger { which, pressed: false })
+            _ => .Pass
+        }
+    }
+}
+
+priv fn draw_pad_abxy_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    button: u64,
+    size: f32,
+    pressed: bool,
+    style: PadStyle,
+    op: f32,
+) {
+    let is_xbox = style == .Xbox
+    // Authentic Xbox ABXY jewel palette
+    let (top_rgb, bot_rgb, rim_rgb, lit_rgb) = if button == XBTN_A {
+        (0x52C24Au32, 0x226E24u32, 0x90F27Eu32, 0x6EF062u32)
+    } else if button == XBTN_B {
+        (0xE85044u32, 0x92231Bu32, 0xFF968Cu32, 0xFF6B5Eu32)
+    } else if button == XBTN_X {
+        (0x328FE6u32, 0x164E8Fu32, 0x86C8FFu32, 0x52ADFFu32)
+    } else {
+        (0xF0B82Eu32, 0x9E6B0Eu32, 0xFFE385u32, 0xFFD24Cu32)
+    }
+
+    let bg_top = if is_xbox {
+        if pressed { ui.Color.from_rgb(lit_rgb, (0.98 * op).min(1.0)) }
+        else { ui.Color.from_rgb(top_rgb, (0.86 * op).min(1.0)) }
+    } else if pressed {
+        ui.Color.from_rgb(0xE6F0FCu32, (0.48 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x0D131Du32, (0.48 * op).min(1.0))
+    }
+
+    let bg_bot = if is_xbox {
+        if pressed { ui.Color.from_rgb(top_rgb, (0.98 * op).min(1.0)) }
+        else { ui.Color.from_rgb(bot_rgb, (0.92 * op).min(1.0)) }
+    } else if pressed {
+        ui.Color.from_rgb(0xA8BED6u32, (0.36 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x060A10u32, (0.42 * op).min(1.0))
+    }
+
+    let border_col = if is_xbox {
+        if pressed { ui.Color.from_rgb(0xFFFFFFu32, (0.98 * op).min(1.0)) }
+        else { ui.Color.from_rgb(rim_rgb, (0.78 * op).min(1.0)) }
+    } else if pressed {
+        ui.Color.from_rgb(0xFFFFFFu32, (0.96 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.44 * op)
+    }
+
+    let st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: bg_top
+            to: bg_bot
+            vertical: true
+            rim_alpha: if is_xbox { 0.32 * op } else { 0.12 * op }
+        })
+        border_w: if pressed { 2.4 } else { 1.6 }
+        border: .Some(border_col)
+        radius: 999.0
+        corners: .Capsule
+        shadow_blur: if pressed { 16.0 } else if is_xbox { 10.0 } else { 6.0 }
+        shadow_dy: 3.0
+        shadow_alpha: (if pressed { 0.55 } else { 0.36 }) * op
+    })
+    let lbl_col = if is_xbox && button == XBTN_Y && pressed {
+        ui.Color.from_rgb(0x18140Cu32, (0.98 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, (0.96 * op).min(1.0))
+    }
+    let lbl_st = v.style(ui.Style {
+        color: .Some(lbl_col)
+        font: font_centered((size * 0.34).max(13.0), ui.FACE_BOLD)
+    })
+
+    v.row(key, ui.Box {
+        w: .Fixed { pt: size }
+        h: .Fixed { pt: size }
+        align: .Center
+        justify: .Center
+        style: st
+    }) { mut v =>
+        v.text("${key}_lbl", label, lbl_st)
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.PadButton { button, pressed: true })
+            .Up { .. } => .Send(.PadButton { button, pressed: false })
+            .Cancel => .Send(.PadButton { button, pressed: false })
+            _ => .Pass
+        }
+    }
+}
+
+priv fn draw_pad_abxy_cluster(
+    mut v: ui.View<Msg>,
+    slot: PadSlot,
+    base_u: f32,
+    vw: f32,
+    vh: f32,
+    top_safe: f32,
+    held_mask: u64,
+    style: PadStyle,
+    op: f32,
+) {
+    let btn = (base_u * 0.088 * slot.size).max(42.0)
+    let off = base_u * 0.086 * slot.size
+    let box_side = btn + off * 2.0
+    let (bx, by) = pad_place_center(slot, box_side, box_side, vw, vh, top_safe)
+    let cx = bx + box_side * 0.5
+    let cy = by + box_side * 0.5
+
+    // Y (top), X (left), B (right), A (bottom) — authentic Xbox diamond
+    place_pad_at(mut v, "pad_y", cx - btn * 0.5, cy - off - btn * 0.5) { mut v =>
+        draw_pad_abxy_button(mut v, "pad_y_btn", "Y", XBTN_Y, btn, (held_mask & XBTN_Y) != 0u64, style, op)
+    }
+    place_pad_at(mut v, "pad_x", cx - off - btn * 0.5, cy - btn * 0.5) { mut v =>
+        draw_pad_abxy_button(mut v, "pad_x_btn", "X", XBTN_X, btn, (held_mask & XBTN_X) != 0u64, style, op)
+    }
+    place_pad_at(mut v, "pad_b", cx + off - btn * 0.5, cy - btn * 0.5) { mut v =>
+        draw_pad_abxy_button(mut v, "pad_b_btn", "B", XBTN_B, btn, (held_mask & XBTN_B) != 0u64, style, op)
+    }
+    place_pad_at(mut v, "pad_a", cx - btn * 0.5, cy + off - btn * 0.5) { mut v =>
+        draw_pad_abxy_button(mut v, "pad_a_btn", "A", XBTN_A, btn, (held_mask & XBTN_A) != 0u64, style, op)
+    }
+}
+
+/// Sculpted 8-way slideable cross D-Pad with directional highlight feedback.
+priv fn draw_pad_dpad_ctl(
+    mut v: ui.View<Msg>,
+    side: f32,
+    dpad_mask: u64,
+    dpad_held: bool,
+    style: PadStyle,
+    op: f32,
+) {
+    let is_xbox = style == .Xbox
+    let arm_w = side * 0.34
+    let arm_r = side * 0.08
+    let up_on = (dpad_mask & XBTN_DPAD_UP) != 0u64
+    let dn_on = (dpad_mask & XBTN_DPAD_DOWN) != 0u64
+    let lt_on = (dpad_mask & XBTN_DPAD_LEFT) != 0u64
+    let rt_on = (dpad_mask & XBTN_DPAD_RIGHT) != 0u64
+
+    let dish_st = v.style(ui.Style {
+        bg: .Some(if is_xbox {
+            ui.Color.from_rgb(0x0B0E14u32, 0.42 * op)
+        } else {
+            ui.Color.from_rgb(0x000000u32, 0.0)
+        })
+        border_w: if is_xbox { 1.2 } else { 0.0 }
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, if is_xbox { 0.16 * op } else { 0.0 }))
+        radius: 999.0
+        corners: .Capsule
+    })
+    let arm_st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: if is_xbox { ui.Color.from_rgb(0x232A34u32, (0.86 * op).min(1.0)) } else { ui.Color.from_rgb(0x0B1018u32, (0.50 * op).min(1.0)) }
+            to: if is_xbox { ui.Color.from_rgb(0x11151Cu32, (0.92 * op).min(1.0)) } else { ui.Color.from_rgb(0x05080Du32, (0.44 * op).min(1.0)) }
+            vertical: true
+            rim_alpha: if is_xbox { 0.22 * op } else { 0.08 * op }
+        })
+        border_w: 1.4
+        border: .Some(if is_xbox {
+            ui.Color.from_rgb(0xA6B8CCu32, 0.42 * op)
+        } else {
+            ui.Color.from_rgb(0xFFFFFFu32, 0.42 * op)
+        })
+        radius: arm_r
+    })
+
+    let inactive_tri = ui.Color.from_rgb(0xE4EEF8u32, (0.76 * op).min(1.0))
+    let active_tri = if is_xbox {
+        ui.Color.from_rgb(0x7BE33Au32, (0.99 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, (0.99 * op).min(1.0))
+    }
+    let center_ring = if dpad_mask != 0u64 {
+        if is_xbox { ui.Color.from_rgb(0x7BE33Au32, (0.85 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xFFFFFFu32, (0.85 * op).min(1.0)) }
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.22 * op)
+    }
+
+    let core_st = v.style(ui.Style {
+        bg: .Some(if is_xbox {
+            ui.Color.from_rgb(0x191F28u32, (0.94 * op).min(1.0))
+        } else {
+            ui.Color.from_rgb(0x090D14u32, (0.56 * op).min(1.0))
+        })
+        radius: 4.0
+    })
+
+    v.stack("pad_dpad_box", ui.Box {
+        w: .Fixed { pt: side }
+        h: .Fixed { pt: side }
+    }) { mut v =>
+        // Optional Xbox Series X|S hybrid faceted circular dish behind cross
+        if is_xbox {
+            v.row("dp_dish_w", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.row("dp_dish", ui.Box { w: .Fixed { pt: side * 0.92 }, h: .Fixed { pt: side * 0.92 }, style: dish_st }) { mut v =>
+                    v.spacer("dp_dish_sp", .Fill, .Fill)
+                }
+            }
+        }
+        // Centered horizontal arm
+        v.row("dp_arm_h_w", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.row("dp_arm_h", ui.Box { w: .Fixed { pt: side * 0.94 }, h: .Fixed { pt: arm_w }, style: arm_st }) { mut v =>
+                v.spacer("dp_h_sp", .Fill, .Fill)
+            }
+        }
+        // Centered vertical arm
+        v.row("dp_arm_v_w", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.row("dp_arm_v", ui.Box { w: .Fixed { pt: arm_w }, h: .Fixed { pt: side * 0.94 }, style: arm_st }) { mut v =>
+                v.spacer("dp_v_sp", .Fill, .Fill)
+            }
+        }
+        // Borderless unified center core so the two arms fuse seamlessly with zero inner stroke lines
+        v.row("dp_core_w", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.row("dp_core", ui.Box { w: .Fixed { pt: arm_w - 2.6 }, h: .Fixed { pt: arm_w - 2.6 }, style: core_st }) { mut v =>
+                v.spacer("dp_core_sp", .Fill, .Fill)
+            }
+        }
+        // Vector directional arrows + diagonal hybrid facets + center pivot ring
+        v.canvas_static("dp_glyphs", ui.Size { w: side, h: side }) { mut c =>
+            let cx = side * 0.5
+            let cy = side * 0.5
+            let tri_d = side * 0.33
+            let tri_h = side * 0.095
+            let tri_w = side * 0.085
+            // Xbox Series X|S subtle diagonal hybrid facet ridges
+            if is_xbox {
+                let d_in = side * 0.22
+                let d_out = side * 0.36
+                let fst = pad_stroke(ui.Color.from_rgb(0xFFFFFFu32, 0.14 * op), 1.1)
+                c.line(pad_pt(cx - d_in, cy - d_in), pad_pt(cx - d_out, cy - d_out), fst)
+                c.line(pad_pt(cx + d_in, cy - d_in), pad_pt(cx + d_out, cy - d_out), fst)
+                c.line(pad_pt(cx - d_in, cy + d_in), pad_pt(cx - d_out, cy + d_out), fst)
+                c.line(pad_pt(cx + d_in, cy + d_in), pad_pt(cx + d_out, cy + d_out), fst)
+            }
+            // Center concave pivot
+            c.arc(pad_pt(cx, cy), side * 0.085, 0.0, PAD_TAU, pad_stroke(center_ring, 1.5))
+            // Up arrow
+            let uc = if up_on { active_tri } else { inactive_tri }
+            c.tri_solid(pad_pt(cx, cy - tri_d - tri_h * 0.55), pad_pt(cx - tri_w, cy - tri_d + tri_h * 0.45), pad_pt(cx + tri_w, cy - tri_d + tri_h * 0.45), uc, 0u32)
+            // Down arrow
+            let dc = if dn_on { active_tri } else { inactive_tri }
+            c.tri_solid(pad_pt(cx, cy + tri_d + tri_h * 0.55), pad_pt(cx - tri_w, cy + tri_d - tri_h * 0.45), pad_pt(cx + tri_w, cy + tri_d - tri_h * 0.45), dc, 0u32)
+            // Left arrow
+            let lc = if lt_on { active_tri } else { inactive_tri }
+            c.tri_solid(pad_pt(cx - tri_d - tri_h * 0.55, cy), pad_pt(cx - tri_d + tri_h * 0.45, cy - tri_w), pad_pt(cx - tri_d + tri_h * 0.45, cy + tri_w), lc, 0u32)
+            // Right arrow
+            let rc = if rt_on { active_tri } else { inactive_tri }
+            c.tri_solid(pad_pt(cx + tri_d + tri_h * 0.55, cy), pad_pt(cx + tri_d - tri_h * 0.45, cy - tri_w), pad_pt(cx + tri_d - tri_h * 0.45, cy + tri_w), rc, 0u32)
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => {
+                let m = pad_compute_dpad_mask(ev.x, ev.y, ev.rect.w, ev.rect.h)
+                .Send(.PadDpad { mask: m, active: true })
+            }
+            .Move => {
+                if dpad_held {
+                    let m = pad_compute_dpad_mask(ev.x, ev.y, ev.rect.w, ev.rect.h)
+                    .Send(.PadDpad { mask: m, active: true })
+                } else {
+                    .Pass
+                }
+            }
+            .Up { .. } => .Send(.PadDpad { mask: 0u64, active: false })
+            .Cancel => .Send(.PadDpad { mask: 0u64, active: false })
+            _ => .Pass
+        }
+    }
+}
+
+/// Sculpted 360-degree analog thumbstick with radial travel, collar markings, and double-tap L3/R3.
+priv fn draw_pad_stick_ctl(
+    mut v: ui.View<Msg>,
+    key: str,
+    stick: u64,
+    outer: f32,
+    ax: i64,
+    ay: i64,
+    held: bool,
+    style: PadStyle,
+    op: f32,
+) {
+    let is_xbox = style == .Xbox
+    let deflected = held || ax != 0 || ay != 0
+    let knob = outer * 0.44
+    let max_travel = (outer - knob) * 0.44
+    let ox = ((ax.to_f64() / 32767.0) * max_travel.to_f64()).to_f32()
+    let oy = ((ay.to_f64() / 32767.0) * max_travel.to_f64()).to_f32()
+
+    let track_side = outer - 8.0
+    let center_off = (track_side - knob) * 0.5
+    let left_pad = clamp_pos(center_off + ox, 0.0, track_side - knob)
+    let top_pad = clamp_pos(center_off - oy, 0.0, track_side - knob)
+
+    let outer_border = if deflected {
+        if is_xbox { ui.Color.from_rgb(0x7BE33Au32, (0.95 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xFFFFFFu32, (0.90 * op).min(1.0)) }
+    } else if is_xbox {
+        ui.Color.from_rgb(0x8FA2B8u32, 0.44 * op)
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.38 * op)
+    }
+
+    let outer_st = v.style(ui.Style {
+        bg: .Some(if is_xbox {
+            ui.Color.from_rgb(0x0B0F16u32, (0.58 * op).min(1.0))
+        } else {
+            ui.Color.from_rgb(0x060A10u32, (0.30 * op).min(1.0))
+        })
+        border_w: if deflected { 2.0 } else { 1.4 }
+        border: .Some(outer_border)
+        radius: 999.0
+        corners: .Capsule
+    })
+
+    let knob_top = if is_xbox {
+        if deflected { ui.Color.from_rgb(0x3B4656u32, (0.96 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x2D3542u32, (0.92 * op).min(1.0)) }
+    } else if deflected {
+        ui.Color.from_rgb(0xFFFFFFu32, (0.82 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0xD8E2EEu32, (0.62 * op).min(1.0))
+    }
+    let knob_bot = if is_xbox {
+        ui.Color.from_rgb(0x141820u32, (0.96 * op).min(1.0))
+    } else if deflected {
+        ui.Color.from_rgb(0xC2D2E4u32, (0.76 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x96A6B8u32, (0.56 * op).min(1.0))
+    }
+    let knob_border = if is_xbox {
+        if deflected { ui.Color.from_rgb(0x7BE33Au32, (0.98 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x8FA2B8u32, 0.55 * op) }
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, (if deflected { 0.92 } else { 0.52 }) * op)
+    }
+
+    let knob_st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: knob_top
+            to: knob_bot
+            vertical: true
+            rim_alpha: if is_xbox { 0.30 * op } else { 0.16 * op }
+        })
+        border_w: if is_xbox { 2.0 } else { 1.4 }
+        border: .Some(knob_border)
+        radius: 999.0
+        corners: .Capsule
+        shadow_blur: 10.0
+        shadow_dy: 3.0
+        shadow_alpha: 0.42 * op
+    })
+
+    let dish_st = v.style(ui.Style {
+        bg: .Some(if is_xbox {
+            ui.Color.from_rgb(0x0E1218u32, (0.68 * op).min(1.0))
+        } else {
+            ui.Color.from_rgb(0xFFFFFFu32, 0.16 * op)
+        })
+        border_w: 1.0
+        border: .Some(if is_xbox {
+            ui.Color.from_rgb(0xFFFFFFu32, 0.18 * op)
+        } else {
+            ui.Color.from_rgb(0xFFFFFFu32, 0.24 * op)
+        })
+        radius: 999.0
+        corners: .Capsule
+    })
+
+    let tick_ink = if is_xbox {
+        if deflected { ui.Color.from_rgb(0x7BE33Au32, (0.62 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xC2D0E0u32, 0.26 * op) }
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.22 * op)
+    }
+
+    v.stack(key, ui.Box {
+        w: .Fixed { pt: outer }
+        h: .Fixed { pt: outer }
+        style: outer_st
+    }) { mut v =>
+        // Collar ticks + subtle inner guide ring
+        v.canvas_static("${key}_collar", ui.Size { w: outer, h: outer }) { mut c =>
+            let cx = outer * 0.5
+            let cy = outer * 0.5
+            let r_in = outer * 0.37
+            let r_out = outer * 0.44
+            c.arc(pad_pt(cx, cy), outer * 0.34, 0.0, PAD_TAU, pad_stroke(ui.Color.from_rgb(0xFFFFFFu32, 0.10 * op), 1.0))
+            let tst = pad_stroke(tick_ink, 1.6)
+            c.line(pad_pt(cx, cy - r_in), pad_pt(cx, cy - r_out), tst)
+            c.line(pad_pt(cx, cy + r_in), pad_pt(cx, cy + r_out), tst)
+            c.line(pad_pt(cx - r_in, cy), pad_pt(cx - r_out, cy), tst)
+            c.line(pad_pt(cx + r_in, cy), pad_pt(cx + r_out, cy), tst)
+        }
+        // Moving thumb-cap knob (centered inside outer well)
+        v.row("${key}_tw", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("${key}_ty", ui.Box { w: .Fixed { pt: track_side }, h: .Fixed { pt: track_side }, align: .Start, justify: .Start }) { mut v =>
+                v.spacer("${key}_top", .Fill, .Fixed { pt: top_pad })
+                v.row("${key}_tx", ui.Box { w: .Fixed { pt: track_side }, h: .Fixed { pt: knob }, align: .Center, justify: .Start }) { mut v =>
+                    v.spacer("${key}_left", .Fixed { pt: left_pad }, .Fill)
+                    v.row("${key}_knob", ui.Box { w: .Fixed { pt: knob }, h: .Fixed { pt: knob }, align: .Center, justify: .Center, style: knob_st }) { mut v =>
+                        v.row("${key}_dish", ui.Box { w: .Fixed { pt: knob * 0.62 }, h: .Fixed { pt: knob * 0.62 }, style: dish_st }) { mut v =>
+                            v.spacer("${key}_dsp", .Fill, .Fill)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { clicks, .. } => {
+                let (nx, ny) = pad_compute_stick_xy(ev.x, ev.y, ev.rect.w, ev.rect.h)
+                .Send(.PadStickDown { stick, x: nx, y: ny, click_thumb: clicks >= 2u32 })
+            }
+            .Move => {
+                if held {
+                    let (nx, ny) = pad_compute_stick_xy(ev.x, ev.y, ev.rect.w, ev.rect.h)
+                    .Send(.PadStickMove { stick, x: nx, y: ny })
+                } else {
+                    .Pass
+                }
+            }
+            .Up { .. } => .Send(.PadStickUp { stick })
+            .Cancel => .Send(.PadStickUp { stick })
+            _ => .Pass
+        }
+    }
+}
+
+priv fn draw_pad_aux_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    kind: u64, // 0=text (LS/RS), 1=View glyph, 2=Menu glyph, 3=Guide
+    button: u64,
+    size: f32,
+    pressed: bool,
+    style: PadStyle,
+    op: f32,
+) {
+    let is_xbox = style == .Xbox
+    let is_guide = kind == 3u64
+    let bg_top = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x369E30u32, (0.92 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xDCE8F8u32, (0.45 * op).min(1.0)) }
+    } else if is_xbox {
+        if is_guide { ui.Color.from_rgb(0x1E2722u32, (0.90 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x212732u32, (0.82 * op).min(1.0)) }
+    } else {
+        ui.Color.from_rgb(0x0B1018u32, (0.48 * op).min(1.0))
+    }
+    let bg_bot = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x185B16u32, (0.94 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x98AECCu32, (0.36 * op).min(1.0)) }
+    } else if is_xbox {
+        ui.Color.from_rgb(0x0F1319u32, (0.90 * op).min(1.0))
+    } else {
+        ui.Color.from_rgb(0x05080Du32, (0.42 * op).min(1.0))
+    }
+    let border_col = if pressed {
+        if is_xbox { ui.Color.from_rgb(0x88F54Cu32, (0.99 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0xFFFFFFu32, (0.96 * op).min(1.0)) }
+    } else if is_xbox {
+        if is_guide { ui.Color.from_rgb(0x7BE33Au32, (0.85 * op).min(1.0)) }
+        else { ui.Color.from_rgb(0x9EB2C8u32, 0.45 * op) }
+    } else {
+        ui.Color.from_rgb(0xFFFFFFu32, 0.44 * op)
+    }
+
+    let st = v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: bg_top
+            to: bg_bot
+            vertical: true
+            rim_alpha: if is_xbox { 0.24 * op } else { 0.10 * op }
+        })
+        border_w: if is_guide && is_xbox { 2.0 } else if pressed { 2.0 } else { 1.4 }
+        border: .Some(border_col)
+        radius: 999.0
+        corners: .Capsule
+        shadow_blur: if is_guide && is_xbox { 14.0 } else { 7.0 }
+        shadow_dy: 2.5
+        shadow_alpha: 0.36 * op
+    })
+    let ink = ui.Color.from_rgb(0xF2F7FDu32, (0.94 * op).min(1.0))
+    let lbl_st = v.style(ui.Style {
+        color: .Some(ink)
+        font: font_centered((size * 0.28).max(11.0), ui.FACE_BOLD)
+    })
+
+    v.row(key, ui.Box {
+        w: .Fixed { pt: size }
+        h: .Fixed { pt: size }
+        align: .Center
+        justify: .Center
+        style: st
+    }) { mut v =>
+        if kind == 1u64 {
+            draw_pad_view_glyph(mut v, "${key}_g", size * 0.56, ink)
+        } else if kind == 2u64 {
+            draw_pad_menu_glyph(mut v, "${key}_g", size * 0.56, ink)
+        } else if kind == 3u64 {
+            if is_xbox {
+                let x_ink = ui.Color.from_rgb(0x8AF452u32, (0.98 * op).min(1.0))
+                let r_ink = ui.Color.from_rgb(0x7BE33Au32, 0.38 * op)
+                draw_xbox_nexus_glyph(mut v, "${key}_g", size * 0.78, x_ink, r_ink)
+            } else {
+                v.text("${key}_lbl", "G", lbl_st)
+            }
+        } else {
+            v.text("${key}_lbl", label, lbl_st)
+        }
+    }
+    if is_guide {
+        v.on_input { move ev =>
+            match ev.kind {
+                .Down { .. } => .Send(.StreamSendGuide)
+                _ => .Pass
+            }
+        }
+    } else {
+        v.on_input { move ev =>
+            match ev.kind {
+                .Down { .. } => .Send(.PadButton { button, pressed: true })
+                .Up { .. } => .Send(.PadButton { button, pressed: false })
+                .Cancel => .Send(.PadButton { button, pressed: false })
+                _ => .Pass
+            }
+        }
+    }
+}
+
+/// Complete on-screen gamepad overlay rendered directly over the live cloud stream.
+pub fn draw_touch_gamepad(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f32) {
+    let _ = p
+    let style = s.settings.pad_style
+    let layout = pad_layout_for_preset(s.settings.pad_preset)
+    let op = (clamp_pad_opacity(s.settings.pad_opacity).to_f64() / 100.0).to_f32()
+    let sc = (clamp_pad_scale(s.settings.pad_scale).to_f64() / 100.0).to_f32()
+    let min_dim = if vw < vh { vw } else { vh }
+    let base_u = min_dim * sc
+    let top_safe = if s.stream_hud_visible { 68.0 } else { 14.0 }
+
+    let lt_w = (base_u * 0.145 * layout.lt.size).max(70.0)
+    let lt_h = (base_u * 0.068 * layout.lt.size).max(36.0)
+    let lb_w = (base_u * 0.132 * layout.lb.size).max(64.0)
+    let lb_h = (base_u * 0.056 * layout.lb.size).max(32.0)
+    let rt_w = (base_u * 0.145 * layout.rt.size).max(70.0)
+    let rt_h = (base_u * 0.068 * layout.rt.size).max(36.0)
+    let rb_w = (base_u * 0.132 * layout.rb.size).max(64.0)
+    let rb_h = (base_u * 0.056 * layout.rb.size).max(32.0)
+
+    let dpad_s = (base_u * 0.232 * layout.dpad.size).max(112.0)
+    let ls_outer = (base_u * 0.210 * layout.lstick.size).max(100.0)
+    let rs_outer = (base_u * 0.210 * layout.rstick.size).max(100.0)
+    let l3_s = (base_u * 0.070 * layout.ls.size).max(38.0)
+    let r3_s = (base_u * 0.070 * layout.rs.size).max(38.0)
+    let vw_s = (base_u * 0.068 * layout.view.size).max(38.0)
+    let mn_s = (base_u * 0.068 * layout.menu.size).max(38.0)
+    let gd_s = (base_u * 0.076 * layout.guide.size).max(42.0)
+
+    v.stack("pad_layer", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        // Triggers & Shoulders
+        let (ltx, lty) = pad_place_center(layout.lt, lt_w, lt_h, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_lt", ltx, lty) { mut v =>
+            draw_pad_trigger_ctl(mut v, "pad_lt_c", "LT", 0u64, lt_w, lt_h, s.pad_lt_held, style, op)
+        }
+        let (lbx, lby) = pad_place_center(layout.lb, lb_w, lb_h, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_lb", lbx, lby) { mut v =>
+            draw_pad_trigger_ctl(mut v, "pad_lb_c", "LB", 1u64, lb_w, lb_h, (s.pad_held_buttons & XBTN_LB) != 0u64, style, op)
+        }
+        let (rbx, rby) = pad_place_center(layout.rb, rb_w, rb_h, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_rb", rbx, rby) { mut v =>
+            draw_pad_trigger_ctl(mut v, "pad_rb_c", "RB", 2u64, rb_w, rb_h, (s.pad_held_buttons & XBTN_RB) != 0u64, style, op)
+        }
+        let (rtx, rty) = pad_place_center(layout.rt, rt_w, rt_h, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_rt", rtx, rty) { mut v =>
+            draw_pad_trigger_ctl(mut v, "pad_rt_c", "RT", 3u64, rt_w, rt_h, s.pad_rt_held, style, op)
+        }
+
+        // 8-way Cross D-Pad
+        let (dpx, dpy) = pad_place_center(layout.dpad, dpad_s, dpad_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_dpad", dpx, dpy) { mut v =>
+            draw_pad_dpad_ctl(mut v, dpad_s, s.pad_dpad_mask, s.pad_dpad_held, style, op)
+        }
+
+        // ABXY Face Cluster
+        draw_pad_abxy_cluster(mut v, layout.abxy, base_u, vw, vh, top_safe, s.pad_held_buttons, style, op)
+
+        // Analog Thumbsticks
+        let (lsx, lsy) = pad_place_center(layout.lstick, ls_outer, ls_outer, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_lstick", lsx, lsy) { mut v =>
+            draw_pad_stick_ctl(mut v, "pad_ls_c", 0u64, ls_outer, s.pad_lx, s.pad_ly, s.pad_lstick_held, style, op)
+        }
+        let (rsx, rsy) = pad_place_center(layout.rstick, rs_outer, rs_outer, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_rstick", rsx, rsy) { mut v =>
+            draw_pad_stick_ctl(mut v, "pad_rs_c", 1u64, rs_outer, s.pad_rx, s.pad_ry, s.pad_rstick_held, style, op)
+        }
+
+        // LS / RS Thumb Click Buttons
+        let (l3x, l3y) = pad_place_center(layout.ls, l3_s, l3_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_l3", l3x, l3y) { mut v =>
+            draw_pad_aux_button(mut v, "pad_l3_c", "LS", 0u64, XBTN_LTHUMB, l3_s, (s.pad_held_buttons & XBTN_LTHUMB) != 0u64, style, op)
+        }
+        let (r3x, r3y) = pad_place_center(layout.rs, r3_s, r3_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_r3", r3x, r3y) { mut v =>
+            draw_pad_aux_button(mut v, "pad_r3_c", "RS", 0u64, XBTN_RTHUMB, r3_s, (s.pad_held_buttons & XBTN_RTHUMB) != 0u64, style, op)
+        }
+
+        // Center System Cluster: View · Guide · Menu
+        let (vwx, vwy) = pad_place_center(layout.view, vw_s, vw_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_view", vwx, vwy) { mut v =>
+            draw_pad_aux_button(mut v, "pad_view_c", "", 1u64, XBTN_VIEW, vw_s, (s.pad_held_buttons & XBTN_VIEW) != 0u64, style, op)
+        }
+        let (gdx, gdy) = pad_place_center(layout.guide, gd_s, gd_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_guide", gdx, gdy) { mut v =>
+            draw_pad_aux_button(mut v, "pad_guide_c", "G", 3u64, 0u64, gd_s, false, style, op)
+        }
+        let (mnx, mny) = pad_place_center(layout.menu, mn_s, mn_s, vw, vh, top_safe)
+        place_pad_at(mut v, "pad_menu", mnx, mny) { mut v =>
+            draw_pad_aux_button(mut v, "pad_menu_c", "", 2u64, XBTN_MENU, mn_s, (s.pad_held_buttons & XBTN_MENU) != 0u64, style, op)
+        }
+    }
+}
+
+priv fn draw_pad_chip(mut v: ui.View<Msg>, key: str, label: str, active: bool, p: Palette, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(if active { p.accent } else { ui.Color.from_rgb(0x162030u32, 0.90) })
+        hover_bg: .Some(if active { ui.Color.from_rgb(0x90EE54u32, 1.0) } else { ui.Color.from_rgb(0x223048u32, 0.96) })
+        pressed_bg: .Some(p.pill_active)
+        border_w: if active { 1.5 } else { 1.0 }
+        border: .Some(if active { p.accent } else { ui.Color.from_rgb(0xFFFFFFu32, 0.18) })
+        color: .Some(if active { p.accent_dark } else { p.text_primary })
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(13.0, 6.0)
+        font: font_centered(12.0, ui.FACE_BOLD)
+    })
+    v.button_box(key, label, .Hug, .Fixed { pt: 32.0 }, st, move msg)
+}
+
+/// Live OpenNOW-style in-stream quick controller drawer (switch theme, presets, opacity & size mid-game).
+pub fn draw_pad_quick_drawer(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let panel_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x0A1220u32, 0.94))
+        border_w: 1.4
+        border: .Some(ui.Color.with_alpha(p.accent, 0.52))
+        radius: 18.0
+        pad: ui.Insets.all(16.0)
+        shadow_blur: 26.0
+        shadow_dy: 8.0
+        shadow_alpha: 0.58
+        blocks_input: true
+    })
+    let hdr_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_ui(15.0, ui.FACE_BOLD) })
+    let sec_st = v.style(ui.Style { color: .Some(p.accent), font: font_ui(10.5, ui.FACE_BOLD) })
+    let desc_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(11.5, ui.FACE_REGULAR) })
+    let cur_op = clamp_pad_opacity(s.settings.pad_opacity)
+    let cur_sc = clamp_pad_scale(s.settings.pad_scale)
+
+    v.col("pad_drawer_wrap", ui.Box {
+        w: .Fill
+        h: .Fill
+        align: .Center
+        justify: .Start
+        pad: ui.Insets { left: 16.0, top: 68.0, right: 16.0, bottom: 16.0, specified: true }
+    }) { mut v =>
+        v.col("pad_drawer", ui.Box { w: .Fixed { pt: 590.0 }, h: .Hug, gap: 11.0, style: panel_st }) { mut v =>
+            v.row("pd_hdr", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.row("pd_ttl", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                    draw_icon_gamepad(mut v, "pd_ic", 18.0, p.accent)
+                    v.text("pd_t", "On-Screen Controller", hdr_st)
+                }
+                v.row("pd_act", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                    draw_pad_chip(mut v, "pd_on", if s.settings.touch_controls { "Pad: On" } else { "Pad: Off" }, s.settings.touch_controls, p, .ToggleTouchControls)
+                    draw_pill_button(mut v, "pd_done", "Done (F3)", false, false, p, .TogglePadDrawer)
+                }
+            }
+
+            // Visual Theme (Generic vs Xbox)
+            v.row("pd_theme_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("pd_s_theme", "CONTROLLER STYLE", sec_st)
+                v.row("pd_theme_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                    draw_pad_chip(mut v, "pd_st_gen", "Generic Glass", s.settings.pad_style == .Generic, p, .SetPadStyle { style: .Generic })
+                    draw_pad_chip(mut v, "pd_st_xbox", "Xbox Controller", s.settings.pad_style == .Xbox, p, .SetPadStyle { style: .Xbox })
+                }
+            }
+
+            // Game Presets (2 clean rows of 3)
+            v.text("pd_s_pre", "LAYOUT PRESETS", sec_st)
+            v.row("pd_pre_r1", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                draw_pad_chip(mut v, "pd_p_std", "Xbox Standard", s.settings.pad_preset == .Standard, p, .SetPadPreset { preset: .Standard })
+                draw_pad_chip(mut v, "pd_p_cmp", "Compact", s.settings.pad_preset == .Compact, p, .SetPadPreset { preset: .Compact })
+                draw_pad_chip(mut v, "pd_p_fps", "FPS / Shooter", s.settings.pad_preset == .Fps, p, .SetPadPreset { preset: .Fps })
+            }
+            v.row("pd_pre_r2", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                draw_pad_chip(mut v, "pd_p_rac", "Racing", s.settings.pad_preset == .Racing, p, .SetPadPreset { preset: .Racing })
+                draw_pad_chip(mut v, "pd_p_rpg", "Action / RPG", s.settings.pad_preset == .ActionRpg, p, .SetPadPreset { preset: .ActionRpg })
+                draw_pad_chip(mut v, "pd_p_min", "Retro 2D", s.settings.pad_preset == .Minimal, p, .SetPadPreset { preset: .Minimal })
+            }
+            v.text("pd_pre_desc", pad_preset_desc(s.settings.pad_preset), desc_st)
+
+            // Opacity & Size quick selectors
+            v.row("pd_op_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("pd_s_op", "OPACITY", sec_st)
+                v.row("pd_op_btns", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                    draw_pad_chip(mut v, "pd_op_40", "40%", cur_op == 40u64, p, .SetPadOpacity { opacity: 40u64 })
+                    draw_pad_chip(mut v, "pd_op_55", "55%", cur_op == 55u64, p, .SetPadOpacity { opacity: 55u64 })
+                    draw_pad_chip(mut v, "pd_op_75", "75%", cur_op == 75u64, p, .SetPadOpacity { opacity: 75u64 })
+                    draw_pad_chip(mut v, "pd_op_90", "90%", cur_op == 90u64, p, .SetPadOpacity { opacity: 90u64 })
+                    draw_pad_chip(mut v, "pd_op_100", "100%", cur_op == 100u64, p, .SetPadOpacity { opacity: 100u64 })
+                }
+            }
+            v.row("pd_sc_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("pd_s_sc", "SIZE", sec_st)
+                v.row("pd_sc_btns", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                    draw_pad_chip(mut v, "pd_sc_80", "80%", cur_sc == 80u64, p, .SetPadScale { scale: 80u64 })
+                    draw_pad_chip(mut v, "pd_sc_90", "90%", cur_sc == 90u64, p, .SetPadScale { scale: 90u64 })
+                    draw_pad_chip(mut v, "pd_sc_100", "100%", cur_sc == 100u64, p, .SetPadScale { scale: 100u64 })
+                    draw_pad_chip(mut v, "pd_sc_110", "110%", cur_sc == 110u64, p, .SetPadScale { scale: 110u64 })
+                    draw_pad_chip(mut v, "pd_sc_120", "120%", cur_sc == 120u64, p, .SetPadScale { scale: 120u64 })
+                }
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// On-Screen Controller Unit Tests
+// -------------------------------------------------------------------------
+
+test "analog stick circular clamping and deadzone work on cardinals and diagonals" {
+    // Center deadzone returns (0, 0)
+    let (zx, zy) = pad_compute_stick_xy(80.0, 80.0, 160.0, 160.0)
+    assert(zx == 0 && zy == 0)
+
+    // Full right -> (+32767, 0)
+    let (rx, ry) = pad_compute_stick_xy(160.0, 80.0, 160.0, 160.0)
+    assert(rx == 32767 && ry == 0)
+
+    // Full up -> (0, +32767) because screen Y down is stick Y negative
+    let (ux, uy) = pad_compute_stick_xy(80.0, 0.0, 160.0, 160.0)
+    assert(ux == 0 && uy == 32767)
+
+    // Diagonal corner is radially clamped (around 23170 each, never 32767 each)
+    let (dx, dy) = pad_compute_stick_xy(160.0, 0.0, 160.0, 160.0)
+    assert(dx > 22000 && dx < 24500)
+    assert(dy > 22000 && dy < 24500)
+}
+
+test "8-way slideable D-pad resolves cardinals, diagonals, and center deadzone" {
+    assert(pad_compute_dpad_mask(90.0, 90.0, 180.0, 180.0) == 0u64)
+    assert(pad_compute_dpad_mask(90.0, 20.0, 180.0, 180.0) == XBTN_DPAD_UP)
+    assert(pad_compute_dpad_mask(90.0, 160.0, 180.0, 180.0) == XBTN_DPAD_DOWN)
+    assert(pad_compute_dpad_mask(20.0, 90.0, 180.0, 180.0) == XBTN_DPAD_LEFT)
+    assert(pad_compute_dpad_mask(160.0, 90.0, 180.0, 180.0) == XBTN_DPAD_RIGHT)
+    assert(pad_compute_dpad_mask(155.0, 25.0, 180.0, 180.0) == (XBTN_DPAD_UP | XBTN_DPAD_RIGHT))
+    assert(pad_compute_dpad_mask(25.0, 155.0, 180.0, 180.0) == (XBTN_DPAD_DOWN | XBTN_DPAD_LEFT))
+}
+
+test "all 6 controller presets render cleanly in both Xbox and Generic themes" {
+    let presets: [PadPreset; 6] = [.Standard, .Compact, .Fps, .Racing, .ActionRpg, .Minimal]
+    let styles: [PadStyle; 2] = [.Generic, .Xbox]
+    for si in 0..2u64 {
+        for pi in 0..6u64 {
+            let s = AppState {
+                games: default_catalog()
+                stream_active: true
+                stream_title: "Path of Exile 2"
+                stream_status: 4u64
+                stream_image: ui.ImageId { raw: 1u32 }
+                stream_frame_w: 1280u64
+                stream_frame_h: 720u64
+                pad_drawer_open: pi == 0u64
+                settings: AppSettings {
+                    touch_controls: true
+                    pad_style: styles[si]
+                    pad_preset: presets[pi]
+                    pad_opacity: 75u64
+                    pad_scale: 100u64
+                }
+            }
+            let v = ui.View.new<Msg>(512u64, 1280.0, 760.0)
+            v.begin()
+            draw_app(s, mut v)
+            v.finish_build()
+            assert(v.node_count() > 60u64)
+        }
+    }
+}
+
+priv struct PadHitProbe {
+    state: AppState
+    seen_lt: bool = false
+    seen_lb: bool = false
+    seen_rb: bool = false
+    seen_rt: bool = false
+    seen_dpad: bool = false
+    seen_lstick: bool = false
+    seen_rstick: bool = false
+    seen_a: bool = false
+    seen_y: bool = false
+    seen_view: bool = false
+    seen_guide: bool = false
+    seen_menu: bool = false
+}
+
+priv fn pad_probe_draw(s: PadHitProbe, mut v: ui.View<Msg>) {
+    draw_app(s.state, mut v)
+}
+
+priv fn pad_probe_on(mut s: PadHitProbe, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .PadTrigger { which, pressed } => {
+            if pressed {
+                if which == 0u64 { s.seen_lt = true }
+                else if which == 1u64 { s.seen_lb = true }
+                else if which == 2u64 { s.seen_rb = true }
+                else if which == 3u64 { s.seen_rt = true }
+            }
+        }
+        .PadDpad { active, .. } => { if active { s.seen_dpad = true } }
+        .PadStickDown { stick, .. } => {
+            if stick == 0u64 { s.seen_lstick = true } else { s.seen_rstick = true }
+        }
+        .PadButton { button, pressed } => {
+            if pressed {
+                if button == XBTN_A { s.seen_a = true }
+                else if button == XBTN_Y { s.seen_y = true }
+                else if button == XBTN_VIEW { s.seen_view = true }
+                else if button == XBTN_MENU { s.seen_menu = true }
+            }
+        }
+        .StreamSendGuide => { s.seen_guide = true }
+        _ => ()
+    }
+    move cmds
+}
+
+priv fn pad_probe_click(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut probe: PadHitProbe, x: f32, y: f32, t_ns: u64) needs { ui.WindowHost } {
+    let a = (x * 16.0).to_i32()
+    let b = (y * 16.0).to_i32()
+    let ev_down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0u32, a, b, t_ns }
+    let ev_up = ui.engine.HostEvent { kind: ui.engine.EV_UP, mods: 0u32, a, b, t_ns: t_ns + 1000u64 }
+    assert(sh.route_event_with(ev_down, mut w, mut probe, pad_probe_draw, pad_probe_on))
+    let _ = w.step_with(probe, mut sh, ui.OutlineText {}, pad_probe_draw)
+    assert(sh.route_event_with(ev_up, mut w, mut probe, pad_probe_draw, pad_probe_on))
+    let _ = w.step_with(probe, mut sh, ui.OutlineText {}, pad_probe_draw)
+}
+
+test "touch gamepad stack hit-testing reaches every control without later siblings or HUD blocking" {
+    provide { ui.WindowHost } {
+        let vw: f32 = 1280.0
+        let vh: f32 = 760.0
+        let top_safe: f32 = 68.0
+        let base_u: f32 = 760.0
+        let layout = pad_layout_for_preset(.Standard)
+        let probe = PadHitProbe {
+            state: AppState {
+                games: default_catalog()
+                stream_active: true
+                stream_title: "Forza Horizon 5"
+                stream_status: 4u64
+                stream_image: ui.ImageId { raw: 1u32 }
+                stream_frame_w: 1280u64
+                stream_frame_h: 720u64
+                stream_hud_visible: true
+                settings: AppSettings {
+                    touch_controls: true
+                    pad_style: .Xbox
+                    pad_preset: .Standard
+                    pad_opacity: 75u64
+                    pad_scale: 100u64
+                }
+            }
+        }
+        let w = ui.Scene.open<Msg>(256, vw, vh)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        let _ = w.step_with(probe, mut sh, ui.OutlineText {}, pad_probe_draw)
+
+        let lt_w = (base_u * 0.145 * layout.lt.size).max(70.0)
+        let lt_h = (base_u * 0.068 * layout.lt.size).max(36.0)
+        let lb_w = (base_u * 0.132 * layout.lb.size).max(64.0)
+        let lb_h = (base_u * 0.056 * layout.lb.size).max(32.0)
+        let rb_w = (base_u * 0.132 * layout.rb.size).max(64.0)
+        let rb_h = (base_u * 0.056 * layout.rb.size).max(32.0)
+        let rt_w = (base_u * 0.145 * layout.rt.size).max(70.0)
+        let rt_h = (base_u * 0.068 * layout.rt.size).max(36.0)
+        let dp_s = (base_u * 0.228 * layout.dpad.size).max(112.0)
+        let ls_s = (base_u * 0.214 * layout.lstick.size).max(106.0)
+        let rs_s = (base_u * 0.214 * layout.rstick.size).max(106.0)
+        let vw_s = (base_u * 0.064 * layout.view.size).max(36.0)
+        let gd_s = (base_u * 0.078 * layout.guide.size).max(42.0)
+        let mn_s = (base_u * 0.064 * layout.menu.size).max(36.0)
+
+        let (lt_x, lt_y) = pad_place_center(layout.lt, lt_w, lt_h, vw, vh, top_safe)
+        let (lb_x, lb_y) = pad_place_center(layout.lb, lb_w, lb_h, vw, vh, top_safe)
+        let (rb_x, rb_y) = pad_place_center(layout.rb, rb_w, rb_h, vw, vh, top_safe)
+        let (rt_x, rt_y) = pad_place_center(layout.rt, rt_w, rt_h, vw, vh, top_safe)
+        let (dp_x, dp_y) = pad_place_center(layout.dpad, dp_s, dp_s, vw, vh, top_safe)
+        let (ls_x, ls_y) = pad_place_center(layout.lstick, ls_s, ls_s, vw, vh, top_safe)
+        let (rs_x, rs_y) = pad_place_center(layout.rstick, rs_s, rs_s, vw, vh, top_safe)
+        let (vw_x, vw_y) = pad_place_center(layout.view, vw_s, vw_s, vw, vh, top_safe)
+        let (gd_x, gd_y) = pad_place_center(layout.guide, gd_s, gd_s, vw, vh, top_safe)
+        let (mn_x, mn_y) = pad_place_center(layout.menu, mn_s, mn_s, vw, vh, top_safe)
+
+        // First controls in stack (LT/LB) MUST NOT be occluded by later controls or the HUD wrapper
+        pad_probe_click(mut sh, mut w, mut probe, lt_x + lt_w * 0.5, lt_y + lt_h * 0.5, 10_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, lb_x + lb_w * 0.5, lb_y + lb_h * 0.5, 20_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, rb_x + rb_w * 0.5, rb_y + rb_h * 0.5, 30_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, rt_x + rt_w * 0.5, rt_y + rt_h * 0.5, 40_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, dp_x + dp_s * 0.5, dp_y + dp_s * 0.2, 50_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, ls_x + ls_s * 0.5, ls_y + ls_s * 0.5, 60_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, rs_x + rs_s * 0.5, rs_y + rs_s * 0.5, 70_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, vw_x + vw_s * 0.5, vw_y + vw_s * 0.5, 80_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, gd_x + gd_s * 0.5, gd_y + gd_s * 0.5, 90_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, mn_x + mn_s * 0.5, mn_y + mn_s * 0.5, 100_000u64)
+
+        // Check individual ABXY face buttons (A bottom, Y top)
+        let btn = (base_u * 0.088 * layout.abxy.size).max(42.0)
+        let off = base_u * 0.086 * layout.abxy.size
+        let box_side = btn + off * 2.0
+        let (ab_x, ab_y) = pad_place_center(layout.abxy, box_side, box_side, vw, vh, top_safe)
+        let ab_cx = ab_x + box_side * 0.5
+        let ab_cy = ab_y + box_side * 0.5
+        pad_probe_click(mut sh, mut w, mut probe, ab_cx, ab_cy + off, 110_000u64)
+        pad_probe_click(mut sh, mut w, mut probe, ab_cx, ab_cy - off, 120_000u64)
+
+        assert(probe.seen_lt)
+        assert(probe.seen_lb)
+        assert(probe.seen_rb)
+        assert(probe.seen_rt)
+        assert(probe.seen_dpad)
+        assert(probe.seen_lstick)
+        assert(probe.seen_rstick)
+        assert(probe.seen_view)
+        assert(probe.seen_guide)
+        assert(probe.seen_menu)
+        assert(probe.seen_a)
+        assert(probe.seen_y)
+    }
+}
