@@ -61,6 +61,7 @@ pub enum Msg {
     CycleFit
     RefreshDiagnostics
     CopyDiagnostics
+    UploadDiagnostics
     SetChannel { channel: UpdateChannel }
     CheckUpdates
     OpenReleasesUrl
@@ -124,6 +125,12 @@ pub struct AppState {
     maximized: bool = false
     status_toast: str = ""
     diag_text: str = ""
+    diag_upload_state: u64 = 0u64
+    diag_upload_url: str = ""
+    diag_upload_error: str = ""
+    diag_qr_image: ui.ImageId = ui.ImageId.none()
+    diag_qr_w: u64 = 0u64
+    diag_qr_h: u64 = 0u64
 }
 
 fn font_ui(pt: f32, face: u8) -> ui.Font {
@@ -1551,8 +1558,22 @@ fn draw_diagnostics_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         v.text("diag_hint", "Events are also saved to ~/.config/open-xcloud/diagnostics.log — copy this report when reporting a problem.", note_st)
         v.row("diag_actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
             draw_pill_button(mut v, "diag_refresh", "Refresh", false, false, p, .RefreshDiagnostics)
-            draw_pill_button(mut v, "diag_copy", "Copy Diagnostics", false, true, p, .CopyDiagnostics)
+            draw_pill_button(mut v, "diag_copy", "Copy Diagnostics", false, false, p, .CopyDiagnostics)
+            draw_pill_button(mut v, "diag_upload", "Upload & Show QR", false, true, p, .UploadDiagnostics)
             draw_pill_button(mut v, "diag_close", "Close", false, false, p, .CloseOverlay)
+        }
+        if s.diag_upload_state == 1u64 {
+            v.text("diag_up_state", "Uploading diagnostics report...", note_st)
+        } else if s.diag_upload_state == 2u64 {
+            v.text("diag_up_state", "Log uploaded: ${s.diag_upload_url}", note_st)
+            if !s.diag_qr_image.is_none() {
+                v.row("diag_qr_row", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                    v.image("diag_qr", ui.Size { w: 240.0, h: 240.0 }, s.diag_qr_image)
+                }
+            }
+        } else if s.diag_upload_state == 3u64 {
+            let up_err = if s.diag_upload_error.is_empty() { "Upload failed" } else { s.diag_upload_error }
+            v.text("diag_up_state", "${up_err} — file saved at ~/.config/open-xcloud/diagnostics.log", note_st)
         }
         v.scroll("diag_scroll", ui.Box { w: .Fill, h: .Fixed { pt: 360.0 }, style: box_st }) { mut v =>
             let lines = s.diag_text.lines()
@@ -1865,32 +1886,40 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
             }
         }
 
-        // Upload newly decoded CDN cover textures per tick within MAX_GPU_COVERS budget
+        // Upload newly decoded CDN cover textures per tick, visible games first.
         let scratch = Vec.filled<u8>(COVER_BYTES, 0u8)
         let uploaded_now: u64 = 0u64
         let active_slots = count_active_gpu_covers(s.games.view_of())
-        for i in 0..s.games.len() {
+        prioritize_visible_covers(s)
+        let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+        let vis_n = vis.len()
+        for pass in 0..2u64 {
+            let iter_len = if pass == 0u64 { vis_n } else { s.games.len() }
+            for k in 0..iter_len {
+                if uploaded_now >= 16u64 { break }
+                let i = if pass == 0u64 { vis[k] } else { k }
+                if i >= s.games.len() || s.games[i].has_real_cover { continue }
+                let got = {
+                    let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
+                    NativeHost.catalog_take_cover(i, mut sl)
+                }
+                if got == COVER_BYTES {
+                    let reuse = s.games[i].image
+                    if reuse.is_none() && active_slots >= MAX_GPU_COVERS {
+                        reuse = evict_one_cover_slot(mut s, i)
+                    } else if reuse.is_none() {
+                        active_slots = active_slots + 1u64
+                    }
+                    let new_id = upload_rgba_to_host(s.host_handle, reuse, scratch.view_of(), COVER_W, COVER_H)
+                    s.games[i].image = new_id
+                    s.games[i].has_real_cover = !new_id.is_none()
+                    if s.games[i].has_real_cover {
+                        s.covers_uploaded = s.covers_uploaded + 1u64
+                    }
+                    uploaded_now = uploaded_now + 1u64
+                }
+            }
             if uploaded_now >= 16u64 { break }
-            if s.games[i].has_real_cover { continue }
-            let got = {
-                let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
-                NativeHost.catalog_take_cover(i, mut sl)
-            }
-            if got == COVER_BYTES {
-                let reuse = s.games[i].image
-                if reuse.is_none() && active_slots >= MAX_GPU_COVERS {
-                    reuse = evict_one_cover_slot(mut s, i)
-                } else if reuse.is_none() {
-                    active_slots = active_slots + 1u64
-                }
-                let new_id = upload_rgba_to_host(s.host_handle, reuse, scratch.view_of(), COVER_W, COVER_H)
-                s.games[i].image = new_id
-                s.games[i].has_real_cover = !new_id.is_none()
-                if s.games[i].has_real_cover {
-                    s.covers_uploaded = s.covers_uploaded + 1u64
-                }
-                uploaded_now = uploaded_now + 1u64
-            }
         }
     } else if cstat == 3u64 {
         s.link = .Offline
@@ -2223,19 +2252,45 @@ pub fn main() -> u8 {
             match move msg {
                 .Tick => {
                     sync_live_workers(mut s)
+                    if s.diag_upload_state == 1u64 {
+                        let ust = NativeHost.diag_upload_status()
+                        if ust == 2u64 {
+                            s.diag_upload_state = 2u64
+                            s.diag_upload_url = read_diag_upload_field(0u64)
+                            s.diag_upload_error = ""
+                            let url_b = std.bytes.of_str(s.diag_upload_url)
+                            let qr_buf = Vec.filled<u8>(360000u64, 0u8)
+                            let dims = Vec.filled<u64>(2u64, 0u64)
+                            let qr_ok = {
+                                let sl = qr_buf.items.slice_mut(0u64, 360000u64)
+                                let dl = dims.items.slice_mut(0u64, 2u64)
+                                NativeHost.diag_qr_fetch(url_b.view_of(), mut sl, mut dl) != 0u64
+                            }
+                            if qr_ok && dims[0] > 0u64 && dims[1] > 0u64 {
+                                let need = dims[0] * dims[1] * 4u64
+                                if need <= 360000u64 {
+                                    s.diag_qr_image = upload_rgba_to_host(s.host_handle, s.diag_qr_image, qr_buf.view_of(), dims[0], dims[1])
+                                    s.diag_qr_w = dims[0]
+                                    s.diag_qr_h = dims[1]
+                                }
+                            }
+                        } else if ust == 3u64 {
+                            s.diag_upload_state = 3u64
+                            s.diag_upload_error = read_diag_upload_field(1u64)
+                        }
+                    }
                     if s.stream_active {
                         cmds.after(std.time.millis(16), .Tick)
                     } else {
-                        let need_covers = s.link == .Synced && s.covers_uploaded < MAX_GPU_COVERS && s.covers_uploaded < s.games.len()
                         let still_busy = s.link == .Loading
-                            || need_covers
+                            || s.link == .Synced
+                            || s.diag_upload_state == 1u64
                             || s.auth_step == .Requesting
                             || s.auth_step == .ShowingCode
                             || (s.auth_step == .SignedIn && NativeHost.auth_avatar_ready() == 1u64)
                             || s.update_state == .Checking
                         if still_busy {
-                            let tick_ms = if need_covers { 100i64 } else { 200i64 }
-                            cmds.after(std.time.millis(tick_ms), .Tick)
+                            cmds.after(std.time.millis(250i64), .Tick)
                         }
                     }
                     move cmds
@@ -2385,6 +2440,15 @@ pub fn main() -> u8 {
                     } else {
                         s.status_toast = "Could not copy diagnostics"
                     }
+                    move cmds
+                }
+                .UploadDiagnostics => {
+                    s.diag_text = read_diag_report()
+                    s.diag_upload_state = 1u64
+                    s.diag_upload_url = ""
+                    s.diag_upload_error = ""
+                    let _ = NativeHost.diag_upload_start()
+                    cmds.after(std.time.millis(250), .Tick)
                     move cmds
                 }
                 .RefreshCatalog => {

@@ -77,6 +77,14 @@ void oxc_diag_init(void);
 void oxc_diag_log(const char *fmt, ...);
 uint64_t oxc_diag_write(const uint8_t *msg, uint64_t len);
 uint64_t oxc_diag_report(uint8_t *out, uint64_t cap);
+uint64_t oxc_diag_upload_start(void);
+uint64_t oxc_diag_upload_status(void);
+uint64_t oxc_diag_upload_field(uint64_t field, uint8_t *out, uint64_t cap);
+uint64_t oxc_diag_qr_fetch(
+    const uint8_t *url, uint64_t url_len,
+    uint8_t *out_rgba, uint64_t out_cap,
+    uint64_t *dims_out
+);
 void oxc_stream_diag_snapshot(char *out, size_t cap);
 
 /* Entitlement persistence shared with live streamer */

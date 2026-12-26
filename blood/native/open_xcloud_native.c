@@ -2361,11 +2361,138 @@ uint64_t oxc_diag_report(uint8_t *out, uint64_t cap) {
     return (uint64_t)o;
 }
 
+static pthread_mutex_t g_diag_up_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_diag_up_status = 0; /* 0=idle, 1=uploading, 2=done, 3=error */
+static char g_diag_up_url[512] = "";
+static char g_diag_up_err[256] = "";
+
+static void *oxc_diag_upload_worker(void *arg) {
+    (void)arg;
+    uint64_t cap = 96 * 1024;
+    uint8_t *report = (uint8_t *)malloc((size_t)cap);
+    uint64_t n = report ? oxc_diag_report(report, cap) : 0;
+    if (!report || n == 0) {
+        free(report);
+        pthread_mutex_lock(&g_diag_up_mu);
+        g_diag_up_status = 3;
+        snprintf(g_diag_up_err, sizeof(g_diag_up_err), "Could not build diagnostics report");
+        pthread_mutex_unlock(&g_diag_up_mu);
+        return NULL;
+    }
+    OxcBuf resp;
+    long code = 0;
+    bool ok = oxc_curl_request_ex("https://paste.rs/", "POST", (const char *)report,
+                                  "text/plain; charset=utf-8", NULL, 8192, 20L, true, &resp, &code);
+    free(report);
+    if (!ok || !resp.data || resp.len == 0) {
+        free(resp.data);
+        pthread_mutex_lock(&g_diag_up_mu);
+        g_diag_up_status = 3;
+        snprintf(g_diag_up_err, sizeof(g_diag_up_err), "Upload failed (HTTP %ld)", code);
+        pthread_mutex_unlock(&g_diag_up_mu);
+        return NULL;
+    }
+    char url[512] = "";
+    size_t rl = resp.len < sizeof(url) - 1 ? resp.len : sizeof(url) - 1;
+    memcpy(url, resp.data, rl);
+    url[rl] = '\0';
+    free(resp.data);
+    while (rl > 0 && (url[rl - 1] == '\n' || url[rl - 1] == '\r' || url[rl - 1] == ' ')) url[--rl] = '\0';
+    if (rl == 0 || strncmp(url, "https://", 8) != 0) {
+        pthread_mutex_lock(&g_diag_up_mu);
+        g_diag_up_status = 3;
+        snprintf(g_diag_up_err, sizeof(g_diag_up_err), "Unexpected upload response");
+        pthread_mutex_unlock(&g_diag_up_mu);
+        return NULL;
+    }
+    pthread_mutex_lock(&g_diag_up_mu);
+    g_diag_up_status = 2;
+    snprintf(g_diag_up_url, sizeof(g_diag_up_url), "%s", url);
+    snprintf(g_diag_up_err, sizeof(g_diag_up_err), "%s", "");
+    pthread_mutex_unlock(&g_diag_up_mu);
+    return NULL;
+}
+
+uint64_t oxc_diag_upload_start(void) {
+    pthread_mutex_lock(&g_diag_up_mu);
+    if (g_diag_up_status == 1) {
+        pthread_mutex_unlock(&g_diag_up_mu);
+        return 1u;
+    }
+    g_diag_up_status = 1;
+    g_diag_up_url[0] = '\0';
+    g_diag_up_err[0] = '\0';
+    pthread_mutex_unlock(&g_diag_up_mu);
+    pthread_t th;
+    if (pthread_create(&th, NULL, oxc_diag_upload_worker, NULL) == 0) {
+        pthread_detach(th);
+    } else {
+        pthread_mutex_lock(&g_diag_up_mu);
+        g_diag_up_status = 3;
+        snprintf(g_diag_up_err, sizeof(g_diag_up_err), "Could not start upload worker");
+        pthread_mutex_unlock(&g_diag_up_mu);
+    }
+    return 1u;
+}
+
+uint64_t oxc_diag_upload_status(void) {
+    pthread_mutex_lock(&g_diag_up_mu);
+    uint64_t st = (uint64_t)g_diag_up_status;
+    pthread_mutex_unlock(&g_diag_up_mu);
+    return st;
+}
+
+uint64_t oxc_diag_upload_field(uint64_t field, uint8_t *out, uint64_t cap) {
+    pthread_mutex_lock(&g_diag_up_mu);
+    const char *src = field == 0 ? g_diag_up_url : g_diag_up_err;
+    size_t n = strlen(src);
+    if (n > cap) n = (size_t)cap;
+    if (out && n > 0) memcpy(out, src, n);
+    pthread_mutex_unlock(&g_diag_up_mu);
+    return (uint64_t)n;
+}
+
+uint64_t oxc_diag_qr_fetch(
+    const uint8_t *url, uint64_t url_len,
+    uint8_t *out_rgba, uint64_t out_cap,
+    uint64_t *dims_out
+) {
+    if (!url || url_len == 0 || !out_rgba || !dims_out) return 0u;
+    char url_z[512];
+    size_t ul = url_len < sizeof(url_z) - 1 ? (size_t)url_len : sizeof(url_z) - 1;
+    memcpy(url_z, url, ul);
+    url_z[ul] = '\0';
+    char enc[1024];
+    oxc_url_encode(url_z, enc, sizeof(enc));
+    char qr_url[1400];
+    snprintf(qr_url, sizeof(qr_url),
+        "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&format=png&data=%s", enc);
+    OxcBuf dl;
+    if (!oxc_curl_request(qr_url, NULL, NULL, 2 * 1024 * 1024, 15L, &dl, NULL)) {
+        free(dl.data);
+        return 0u;
+    }
+    uint32_t w = 0, h = 0;
+    uint8_t *rgba = oxc_decode_png_bytes(dl.data, dl.len, &w, &h);
+    free(dl.data);
+    if (!rgba) return 0u;
+    size_t need = (size_t)w * (size_t)h * 4u;
+    if (need > out_cap) {
+        free(rgba);
+        return 0u;
+    }
+    memcpy(out_rgba, rgba, need);
+    free(rgba);
+    dims_out[0] = (uint64_t)w;
+    dims_out[1] = (uint64_t)h;
+    return 1u;
+}
+
 /* -------------------------------------------------------------------------
  * Account-Synced Xbox Cloud Gaming Catalog + Priority Parallel Cover Worker
  * ------------------------------------------------------------------------- */
 
-#define OXC_MAX_TITLES 512
+#define OXC_MAX_TITLES 4096
 #define OXC_COVER_WORKERS 12
 #define OXC_MAX_STAGED_COVERS 64
 
@@ -2543,7 +2670,7 @@ static int oxc_fetch_gssv_title_list(
     };
     OxcBuf resp;
     long code = 0;
-    bool ok = oxc_curl_request_ex(url, "GET", NULL, NULL, hdrs, 4 * 1024 * 1024, 15L, false, &resp, &code);
+    bool ok = oxc_curl_request_ex(url, "GET", NULL, NULL, hdrs, 32 * 1024 * 1024, 20L, false, &resp, &code);
     free(auth_hdr);
     if (!ok || !resp.data) {
         free(resp.data);
@@ -2603,6 +2730,92 @@ static int oxc_fetch_gssv_title_list(
     }
     free(resp.data);
     return count;
+}
+
+typedef struct {
+    const char (*pids)[32];
+    int n_pids;
+    int start;
+    int step;
+    const char *market;
+    const char *lang;
+    bool mark_gamepass;
+    OxcLiveTitle *local;
+    int local_count;
+} OxcHydrateTask;
+
+static void *oxc_hydrate_task_worker(void *arg) {
+    OxcHydrateTask *t = (OxcHydrateTask *)arg;
+    for (int s = t->start; s < t->n_pids; s += t->step * 50) {
+        int bn = (t->n_pids - s > 50) ? 50 : (t->n_pids - s);
+        oxc_hydrate_batch(t->pids, s, bn, t->market, t->lang, t->mark_gamepass, t->local, &t->local_count);
+    }
+    return NULL;
+}
+
+static void oxc_merge_hydrated_title(OxcLiveTitle *dst, const OxcLiveTitle *src) {
+    if (src->name[0]) snprintf(dst->name, sizeof(dst->name), "%s", src->name);
+    if (src->publisher[0]) snprintf(dst->publisher, sizeof(dst->publisher), "%s", src->publisher);
+    if (src->title_id[0]) snprintf(dst->title_id, sizeof(dst->title_id), "%s", src->title_id);
+    if (src->image_url[0]) snprintf(dst->image_url, sizeof(dst->image_url), "%s", src->image_url);
+    if (src->is_gamepass) dst->is_gamepass = true;
+    if (src->is_byog_only) dst->is_byog_only = true;
+    if (src->entitlement >= 0) dst->entitlement = src->entitlement;
+}
+
+static void oxc_hydrate_parallel(
+    const char pids[][32],
+    int n_pids,
+    int threads,
+    const char *market,
+    const char *lang,
+    bool mark_gamepass,
+    OxcLiveTitle *out,
+    int *out_count
+) {
+    if (n_pids <= 0) return;
+    if (threads < 1) threads = 1;
+    if (threads > 4) threads = 4;
+    if (n_pids <= 50) threads = 1;
+    OxcHydrateTask tasks[4];
+    pthread_t th[4];
+    int spawned = 0;
+    for (int t = 0; t < threads; t++) {
+        memset(&tasks[t], 0, sizeof(tasks[t]));
+        tasks[t].pids = pids;
+        tasks[t].n_pids = n_pids;
+        tasks[t].start = t * 50;
+        tasks[t].step = threads;
+        tasks[t].market = market;
+        tasks[t].lang = lang;
+        tasks[t].mark_gamepass = mark_gamepass;
+        tasks[t].local = (OxcLiveTitle *)calloc(OXC_MAX_TITLES, sizeof(OxcLiveTitle));
+        if (tasks[t].local && pthread_create(&th[t], NULL, oxc_hydrate_task_worker, &tasks[t]) == 0) {
+            spawned++;
+        } else if (tasks[t].local) {
+            oxc_hydrate_task_worker(&tasks[t]);
+        }
+    }
+    for (int t = 0; t < spawned; t++) pthread_join(th[t], NULL);
+    for (int t = 0; t < threads; t++) {
+        OxcLiveTitle *local = tasks[t].local;
+        if (!local) continue;
+        for (int i = 0; i < tasks[t].local_count; i++) {
+            OxcLiveTitle *src = &local[i];
+            if (!src->product_id[0]) continue;
+            int slot = oxc_find_title_by_pid(out, *out_count, src->product_id);
+            if (slot < 0) {
+                if (*out_count >= OXC_MAX_TITLES) continue;
+                slot = (*out_count)++;
+                out[slot] = *src;
+                out[slot].cover_rgba = NULL;
+                out[slot].cover_state = 0;
+            } else {
+                oxc_merge_hydrated_title(&out[slot], src);
+            }
+        }
+        free(local);
+    }
 }
 
 static bool oxc_fetch_cover_for_slot(int idx, const char *cache_dir) {
@@ -2677,6 +2890,8 @@ static bool oxc_fetch_cover_for_slot(int idx, const char *cache_dir) {
         if (!decoded) decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
         free(raw);
         if (!decoded) {
+            unlink(path);
+            unlink(rgba_path);
             pthread_mutex_lock(&g_cat_mu);
             if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
             pthread_mutex_unlock(&g_cat_mu);
@@ -2834,10 +3049,7 @@ static void *oxc_catalog_worker(void *arg) {
 
         /* Hydrate in 50-product batches */
         oxc_diag_log("catalog: public sigl ids=%d", n_pids);
-        for (int s = 0; s < n_pids; s += 50) {
-            int bn = (n_pids - s > 50) ? 50 : (n_pids - s);
-            oxc_hydrate_batch((const char (*)[32])pids, s, bn, market, lang, true, parsed, &count);
-        }
+        oxc_hydrate_parallel((const char (*)[32])pids, n_pids, 4, market, lang, true, parsed, &count);
         oxc_diag_log("catalog: public hydrated=%d", count);
     } else if (got_sigl) {
         free(sigl.data);
@@ -2900,10 +3112,8 @@ static void *oxc_catalog_worker(void *arg) {
                         if (!dup) snprintf(extra_pids[extra_n++], 32, "%s", acc_list[i].product_id);
                     }
                 }
-                for (int s = 0; s < extra_n; s += 50) {
-                    int bn = (extra_n - s > 50) ? 50 : (extra_n - s);
-                    oxc_hydrate_batch((const char (*)[32])extra_pids, s, bn, market, lang, false, parsed, &count);
-                }
+                oxc_hydrate_parallel((const char (*)[32])extra_pids, extra_n, 4, market, lang, false, parsed, &count);
+                oxc_diag_log("catalog: extra hydrated=%d total=%d", extra_n, count);
                 free(extra_pids);
             }
 
@@ -3006,13 +3216,14 @@ static void *oxc_catalog_worker(void *arg) {
             if (strcmp(g_cat_titles[j].product_id, parsed[i].product_id) != 0) continue;
             if (g_cat_titles[j].cover_rgba) {
                 parsed[i].cover_rgba = g_cat_titles[j].cover_rgba;
-                parsed[i].cover_state = g_cat_titles[j].cover_state == 3 ? 3 : 1;
+                parsed[i].cover_state = 1;
                 g_cat_titles[j].cover_rgba = NULL;
-                if (parsed[i].cover_state == 1) kept_staged++;
+                kept_staged++;
             } else if (g_cat_titles[j].cover_state == 2) {
                 parsed[i].cover_state = 2;
             } else if (g_cat_titles[j].cover_state == 3) {
-                parsed[i].cover_state = 3;
+                /* Retry failed covers after a refresh. */
+                parsed[i].cover_state = 0;
             }
             break;
         }

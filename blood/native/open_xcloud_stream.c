@@ -332,6 +332,7 @@ typedef struct {
     char host[160];
     char gs_token[8192];
     char session_path[256];
+    char device_hdr[1024];
 
     /* WebRTC handles (libdatachannel) */
     int pc;
@@ -1081,11 +1082,12 @@ static bool oxc_gssv_http_to(
     if (!auth) return false;
     snprintf(auth, 8400, "Authorization: Bearer %s", c->gs_token);
 
-    const char *hdrs[5];
+    const char *hdrs[6];
     int hi = 0;
     hdrs[hi++] = auth;
     hdrs[hi++] = "x-gssv-client: XboxComBrowser";
     hdrs[hi++] = "Accept: application/json";
+    if (c->device_hdr[0]) hdrs[hi++] = c->device_hdr;
     if (extra_hdr) hdrs[hi++] = extra_hdr;
     hdrs[hi] = NULL;
 
@@ -1454,25 +1456,31 @@ static void *oxc_stream_worker(void *arg) {
     }
 
     /* 2. Start cloud session (POST /v5/sessions/cloud/play) */
-    char device_hdr[1024];
-    snprintf(device_hdr, sizeof(device_hdr),
-        "X-MS-Device-Info: {\"appInfo\":{\"env\":{\"clientAppId\":\"Microsoft.GamingApp\","
-        "\"clientAppType\":\"native\",\"clientAppVersion\":\"2203.1001.4.0\","
-        "\"clientSdkVersion\":\"8.5.2\",\"httpEnvironment\":\"prod\",\"sdkInstallId\":\"\"}},"
-        "\"dev\":{\"hw\":{\"make\":\"Microsoft\",\"model\":\"Surface Pro\",\"sdktype\":\"native\"},"
-        "\"os\":{\"name\":\"Windows 11\",\"ver\":\"22631.2715\",\"platform\":\"desktop\"},"
-        "\"displayInfo\":{\"dimensions\":{\"widthInPixels\":%d,\"heightInPixels\":%d},"
+    const char *os_name = (c->req_h <= 720) ? "android" : "windows";
+    snprintf(c->device_hdr, sizeof(c->device_hdr),
+        "X-MS-Device-Info: {\"appInfo\":{\"env\":{\"clientAppId\":\"www.xbox.com\","
+        "\"clientAppType\":\"browser\",\"clientAppVersion\":\"26.1.97\","
+        "\"clientSdkVersion\":\"10.3.7\",\"httpEnvironment\":\"prod\",\"sdkInstallId\":\"\"}},"
+        "\"dev\":{\"os\":{\"name\":\"%s\",\"ver\":\"22631.2715\",\"platform\":\"desktop\"},"
+        "\"hw\":{\"make\":\"Microsoft\",\"model\":\"unknown\",\"sdktype\":\"web\"},"
+        "\"browser\":{\"browserName\":\"chrome\",\"browserVersion\":\"140.0.3485.54\"},"
+        "\"displayInfo\":{\"dimensions\":{\"widthInPixels\":4096,\"heightInPixels\":2160},"
         "\"pixelDensity\":{\"dpiX\":1,\"dpiY\":1}}}}",
-        c->req_w, c->req_h);
+        os_name);
 
-    char play_body[768];
+    time_t now_tz = time(NULL);
+    struct tm ltm;
+    localtime_r(&now_tz, &ltm);
+    long tz_offset_min = ltm.tm_gmtoff / 60;
+
+    char play_body[1024];
     snprintf(play_body, sizeof(play_body),
         "{\"titleId\":\"%s\",\"systemUpdateGroup\":\"\",\"clientSessionId\":\"\","
-        "\"settings\":{\"nanoVersion\":\"V3;WebrtcTransport.dll\",\"enableTextToSpeech\":false,"
-        "\"highContrast\":0,\"locale\":\"%s\",\"useIceConnection\":false,"
-        "\"timezoneOffsetMinutes\":0,\"sdkType\":\"web\",\"osName\":\"windows\"},"
+        "\"settings\":{\"nanoVersion\":\"V3;WebrtcTransport.dll\",\"enableOptionalDataCollection\":false,"
+        "\"enableTextToSpeech\":false,\"highContrast\":0,\"locale\":\"%s\",\"useIceConnection\":false,"
+        "\"timezoneOffsetMinutes\":%ld,\"sdkType\":\"web\",\"osName\":\"%s\"},"
         "\"serverId\":\"\",\"fallbackRegionNames\":[]}",
-        c->title_id, c->locale[0] ? c->locale : "en-US");
+        c->title_id, c->locale[0] ? c->locale : "en-US", tz_offset_min, os_name);
 
     char host_try[4][160];
     int n_try = 0;
@@ -1506,7 +1514,7 @@ static void *oxc_stream_worker(void *arg) {
                      c->host, c->title_id, c->locale, c->req_w, c->req_h, c->req_fps, c->req_bitrate_kbps);
         OxcBuf play_resp;
         long code = 0;
-        bool play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, device_hdr, true, &play_resp, &code);
+        bool play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, NULL, true, &play_resp, &code);
         oxc_diag_log("stream: POST play host=%s ok=%d http=%ld", c->host, play_ok ? 1 : 0, code);
         if (!play_ok || !play_resp.data) {
             if (play_resp.data && play_resp.len > 0) {
@@ -1718,6 +1726,12 @@ static void *oxc_stream_worker(void *arg) {
 
     rtcConfiguration rcfg;
     memset(&rcfg, 0, sizeof(rcfg));
+    static const char *oxc_stun_servers[2] = {
+        "stun:stun.l.google.com:19302",
+        "stun:stun.cloudflare.com:3478"
+    };
+    rcfg.iceServers = (const char **)oxc_stun_servers;
+    rcfg.iceServersCount = 2;
     rcfg.disableAutoNegotiation = true;
     rcfg.enableIceTcp = true;
     rcfg.mtu = 1280;
@@ -1752,7 +1766,7 @@ static void *oxc_stream_worker(void *arg) {
     /* Audio receive track (Opus 48kHz stereo) */
     rtcTrackInit ainit;
     memset(&ainit, 0, sizeof(ainit));
-    ainit.direction = RTC_DIRECTION_RECVONLY;
+    ainit.direction = RTC_DIRECTION_SENDRECV;
     ainit.codec = RTC_CODEC_OPUS;
     ainit.payloadType = 111;
     ainit.ssrc = 2u;
@@ -1831,13 +1845,15 @@ static void *oxc_stream_worker(void *arg) {
     /* 6. Exchange SDP with Xbox Cloud Gaming */
     oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Sending WebRTC SDP offer...", NULL);
     snprintf(sdp_body, 73728,
-        "{\"messageType\":\"offer\",\"sdp\":\"%s\",\"configuration\":{"
+        "{\"messageType\":\"offer\",\"sdp\":\"%s\",\"requestId\":\"1\",\"configuration\":{"
         "\"chatConfiguration\":{\"bytesPerSample\":2,\"expectedClipDurationMs\":20,"
         "\"format\":{\"codec\":\"opus\",\"container\":\"webm\"},\"numChannels\":1,\"sampleFrequencyHz\":24000},"
         "\"chat\":{\"minVersion\":1,\"maxVersion\":1},"
         "\"control\":{\"minVersion\":1,\"maxVersion\":3},"
-        "\"input\":{\"minVersion\":1,\"maxVersion\":8},"
-        "\"message\":{\"minVersion\":1,\"maxVersion\":1}}}",
+        "\"input\":{\"minVersion\":1,\"maxVersion\":9},"
+        "\"message\":{\"minVersion\":1,\"maxVersion\":1},"
+        "\"reliableinput\":{\"minVersion\":9,\"maxVersion\":9},"
+        "\"unreliableinput\":{\"minVersion\":9,\"maxVersion\":9}}}",
         esc_offer);
     free(raw_offer); free(munged_offer); free(esc_offer);
 
@@ -1923,9 +1939,9 @@ static void *oxc_stream_worker(void *arg) {
 
     /* 7. Wait briefly for local ICE candidates and exchange ICE */
     oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Negotiating ICE network path...", NULL);
-    for (int w = 0; w < 25 && !oxc_stream_is_cancelled(c); w++) {
+    for (int w = 0; w < 40 && !oxc_stream_is_cancelled(c); w++) {
         pthread_mutex_lock(&c->mu);
-        bool ready = (c->local_cand_count > 0 && (c->gathering_done || w >= 6));
+        bool ready = c->gathering_done || (c->local_cand_count > 0 && w >= 15);
         pthread_mutex_unlock(&c->mu);
         if (ready) break;
         struct timespec ts = { 0, 100 * 1000 * 1000L };
@@ -1935,30 +1951,41 @@ static void *oxc_stream_worker(void *arg) {
     char ice_path[300];
     snprintf(ice_path, sizeof(ice_path), "%s/ice", c->session_path);
 
-    char cand_str[512] = "";
-    char mid_str[32] = "0";
+    OxcIceCand local_copy[OXC_MAX_LOCAL_CANDS];
+    int local_n = 0;
     pthread_mutex_lock(&c->mu);
-    if (c->local_cand_count > 0) {
-        snprintf(cand_str, sizeof(cand_str), "%s", c->local_cands[0].cand);
-        snprintf(mid_str, sizeof(mid_str), "%s", c->local_cands[0].mid);
+    local_n = c->local_cand_count;
+    if (local_n > OXC_MAX_LOCAL_CANDS) local_n = OXC_MAX_LOCAL_CANDS;
+    for (int ci = 0; ci < local_n; ci++) {
+        local_copy[ci] = c->local_cands[ci];
     }
     pthread_mutex_unlock(&c->mu);
 
-    char esc_cand[1024], inner_cand[1280], esc_inner[2560], ice_body[3072];
-    oxc_json_escape(cand_str, esc_cand, sizeof(esc_cand));
-    snprintf(inner_cand, sizeof(inner_cand),
-        "{\"candidate\":\"%s\",\"sdpMid\":\"%s\",\"sdpMLineIndex\":0}",
-        esc_cand, mid_str);
-    oxc_json_escape(inner_cand, esc_inner, sizeof(esc_inner));
-    snprintf(ice_body, sizeof(ice_body),
-        "{\"messageType\":\"iceCandidate\",\"candidate\":\"%s\"}", esc_inner);
+    size_t ice_cap = 4096 + (size_t)local_n * 800u;
+    char *ice_body = (char *)calloc(1, ice_cap);
+    if (ice_body) {
+        size_t io = (size_t)snprintf(ice_body, ice_cap,
+            "{\"messageType\":\"iceCandidate\",\"candidate\":[");
+        for (int ci = 0; ci < local_n && io + 800 < ice_cap; ci++) {
+            char esc_cand[1024];
+            oxc_json_escape(local_copy[ci].cand, esc_cand, sizeof(esc_cand));
+            const char *mid = local_copy[ci].mid[0] ? local_copy[ci].mid : "0";
+            io += (size_t)snprintf(ice_body + io, ice_cap - io,
+                "%s{\"candidate\":\"%s\",\"sdpMid\":\"%s\",\"sdpMLineIndex\":0}",
+                ci ? "," : "", esc_cand, mid);
+        }
+        snprintf(ice_body + io, ice_cap - io, "]}");
+    }
 
-    oxc_diag_log("stream: local candidates=%d gathering_done=%d first_len=%zu", c->local_cand_count, c->gathering_done ? 1 : 0, strlen(cand_str));
+    oxc_diag_log("stream: local candidates=%d gathering_done=%d", local_n, c->gathering_done ? 1 : 0);
     OxcBuf post_ice;
     long ic = 0;
-    oxc_gssv_http(c, "POST", ice_path, ice_body, NULL, false, &post_ice, &ic);
+    if (ice_body) {
+        oxc_gssv_http(c, "POST", ice_path, ice_body, NULL, false, &post_ice, &ic);
+        free(post_ice.data);
+        free(ice_body);
+    }
     oxc_diag_log("stream: POST /ice http=%ld", ic);
-    free(post_ice.data);
 
     OxcBuf rem_ice;
     long ice_code = 0;

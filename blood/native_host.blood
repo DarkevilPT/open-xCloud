@@ -83,6 +83,10 @@ pub extern service NativeHost {
     fn diag_init() -> u64 = "oxc_diag_init";
     fn diag_write(msg: [u8]) -> u64 = "oxc_diag_write";
     fn diag_report(mut out: [u8]) -> u64 = "oxc_diag_report";
+    fn diag_upload_start() -> u64 = "oxc_diag_upload_start";
+    fn diag_upload_status() -> u64 = "oxc_diag_upload_status";
+    fn diag_upload_field(field: u64, mut out: [u8]) -> u64 = "oxc_diag_upload_field";
+    fn diag_qr_fetch(url: [u8], mut out: [u8], mut dims: [u64]) -> u64 = "oxc_diag_qr_fetch";
 
     fn update_check(beta: u64) -> u64 = "oxc_update_check";
     fn update_status() -> u64 = "oxc_update_status";
@@ -119,6 +123,15 @@ pub fn get_logo_path() -> str needs { NativeHost } {
 pub fn open_external_url(url: str) -> bool needs { NativeHost } {
     let b = std.bytes.of_str(url)
     NativeHost.open_url(b.view_of()) != 0u64
+}
+
+pub fn read_diag_upload_field(field: u64) -> str needs { NativeHost } {
+    let b = Vec.filled<u8>(512u64, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, 512u64)
+        NativeHost.diag_upload_field(field, mut s)
+    }
+    bytes_to_str(b, n)
 }
 
 pub fn init_diagnostics() needs { NativeHost } {
