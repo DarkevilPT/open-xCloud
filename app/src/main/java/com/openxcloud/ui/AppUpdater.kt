@@ -11,7 +11,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.openxcloud.api.AppRelease
-import com.openxcloud.api.isInstallableUpdate
 import com.openxcloud.api.sameVersion
 import com.openxcloud.diagnostics.Diagnostics
 import kotlinx.coroutines.Dispatchers
@@ -150,18 +149,12 @@ object AppUpdater {
         val installedInfo = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull() ?: reject(file, "could not read installed package metadata")
-        if (!isInstallableUpdate(
-                archiveInfo.versionName.orEmpty(),
-                installedInfo.versionName.orEmpty(),
-                archiveInfo.longVersionCode,
-                installedInfo.longVersionCode,
-            )
+        // Channel switches can move to a lower semantic version; Android decides whether the
+        // package manager accepts a downgrade, so the app only refuses the build already installed.
+        if (archiveInfo.longVersionCode == installedInfo.longVersionCode &&
+            sameVersion(archiveInfo.versionName.orEmpty(), installedInfo.versionName.orEmpty())
         ) {
-            reject(
-                file,
-                "version ${archiveInfo.versionName}/${archiveInfo.longVersionCode} is not newer than " +
-                    "${installedInfo.versionName}/${installedInfo.longVersionCode}",
-            )
+            reject(file, "version ${archiveInfo.versionName} is already installed")
         }
     }
 
