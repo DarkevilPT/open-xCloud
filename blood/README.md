@@ -20,6 +20,21 @@ BLOOD_CC="$PWD/packaging/linux/blood-clang" blood test
 BLOOD_CC="$PWD/packaging/linux/blood-clang" blood build -o target/open-xcloud
 ```
 
+## Fast dev loop
+
+```bash
+make dev-build    # incremental `blood build --dev --symbols`, updates the persistent AppDir
+make dev-run      # runs AppDir/AppRun with the bundled libraries; logs to dev-logs/
+make dev-logs     # show the captured stdout/stderr and exit status
+make dev-test
+make dev-check
+make dev-package  # full release build + AppImage
+make dev-smoke    # headless run of the packaged AppImage
+```
+
+`blood build --dev` keeps Blood's cache, and the AppDir (`target/linux-<arch>/OpenXCloud.AppDir`)
+is updated in place, so a source edit never regenerates the AppImage.
+
 ## Package AppImage
 
 ```bash

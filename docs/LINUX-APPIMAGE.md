@@ -29,3 +29,24 @@ written. The publish job attaches the AppImage, tarball and `SHA256SUMS` to the 
   with `failed to map segment from shared object`.
 - Releases can be cut quickly with a direct commit to `main` plus a release tag; Android and
   Linux ARM64 workflows build in parallel (roughly 2.5 and 4 minutes).
+
+## Fast development loop
+
+The persistent AppDir is `blood/target/linux-arm64/OpenXCloud.AppDir` (or the `x86_64` variant
+on a desktop machine). It matches the packaged layout and survives dev builds, so libraries and
+resources are only replaced when they actually change.
+
+```sh
+make dev-check      # blood check
+make dev-test       # blood test
+make dev-build      # blood build --dev --symbols, update AppDir in place
+make dev-run        # execute AppDir/AppRun (add app args after `--`)
+make dev-logs       # show the last dev-run stdout/stderr log
+make dev-package    # full release build + type-2 AppImage + checksums
+make dev-smoke      # run the packaged AppImage headless and verify the PNG
+```
+
+`dev.sh` (used by the Makefile) never deletes Blood's cache and never regenerates the AppImage
+on `dev-build`. The log lives at `target/linux-<arch>/dev-logs/open-xcloud.log` and records the
+exit code or terminating signal. Set `OPENXCLOUD_CLEAN_APPDIR=1` only when you explicitly want a
+fresh AppDir.
