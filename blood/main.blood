@@ -45,6 +45,8 @@ pub enum Msg {
     ToggleTouchControls
     StreamSendGuide
     PadButton { button: u64, pressed: bool }
+    PadStick { stick: u64, x: i64, y: i64 }
+    PadTrigger { which: u64, pressed: bool }
     StreamKey { key: ui.KeyIn, pressed: bool }
     StreamText { text: str }
     StreamReleaseKeys
@@ -251,6 +253,125 @@ fn draw_pad_button(mut v: ui.View<Msg>, key: str, label: str, button: u64, p: Pa
             .Down { .. } => .Send(.PadButton { button, pressed: true })
             .Up { .. } => .Send(.PadButton { button, pressed: false })
             .Cancel => .Send(.PadButton { button, pressed: false })
+            _ => .Pass
+        }
+    }
+}
+
+fn draw_pad_circle(mut v: ui.View<Msg>, key: str, label: str, button: u64, size: f32, p: Palette) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
+        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
+        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        border_w: 1.4
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
+        radius: 999.0
+        corners: .Capsule
+        font: font_centered(13.0, ui.FACE_BOLD)
+    })
+    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(13.0, ui.FACE_BOLD) })
+    v.row(key, ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, align: .Center, justify: .Center, style: st }) { mut v =>
+        v.text("${key}_lbl", label, lbl_st)
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.PadButton { button, pressed: true })
+            .Up { .. } => .Send(.PadButton { button, pressed: false })
+            .Cancel => .Send(.PadButton { button, pressed: false })
+            _ => .Pass
+        }
+    }
+}
+
+fn draw_pad_trigger(mut v: ui.View<Msg>, key: str, label: str, which: u64, p: Palette) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
+        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
+        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        border_w: 1.4
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
+        radius: 999.0
+        corners: .Capsule
+        font: font_centered(12.5, ui.FACE_BOLD)
+    })
+    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(12.5, ui.FACE_BOLD) })
+    v.row(key, ui.Box { w: .Fixed { pt: 92.0 }, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
+        v.text("${key}_lbl", label, lbl_st)
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.PadTrigger { which, pressed: true })
+            .Up { .. } => .Send(.PadTrigger { which, pressed: false })
+            .Cancel => .Send(.PadTrigger { which, pressed: false })
+            _ => .Pass
+        }
+    }
+}
+
+fn pad_stick_msg(ev: ui.InputEvent, stick: u64) -> Msg {
+    let cx = ev.rect.w * 0.5
+    let cy = ev.rect.h * 0.5
+    let rad = ev.rect.w * 0.42
+    let nx = (ev.x - cx) / rad
+    let ny = (ev.y - cy) / rad
+    if nx > 1.0 { nx = 1.0 } else if nx < -1.0 { nx = -1.0 }
+    if ny > 1.0 { ny = 1.0 } else if ny < -1.0 { ny = -1.0 }
+    let ax_abs = if nx >= 0.0 { nx } else { -nx }
+    let ay_abs = if ny >= 0.0 { ny } else { -ny }
+    let ax = (nx * 32767.0).to_i64()
+    let ay = (-ny * 32767.0).to_i64()
+    if ax_abs < 0.08 { ax = 0 }
+    if ay_abs < 0.08 { ay = 0 }
+    .PadStick { stick, x: ax, y: ay }
+}
+
+fn draw_pad_stick(mut v: ui.View<Msg>, key: str, stick: u64, p: Palette) {
+    let outer_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.24))
+        border_w: 1.4
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
+        radius: 999.0
+        corners: .Capsule
+    })
+    let knob_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.55))
+        radius: 999.0
+        corners: .Capsule
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: 124.0 }, h: .Fixed { pt: 124.0 }, align: .Center, justify: .Center, style: outer_st }) { mut v =>
+        v.row("${key}_knob", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, style: knob_st }) { mut v =>
+            v.spacer("${key}_knob_sp", .Fill, .Fill)
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(pad_stick_msg(ev, stick))
+            .Move => .Send(pad_stick_msg(ev, stick))
+            .Up { .. } => .Send(.PadStick { stick, x: 0, y: 0 })
+            .Cancel => .Send(.PadStick { stick, x: 0, y: 0 })
+            _ => .Pass
+        }
+    }
+}
+
+fn draw_pad_guide(mut v: ui.View<Msg>, p: Palette) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.34))
+        hover_bg: .Some(ui.Color.from_rgb(0x000000u32, 0.52))
+        pressed_bg: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        border_w: 1.4
+        border: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.42))
+        radius: 999.0
+        corners: .Capsule
+        font: font_centered(13.0, ui.FACE_BOLD)
+    })
+    let lbl_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xFFFFFFu32, 0.94)), font: font_centered(13.0, ui.FACE_BOLD) })
+    v.row("pad_g", ui.Box { w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Center, style: st }) { mut v =>
+        v.text("pad_g_lbl", "G", lbl_st)
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } => .Send(.StreamSendGuide)
             _ => .Pass
         }
     }
@@ -1128,7 +1249,7 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             draw_setting_row(mut v, "sr_fps", "Frame Rate", "Target cloud refresh rate", fps_label(s.settings.fps), p, .ToggleFps)
             draw_setting_row(mut v, "sr_fit", "Screen Fit", "How the stream fits your display", fit_label(s.settings.fit), p, .CycleFit)
             draw_setting_row(mut v, "sr_stats", "Stats Overlay", "Show live stream FPS and bitrate stats during play", if s.settings.stats_overlay { "On" } else { "Off" }, p, .ToggleStatsOverlay)
-            draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Touch controls for D-Pad and face buttons during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
+            draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Touch gamepad: sticks, D-pad, triggers, face buttons during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
         }
 
         // Diagnostics
@@ -1468,35 +1589,50 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
             v.col("pad_layer", ui.Box {
                 w: .Fill
                 h: .Fill
-                justify: .End
-                pad: ui.Insets.all(18.0)
+                justify: .SpaceBetween
+                pad: ui.Insets { left: 26.0, top: 68.0, right: 26.0, bottom: 22.0, specified: true }
             }) { mut v =>
-                v.row("pad_bar", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
-                    v.row("pad_left", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .End }) { mut v =>
-                        v.col("pad_dpad", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
-                            draw_pad_button(mut v, "pad_up", "U", XBTN_DPAD_UP, p)
-                            v.row("pad_lr", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
-                                draw_pad_button(mut v, "pad_left_b", "L", XBTN_DPAD_LEFT, p)
-                                draw_pad_button(mut v, "pad_right_b", "R", XBTN_DPAD_RIGHT, p)
-                            }
-                            draw_pad_button(mut v, "pad_down", "D", XBTN_DPAD_DOWN, p)
-                        }
-                        v.col("pad_mid_btns", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
-                            draw_pad_button(mut v, "pad_view", "View", XBTN_VIEW, p)
-                            draw_pad_button(mut v, "pad_lb", "LB", XBTN_LB, p)
-                            draw_pad_button(mut v, "pad_rb", "RB", XBTN_RB, p)
-                        }
+                v.row("pad_top", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                    v.row("pad_tl", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                        draw_pad_trigger(mut v, "pad_lt", "LT", 0u64, p)
+                        draw_pad_trigger(mut v, "pad_lb", "LB", 1u64, p)
                     }
-                    v.col("pad_right", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .End }) { mut v =>
-                        draw_pad_button(mut v, "pad_y", "Y", XBTN_Y, p)
-                        v.row("pad_xb", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
-                            draw_pad_button(mut v, "pad_x", "X", XBTN_X, p)
-                            draw_pad_button(mut v, "pad_b", "B", XBTN_B, p)
+                    draw_pad_guide(mut v, p)
+                    v.row("pad_tr", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                        draw_pad_trigger(mut v, "pad_rb", "RB", 2u64, p)
+                        draw_pad_trigger(mut v, "pad_rt", "RT", 3u64, p)
+                    }
+                }
+                v.row("pad_mid", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                    v.col("pad_dpad", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .Center }) { mut v =>
+                        draw_pad_circle(mut v, "pad_up", "▲", XBTN_DPAD_UP, 52.0, p)
+                        v.row("pad_dpad_lr", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .Center }) { mut v =>
+                            draw_pad_circle(mut v, "pad_left_b", "◀", XBTN_DPAD_LEFT, 52.0, p)
+                            draw_pad_circle(mut v, "pad_right_b", "▶", XBTN_DPAD_RIGHT, 52.0, p)
                         }
-                        v.row("pad_ab", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
-                            draw_pad_button(mut v, "pad_a", "A", XBTN_A, p)
-                            draw_pad_button(mut v, "pad_menu", "Menu", XBTN_MENU, p)
+                        draw_pad_circle(mut v, "pad_down", "▼", XBTN_DPAD_DOWN, 52.0, p)
+                    }
+                    v.col("pad_abxy", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                        draw_pad_circle(mut v, "pad_y", "Y", XBTN_Y, 62.0, p)
+                        v.row("pad_abxy_mid", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                            draw_pad_circle(mut v, "pad_x", "X", XBTN_X, 62.0, p)
+                            draw_pad_circle(mut v, "pad_b", "B", XBTN_B, 62.0, p)
                         }
+                        draw_pad_circle(mut v, "pad_a", "A", XBTN_A, 62.0, p)
+                    }
+                }
+                v.row("pad_bot", ui.Box { w: .Fill, h: .Hug, align: .End, justify: .SpaceBetween }) { mut v =>
+                    v.row("pad_bl", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
+                        draw_pad_circle(mut v, "pad_ls", "LS", XBTN_LTHUMB, 46.0, p)
+                        draw_pad_stick(mut v, "pad_lstick", 0u64, p)
+                    }
+                    v.row("pad_bc", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
+                        draw_pad_circle(mut v, "pad_view", "View", XBTN_VIEW, 52.0, p)
+                        draw_pad_circle(mut v, "pad_menu", "Menu", XBTN_MENU, 52.0, p)
+                    }
+                    v.row("pad_br", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .End }) { mut v =>
+                        draw_pad_stick(mut v, "pad_rstick", 1u64, p)
+                        draw_pad_circle(mut v, "pad_rs", "RS", XBTN_RTHUMB, 46.0, p)
                     }
                 }
             }
@@ -2392,6 +2528,22 @@ pub fn main() -> u8 {
                 }
                 .PadButton { button, pressed } => {
                     let _ = NativeHost.stream_set_key_button(button, if pressed { 1u64 } else { 0u64 })
+                    move cmds
+                }
+                .PadStick { stick, x, y } => {
+                    let base = if stick == 0u64 { 0u64 } else { 2u64 }
+                    let _ = NativeHost.stream_set_key_axis(base, x)
+                    let _ = NativeHost.stream_set_key_axis(base + 1u64, y)
+                    move cmds
+                }
+                .PadTrigger { which, pressed } => {
+                    if which == 0u64 || which == 3u64 {
+                        let axis = if which == 0u64 { 4u64 } else { 5u64 }
+                        let _ = NativeHost.stream_set_key_axis(axis, if pressed { 65535 } else { 0 })
+                    } else {
+                        let btn = if which == 1u64 { XBTN_LB } else { XBTN_RB }
+                        let _ = NativeHost.stream_set_key_button(btn, if pressed { 1u64 } else { 0u64 })
+                    }
                     move cmds
                 }
                 .StreamKey { key, pressed } => {
