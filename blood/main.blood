@@ -12,6 +12,7 @@ pub enum Overlay {
     GameDetails
     AppMenu
     ExitConfirm
+    Diagnostics
 }
 
 @derive(Copy, Eq)
@@ -58,6 +59,8 @@ pub enum Msg {
     ToggleResolution
     ToggleFps
     CycleFit
+    RefreshDiagnostics
+    CopyDiagnostics
     SetChannel { channel: UpdateChannel }
     CheckUpdates
     OpenReleasesUrl
@@ -120,6 +123,7 @@ pub struct AppState {
     update_url: str = "https://github.com/DarkevilPT/open-xCloud/releases"
     maximized: bool = false
     status_toast: str = ""
+    diag_text: str = ""
 }
 
 fn font_ui(pt: f32, face: u8) -> ui.Font {
@@ -1120,6 +1124,13 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             draw_setting_row(mut v, "sr_touch", "On-Screen Gamepad", "Touch controls for D-Pad and face buttons during play", if s.settings.touch_controls { "On" } else { "Off" }, p, .ToggleTouchControls)
         }
 
+        // Diagnostics
+        v.text("sec_diag", "DIAGNOSTICS", sec_st)
+        v.row("diag_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st, align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.text("diag_desc", "Record of app, auth, catalog and stream events written to disk", note_st)
+            draw_pill_button(mut v, "btn_diag", "Open Diagnostics", false, false, p, .OpenOverlay { overlay: .Diagnostics })
+        }
+
         // Manual Updates (no auto-downloads)
         v.text("sec_upd", "UPDATES (MANUAL CHECK)", sec_st)
         v.col("upd_card", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
@@ -1309,6 +1320,7 @@ fn draw_app_menu_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             draw_pill_button(mut v, "mm_refresh", "Refresh Xbox Cloud Catalog", false, false, p, .RefreshCatalog)
             draw_pill_button(mut v, "mm_acc", acc_lbl, s.auth_step == .SignedIn, false, p, .OpenOverlay { overlay: .Account })
             draw_pill_button(mut v, "mm_cfg", "Settings & Themes", false, false, p, .OpenOverlay { overlay: .Settings })
+            draw_pill_button(mut v, "mm_diag", "Diagnostics", false, false, p, .OpenOverlay { overlay: .Diagnostics })
             draw_pill_button(mut v, "mm_exit", "Exit open-xCloud", false, false, p, .OpenOverlay { overlay: .ExitConfirm })
         }
     }
@@ -1525,6 +1537,38 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
     }
 }
 
+fn draw_diagnostics_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
+    let note_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(11.5, ui.FACE_REGULAR) })
+    let log_st = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x9FB2C8u32, 1.0)), font: font_ui(10.0, ui.FACE_REGULAR) })
+    let box_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x070D16u32, 1.0))
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        radius: 10.0
+        pad: ui.Insets.all(10.0)
+    })
+    draw_modal_frame(mut v, "diag_modal", "Diagnostics", 760.0, p) { mut v =>
+        v.text("diag_hint", "Events are also saved to ~/.config/open-xcloud/diagnostics.log — copy this report when reporting a problem.", note_st)
+        v.row("diag_actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            draw_pill_button(mut v, "diag_refresh", "Refresh", false, false, p, .RefreshDiagnostics)
+            draw_pill_button(mut v, "diag_copy", "Copy Diagnostics", false, true, p, .CopyDiagnostics)
+            draw_pill_button(mut v, "diag_close", "Close", false, false, p, .CloseOverlay)
+        }
+        v.scroll("diag_scroll", ui.Box { w: .Fill, h: .Fixed { pt: 360.0 }, style: box_st }) { mut v =>
+            let lines = s.diag_text.lines()
+            v.col("diag_lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
+                if lines.is_empty() {
+                    v.text("diag_empty", "No diagnostics captured yet.", note_st)
+                } else {
+                    for i in 0..lines.len() {
+                        v.text("diag_ln", lines[i], log_st)
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn draw_exit_overlay(mut v: ui.View<Msg>, p: Palette) {
     let sub_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_ui(13.5, ui.FACE_REGULAR) })
     draw_modal_frame(mut v, "exit_modal", "Exit open-xCloud?", 420.0, p) { mut v =>
@@ -1600,6 +1644,7 @@ pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
             .GameDetails => draw_game_overlay(s, mut v, p)
             .AppMenu => draw_app_menu_overlay(s, mut v, p)
             .ExitConfirm => draw_exit_overlay(mut v, p)
+            .Diagnostics => draw_diagnostics_overlay(s, mut v, p)
         }
     }
 }
@@ -1714,7 +1759,11 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
             s.account_sync_triggered = true
             s.link = .Loading
             s.status_toast = "Signed in as ${s.auth_label} — syncing your Xbox library..."
+            log_diag("ui: signed in as ${s.auth_label} on ${s.auth_host} (${s.auth_region}); syncing library")
             let _ = start_live_catalog("US", "en-US")
+        }
+        if prev_auth == .SignedOut && s.auth_step == .SignedIn {
+            log_diag("ui: auth restored from disk")
         }
     } else if astat == 4u64 {
         s.auth_step = .Error
@@ -1806,6 +1855,7 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
                 s.covers_uploaded = reused_covers
                 s.games = move fresh
                 s.catalog_gen_applied = gen
+                log_diag("ui: catalog applied titles=${n} reused_covers=${reused_covers} account=${s.account_titles_count}")
                 let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
                 s.selected_idx = if !vis.is_empty() { vis[0] } else { 0u64 }
                 prioritize_visible_covers(s)
@@ -2032,6 +2082,7 @@ fn begin_game_stream(mut s: AppState, g: GameEntry) needs { NativeHost } {
     s.stream_active = true
     s.overlay = .None
 
+    log_diag("ui: launch stream title=${tid} product=${g.product_id} region=${reg} ${w}x${h}@${fps} ${kbps}kbps")
     let ok = start_cloud_stream(tid, g.product_id, "en-US", reg, w, h, fps, kbps)
     if !ok {
         s.stream_status = 5u64
@@ -2096,6 +2147,8 @@ pub fn main() -> u8 {
         if !sh.is_open() { return 2u8 }
         defer sh.close()
 
+        init_diagnostics()
+        log_diag("app start: linux desktop client")
         let loaded_settings = load_settings_from_disk()
         let loaded_favs = load_favorites_from_disk()
         apply_preferred_region(region_code(loaded_settings.server_region))
@@ -2134,6 +2187,10 @@ pub fn main() -> u8 {
         else if demo_overlay == "details" { state.overlay = .GameDetails }
         else if demo_overlay == "menu" { state.overlay = .AppMenu }
         else if demo_overlay == "exit" { state.overlay = .ExitConfirm }
+        else if demo_overlay == "diagnostics" {
+            state.overlay = .Diagnostics
+            state.diag_text = read_diag_report()
+        }
 
         init_assets(mut sh, mut state)
         if demo_overlay == "stream" && !state.games.is_empty() {
@@ -2234,6 +2291,7 @@ pub fn main() -> u8 {
                     move cmds
                 }
                 .StopStream => {
+                    log_diag("ui: stop stream requested")
                     release_all_stream_keys()
                     let _ = NativeHost.stream_stop()
                     release_host_image(s.host_handle, s.stream_image)
@@ -2309,9 +2367,30 @@ pub fn main() -> u8 {
                     let _ = save_settings_to_disk(s.settings)
                     move cmds
                 }
+                .OpenOverlay { overlay } => {
+                    s.overlay = overlay
+                    if overlay == .Diagnostics {
+                        s.diag_text = read_diag_report()
+                    }
+                    move cmds
+                }
+                .RefreshDiagnostics => {
+                    s.diag_text = read_diag_report()
+                    s.status_toast = "Diagnostics refreshed"
+                    move cmds
+                }
+                .CopyDiagnostics => {
+                    if copy_to_clipboard(s.diag_text) {
+                        s.status_toast = "Diagnostics copied to clipboard"
+                    } else {
+                        s.status_toast = "Could not copy diagnostics"
+                    }
+                    move cmds
+                }
                 .RefreshCatalog => {
                     s.overlay = .None
                     s.link = .Loading
+                    log_diag("ui: refresh catalog requested")
                     let _ = start_live_catalog("US", "en-US")
                     cmds.after(std.time.millis(200), .Tick)
                     move cmds
@@ -2329,6 +2408,7 @@ pub fn main() -> u8 {
                 .StartSignIn => {
                     s.auth_step = .Requesting
                     s.account_sync_triggered = false
+                    log_diag("ui: device code sign-in started")
                     let _ = NativeHost.auth_start()
                     cmds.after(std.time.millis(200), .Tick)
                     move cmds
@@ -2339,6 +2419,7 @@ pub fn main() -> u8 {
                     move cmds
                 }
                 .SignOut => {
+                    log_diag("ui: sign out requested")
                     let _ = NativeHost.auth_sign_out()
                     release_host_image(s.host_handle, s.avatar_image)
                     s.avatar_image = ui.ImageId.none()

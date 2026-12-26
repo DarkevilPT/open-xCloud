@@ -80,6 +80,10 @@ pub extern service NativeHost {
     fn stream_send_guide() -> u64 = "oxc_stream_send_guide";
     fn stream_request_keyframe() -> u64 = "oxc_stream_request_keyframe";
 
+    fn diag_init() -> u64 = "oxc_diag_init";
+    fn diag_write(msg: [u8]) -> u64 = "oxc_diag_write";
+    fn diag_report(mut out: [u8]) -> u64 = "oxc_diag_report";
+
     fn update_check(beta: u64) -> u64 = "oxc_update_check";
     fn update_status() -> u64 = "oxc_update_status";
     fn update_get_field(field: u64, mut out: [u8]) -> u64 = "oxc_update_get_field";
@@ -115,6 +119,25 @@ pub fn get_logo_path() -> str needs { NativeHost } {
 pub fn open_external_url(url: str) -> bool needs { NativeHost } {
     let b = std.bytes.of_str(url)
     NativeHost.open_url(b.view_of()) != 0u64
+}
+
+pub fn init_diagnostics() needs { NativeHost } {
+    let _ = NativeHost.diag_init()
+}
+
+pub fn log_diag(msg: str) needs { NativeHost } {
+    let b = std.bytes.of_str(msg)
+    let _ = NativeHost.diag_write(b.view_of())
+}
+
+pub fn read_diag_report() -> str needs { NativeHost } {
+    let cap: u64 = 65536u64
+    let b = Vec.filled<u8>(cap, 0u8)
+    let n = {
+        let s = b.items.slice_mut(0u64, cap)
+        NativeHost.diag_report(mut s)
+    }
+    bytes_to_str(b, n)
 }
 
 pub fn copy_to_clipboard(text: str) -> bool needs { NativeHost } {

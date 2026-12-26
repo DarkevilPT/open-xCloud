@@ -72,6 +72,13 @@ void oxc_auth_get_preferred_region(char *out, size_t cap);
 /* Catalog working host shared with live streamer */
 bool oxc_catalog_get_working_host(char *out, size_t cap);
 
+/* Diagnostics log shared with Blood UI */
+void oxc_diag_init(void);
+void oxc_diag_log(const char *fmt, ...);
+uint64_t oxc_diag_write(const uint8_t *msg, uint64_t len);
+uint64_t oxc_diag_report(uint8_t *out, uint64_t cap);
+void oxc_stream_diag_snapshot(char *out, size_t cap);
+
 /* Entitlement persistence shared with live streamer */
 void oxc_entitlement_record(const char *product_id, const char *title_id, bool owned);
 

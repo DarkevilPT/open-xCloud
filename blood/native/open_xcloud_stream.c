@@ -404,11 +404,19 @@ static OxcStreamCtx *g_stream = NULL;
 static uint64_t g_stream_seq_gen = 0;
 
 static void oxc_stream_set_state(OxcStreamCtx *c, int st, const char *msg, const char *err) {
+    char old_msg[128];
     pthread_mutex_lock(&c->mu);
+    snprintf(old_msg, sizeof(old_msg), "%s", c->status_msg);
     c->status = st;
     if (msg) snprintf(c->status_msg, sizeof(c->status_msg), "%s", msg);
     if (err) snprintf(c->error_msg, sizeof(c->error_msg), "%s", err);
     pthread_mutex_unlock(&c->mu);
+    if (msg && (strcmp(old_msg, msg) != 0 || err)) {
+        oxc_diag_log("stream[%d]: %s%s%s", st, msg,
+                     err ? " | " : "", err ? err : "");
+    } else if (err) {
+        oxc_diag_log("stream[%d] error: %s", st, err);
+    }
 }
 
 static bool oxc_stream_is_cancelled(OxcStreamCtx *c) {
@@ -530,6 +538,8 @@ static void oxc_transmit_gamepad_now(OxcStreamCtx *c) {
 }
 
 static void RTC_API oxc_on_message_open(int id, void *ptr) {
+    (void)id; (void)ptr;
+    oxc_diag_log("stream: datachannel message open");
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
     if (!c || oxc_stream_is_cancelled(c)) return;
     char uuid[40], hs[256];
@@ -558,6 +568,8 @@ static void RTC_API oxc_on_message_rx(int id, const char *message, int size, voi
 }
 
 static void RTC_API oxc_on_control_open(int id, void *ptr) {
+    (void)id; (void)ptr;
+    oxc_diag_log("stream: datachannel control open");
     (void)id;
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
     if (!c || oxc_stream_is_cancelled(c)) return;
@@ -568,6 +580,8 @@ static void RTC_API oxc_on_control_open(int id, void *ptr) {
 }
 
 static void RTC_API oxc_on_input_open(int id, void *ptr) {
+    (void)id; (void)ptr;
+    oxc_diag_log("stream: datachannel input open");
     (void)id;
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
     if (!c || oxc_stream_is_cancelled(c)) return;
@@ -693,6 +707,7 @@ static void oxc_decode_h264_au(OxcStreamCtx *c) {
         pthread_mutex_unlock(&c->frame_mu);
 
         if (c->status != OXC_ST_STREAMING) {
+            oxc_diag_log("stream: first video frame %ux%u", c->src_w, c->src_h);
             oxc_stream_set_state(c, OXC_ST_STREAMING, "Streaming", NULL);
         }
     }
@@ -852,6 +867,7 @@ static void RTC_API oxc_on_gathering_state(int pc, rtcGatheringState state, void
 static void RTC_API oxc_on_pc_state(int pc, rtcState state, void *ptr) {
     (void)pc;
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
+    oxc_diag_log("stream: pc state=%d", (int)state);
     if (!c || oxc_stream_is_cancelled(c)) return;
     if (state == RTC_CONNECTED) {
         pthread_mutex_lock(&c->mu);
@@ -1287,6 +1303,73 @@ static void oxc_munge_sdp_bitrate(const char *in_sdp, int bitrate_kbps, char *ou
  * Main Stream Lifecycle Worker Thread
  * ------------------------------------------------------------------------- */
 
+static void oxc_session_track_path(char *out, size_t cap) {
+    out[0] = '\0';
+    char dir[512] = "";
+    if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", dir, sizeof(dir))) return;
+    snprintf(out, cap, "%s/active_sessions.txt", dir);
+}
+
+static void oxc_session_track_append(const char *host, const char *path) {
+    char fpath[640];
+    oxc_session_track_path(fpath, sizeof(fpath));
+    if (!fpath[0] || !host || !path || !host[0] || !path[0]) return;
+    FILE *f = fopen(fpath, "a");
+    if (!f) return;
+    fprintf(f, "%s %s\n", host, path);
+    fclose(f);
+}
+
+static void oxc_session_track_clear(void) {
+    char fpath[640];
+    oxc_session_track_path(fpath, sizeof(fpath));
+    if (!fpath[0]) return;
+    FILE *f = fopen(fpath, "w");
+    if (f) fclose(f);
+}
+
+/* Delete sessions left behind by a previous crash so they do not hold the cloud slot
+   and block new launches behind "WaitingForResources". */
+static void oxc_session_cleanup_stale(OxcStreamCtx *c) {
+    char fpath[640];
+    oxc_session_track_path(fpath, sizeof(fpath));
+    if (!fpath[0] || access(fpath, R_OK) != 0) return;
+    size_t rlen = 0;
+    uint8_t *raw = oxc_read_entire_file(fpath, &rlen);
+    if (!raw) return;
+    char saved_host[160];
+    snprintf(saved_host, sizeof(saved_host), "%s", c->host);
+    const char *p = (const char *)raw;
+    const char *end = p + rlen;
+    while (p < end) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        size_t ll = nl ? (size_t)(nl - p) : (size_t)(end - p);
+        char line[300];
+        if (ll >= sizeof(line)) ll = sizeof(line) - 1;
+        memcpy(line, p, ll);
+        line[ll] = '\0';
+        char *sp = strchr(line, ' ');
+        if (sp) {
+            *sp = '\0';
+            char *sess = sp + 1;
+            while (*sess == '/') sess++;
+            if (line[0] && sess[0]) {
+                snprintf(c->host, sizeof(c->host), "%s", line);
+                OxcBuf del;
+                long dc = 0;
+                oxc_gssv_http(c, "DELETE", sess, NULL, NULL, false, &del, &dc);
+                free(del.data);
+                oxc_diag_log("stream: cleaned stale session %s on %s (http=%ld)", sess, line, dc);
+            }
+        }
+        if (!nl) break;
+        p = nl + 1;
+    }
+    free(raw);
+    snprintf(c->host, sizeof(c->host), "%s", saved_host);
+    oxc_session_track_clear();
+}
+
 static void oxc_stream_cleanup_resources(OxcStreamCtx *c) {
     atomic_store(&c->cancel, true);
 
@@ -1302,6 +1385,7 @@ static void oxc_stream_cleanup_resources(OxcStreamCtx *c) {
         oxc_gssv_http(c, "DELETE", c->session_path, NULL, NULL, false, &dummy, &code);
         free(dummy.data);
     }
+    oxc_session_track_clear();
 
     if (c->dc_chat > 0) { rtcDeleteDataChannel(c->dc_chat); c->dc_chat = 0; }
     if (c->dc_control > 0) { rtcDeleteDataChannel(c->dc_control); c->dc_control = 0; }
@@ -1355,6 +1439,8 @@ static void *oxc_stream_worker(void *arg) {
         oxc_stream_set_state(c, OXC_ST_REQUESTING, "Refreshing Xbox Cloud session token...", NULL);
         oxc_auth_refresh_gs_token(c->host, sizeof(c->host), c->gs_token, sizeof(c->gs_token));
     }
+
+    oxc_session_cleanup_stale(c);
 
     char fallback_host[160];
     snprintf(fallback_host, sizeof(fallback_host), "%s", c->host);
@@ -1416,9 +1502,12 @@ static void *oxc_stream_worker(void *arg) {
         c->session_path[0] = '\0';
 
         oxc_stream_set_state(c, OXC_ST_REQUESTING, "Requesting Xbox Cloud console...", NULL);
+        oxc_diag_log("stream: POST play host=%s titleId=%s locale=%s res=%dx%d fps=%d bitrate=%d",
+                     c->host, c->title_id, c->locale, c->req_w, c->req_h, c->req_fps, c->req_bitrate_kbps);
         OxcBuf play_resp;
         long code = 0;
         bool play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, device_hdr, true, &play_resp, &code);
+        oxc_diag_log("stream: POST play host=%s ok=%d http=%ld", c->host, play_ok ? 1 : 0, code);
         if (!play_ok || !play_resp.data) {
             if (play_resp.data && play_resp.len > 0) {
                 char msg[192] = "";
@@ -1454,6 +1543,7 @@ static void *oxc_stream_worker(void *arg) {
             snprintf(last_err, sizeof(last_err), "Server returned no sessionPath from %s", c->host);
             continue;
         }
+        oxc_session_track_append(c->host, c->session_path);
 
         /* 3. Poll /state until Provisioned (handling WaitingForResources & ReadyToConnect MSAL LPT) */
         oxc_stream_set_state(c, OXC_ST_PROVISION, "Provisioning cloud console...", NULL);
@@ -1500,6 +1590,7 @@ static void *oxc_stream_worker(void *arg) {
                             OxcBuf cr;
                             long cc = 0;
                             oxc_gssv_http(c, "POST", connect_path, conn_body, NULL, true, &cr, &cc);
+                            oxc_diag_log("stream: POST connect http=%ld", cc);
                             free(cr.data);
                         }
                         free(esc_lpt);
@@ -1566,6 +1657,7 @@ static void *oxc_stream_worker(void *arg) {
         if (!retry_this) {
             snprintf(last_err, sizeof(last_err), "Timed out waiting for cloud console on %s.", c->host);
         }
+        oxc_diag_log("stream: giving up host=%s (%s), trying next host", c->host, last_err);
         /* Drop the session that never got hardware before trying the next host. */
         if (c->session_path[0]) {
             OxcBuf del;
@@ -1573,6 +1665,7 @@ static void *oxc_stream_worker(void *arg) {
             oxc_gssv_http(c, "DELETE", c->session_path, NULL, NULL, false, &del, &dc);
             free(del.data);
             c->session_path[0] = '\0';
+            oxc_session_track_clear();
         }
     }
 
@@ -1752,7 +1845,9 @@ static void *oxc_stream_worker(void *arg) {
     snprintf(sdp_path, sizeof(sdp_path), "%s/sdp", c->session_path);
     OxcBuf post_sdp;
     long sc = 0;
+    oxc_diag_log("stream: POST /sdp offer_bytes=%zu host=%s", strlen(sdp_body), c->host);
     bool sdp_posted = oxc_gssv_http(c, "POST", sdp_path, sdp_body, NULL, true, &post_sdp, &sc);
+    oxc_diag_log("stream: POST /sdp ok=%d http=%ld", sdp_posted ? 1 : 0, sc);
     free(sdp_body);
     if (!sdp_posted) {
         char api_msg[200] = "";
@@ -1778,7 +1873,9 @@ static void *oxc_stream_worker(void *arg) {
     OxcBuf ans_resp;
     memset(&ans_resp, 0, sizeof(ans_resp));
     long ans_code = 0;
-    if (!oxc_gssv_poll_200(c, sdp_path, 60, 45000.0, "Waiting for Xbox Cloud SDP answer", &ans_code, &ans_resp)) {
+    bool sdp_polled = oxc_gssv_poll_200(c, sdp_path, 60, 45000.0, "Waiting for Xbox Cloud SDP answer", &ans_code, &ans_resp);
+    oxc_diag_log("stream: poll /sdp ok=%d http=%ld body=%zu", sdp_polled ? 1 : 0, ans_code, ans_resp.len);
+    if (!sdp_polled) {
         char api_msg[200] = "";
         if (ans_resp.data && ans_resp.len > 0) {
             oxc_json_find_string_in_span((const char *)ans_resp.data,
@@ -1814,7 +1911,9 @@ static void *oxc_stream_worker(void *arg) {
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
-    if (rtcSetRemoteDescription(c->pc, ans_sdp, "answer") < 0) {
+    int srd = rtcSetRemoteDescription(c->pc, ans_sdp, "answer");
+    oxc_diag_log("stream: setRemoteDescription result=%d answer_bytes=%zu", srd, strlen(ans_sdp));
+    if (srd < 0) {
         free(ans_sdp);
         oxc_stream_set_state(c, OXC_ST_ERROR, "SDP answer invalid", "Could not apply Xbox Cloud SDP answer.");
         oxc_stream_cleanup_resources(c);
@@ -1854,12 +1953,18 @@ static void *oxc_stream_worker(void *arg) {
     snprintf(ice_body, sizeof(ice_body),
         "{\"messageType\":\"iceCandidate\",\"candidate\":\"%s\"}", esc_inner);
 
+    oxc_diag_log("stream: local candidates=%d gathering_done=%d first_len=%zu", c->local_cand_count, c->gathering_done ? 1 : 0, strlen(cand_str));
     OxcBuf post_ice;
-    oxc_gssv_http(c, "POST", ice_path, ice_body, NULL, false, &post_ice, &sc);
+    long ic = 0;
+    oxc_gssv_http(c, "POST", ice_path, ice_body, NULL, false, &post_ice, &ic);
+    oxc_diag_log("stream: POST /ice http=%ld", ic);
     free(post_ice.data);
 
     OxcBuf rem_ice;
-    if (oxc_gssv_poll_200(c, ice_path, 35, 25000.0, "Waiting for remote ICE candidates", NULL, &rem_ice)) {
+    long ice_code = 0;
+    bool ice_ok = oxc_gssv_poll_200(c, ice_path, 35, 25000.0, "Waiting for remote ICE candidates", &ice_code, &rem_ice);
+    oxc_diag_log("stream: poll /ice ok=%d http=%ld body=%zu", ice_ok ? 1 : 0, ice_code, rem_ice.len);
+    if (ice_ok) {
         char *ice_arr = (char *)calloc(1, 32768);
         if (ice_arr && oxc_json_find_string_in_span((const char *)rem_ice.data,
                                                     (const char *)rem_ice.data + rem_ice.len,
@@ -2004,6 +2109,30 @@ uint64_t oxc_stream_start(
     atomic_store(&c->active, false);
     oxc_stream_stop();
     return 0u;
+}
+
+void oxc_stream_diag_snapshot(char *out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    pthread_mutex_lock(&g_stream_mu);
+    OxcStreamCtx *c = g_stream;
+    if (!c) {
+        snprintf(out, cap, "stream=(none)");
+        pthread_mutex_unlock(&g_stream_mu);
+        return;
+    }
+    pthread_mutex_lock(&c->mu);
+    snprintf(out, cap,
+        "stream=status:%d title:%s titleId:%s product:%s host:%s session:%s msg:%s error:%s stats:%s codec:%s",
+        c->status,
+        c->title_id, c->title_id, c->product_id,
+        c->host[0] ? c->host : "-",
+        c->session_path[0] ? c->session_path : "-",
+        c->status_msg, c->error_msg[0] ? c->error_msg : "-",
+        c->stats_str[0] ? c->stats_str : "-",
+        c->codec_str[0] ? c->codec_str : "-");
+    pthread_mutex_unlock(&c->mu);
+    pthread_mutex_unlock(&g_stream_mu);
 }
 
 uint64_t oxc_stream_status(void) {

@@ -13,7 +13,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <execinfo.h>
+#include <signal.h>
+#include <stdarg.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
@@ -2138,6 +2142,225 @@ uint64_t oxc_auth_take_avatar(uint8_t *dst, uint64_t dst_cap) {
     return copied;
 }
 
+/* Catalog state (defined below) is reported by the diagnostics snapshot. */
+static pthread_mutex_t g_cat_mu;
+static int g_cat_status;
+static int g_cat_count;
+static int g_cat_account_count;
+static int g_cat_loaded_covers;
+static int g_cat_staged_covers;
+static uint64_t g_cat_generation;
+static char g_cat_working_host[160];
+static char g_cat_market[16];
+static char g_cat_lang[16];
+uint64_t oxc_catalog_start(const uint8_t *market, uint64_t market_len, const uint8_t *lang, uint64_t lang_len);
+
+/* -------------------------------------------------------------------------
+ * Persistent Diagnostics Log (mirrors the Android Diagnostics screen)
+ * ------------------------------------------------------------------------- */
+
+static pthread_mutex_t g_diag_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_diag_fd = -1;
+static char g_diag_path[640] = "";
+static bool g_diag_crash_installed = false;
+
+static void oxc_diag_stamp(char *out, size_t cap) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    struct tm tmv;
+    localtime_r(&tv.tv_sec, &tmv);
+    snprintf(out, cap, "%02d:%02d:%02d.%03d", tmv.tm_hour, tmv.tm_min, tmv.tm_sec, (int)(tv.tv_usec / 1000));
+}
+
+static void oxc_diag_open_locked(void) {
+    if (g_diag_fd >= 0) return;
+    char dir[512] = "";
+    if (!oxc_get_home_sub("XDG_CONFIG_HOME", ".config", "open-xcloud", dir, sizeof(dir))) return;
+    snprintf(g_diag_path, sizeof(g_diag_path), "%s/diagnostics.log", dir);
+    g_diag_fd = open(g_diag_path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+}
+
+static void oxc_diag_crash_handler(int sig, siginfo_t *info, void *uctx) {
+    (void)uctx;
+    char line[256];
+    char stamp[32];
+    oxc_diag_stamp(stamp, sizeof(stamp));
+    int n = snprintf(line, sizeof(line), "%s  === CRASH signal=%d addr=%p ===\n", stamp, sig, info ? info->si_addr : NULL);
+    int fd = g_diag_fd >= 0 ? g_diag_fd : 2;
+    if (n > 0) {
+        ssize_t wr = write(fd, line, (size_t)n);
+        (void)wr;
+    }
+    void *bt[24];
+    int bn = backtrace(bt, 24);
+    backtrace_symbols_fd(bt, bn, fd);
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+void oxc_diag_log(const char *fmt, ...) {
+    char msg[480];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+    char stamp[32];
+    oxc_diag_stamp(stamp, sizeof(stamp));
+    char line[540];
+    int n = snprintf(line, sizeof(line), "%s  %s\n", stamp, msg);
+    if (n <= 0) return;
+    if (n > (int)sizeof(line) - 1) n = (int)sizeof(line) - 1;
+    pthread_mutex_lock(&g_diag_mu);
+    oxc_diag_open_locked();
+    if (g_diag_fd >= 0) {
+        ssize_t wr = write(g_diag_fd, line, (size_t)n);
+        (void)wr;
+    }
+    pthread_mutex_unlock(&g_diag_mu);
+    ssize_t wr2 = write(STDERR_FILENO, "[oxc] ", 6);
+    ssize_t wr3 = write(STDERR_FILENO, line, (size_t)n);
+    (void)wr2; (void)wr3;
+}
+
+void oxc_diag_init(void) {
+    pthread_mutex_lock(&g_diag_mu);
+    oxc_diag_open_locked();
+    if (g_diag_fd >= 0) {
+        struct stat st;
+        if (fstat(g_diag_fd, &st) == 0 && st.st_size > 512 * 1024) {
+            close(g_diag_fd);
+            g_diag_fd = -1;
+            size_t rlen = 0;
+            uint8_t *raw = oxc_read_entire_file(g_diag_path, &rlen);
+            FILE *f = fopen(g_diag_path, "wb");
+            if (f) {
+                if (raw && rlen > 256 * 1024) fwrite(raw + (rlen - 256 * 1024), 1, 256 * 1024, f);
+                else if (raw) fwrite(raw, 1, rlen, f);
+                fclose(f);
+            }
+            free(raw);
+            g_diag_fd = open(g_diag_path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        }
+    }
+    if (!g_diag_crash_installed) {
+        g_diag_crash_installed = true;
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_sigaction = oxc_diag_crash_handler;
+        sa.sa_flags = SA_SIGINFO;
+        sigemptyset(&sa.sa_mask);
+        sigaction(SIGSEGV, &sa, NULL);
+        sigaction(SIGBUS, &sa, NULL);
+        sigaction(SIGABRT, &sa, NULL);
+        sigaction(SIGFPE, &sa, NULL);
+        sigaction(SIGILL, &sa, NULL);
+    }
+    pthread_mutex_unlock(&g_diag_mu);
+    oxc_diag_log("=== app session start ===");
+}
+
+uint64_t oxc_diag_write(const uint8_t *msg, uint64_t len) {
+    if (!msg || len == 0) return 0;
+    char tmp[480];
+    size_t n = len < sizeof(tmp) - 1 ? (size_t)len : sizeof(tmp) - 1;
+    memcpy(tmp, msg, n);
+    tmp[n] = '\0';
+    oxc_diag_log("%s", tmp);
+    return 1u;
+}
+
+static void oxc_diag_append(char *buf, size_t cap, size_t *o, const char *fmt, ...) {
+    if (*o >= cap) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(buf + *o, cap + 1 - *o, fmt, ap);
+    va_end(ap);
+    if (n > 0) *o += (size_t)n;
+    if (*o > cap) *o = cap;
+}
+
+uint64_t oxc_diag_report(uint8_t *out, uint64_t cap) {
+    if (!out || cap < 128) return 0;
+    char *buf = (char *)malloc((size_t)cap + 1);
+    if (!buf) return 0;
+    size_t lim = (size_t)cap;
+    size_t o = 0;
+
+    time_t now = time(NULL);
+    struct tm tmv;
+    localtime_r(&now, &tmv);
+    char when[64];
+    strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &tmv);
+
+    pthread_mutex_lock(&g_auth_mu);
+    int astatus = g_auth_status;
+    char ahost[160], aregion[64], agamertag[96], aerr[256];
+    snprintf(ahost, sizeof(ahost), "%s", g_auth_host);
+    snprintf(aregion, sizeof(aregion), "%s", g_auth_region_name);
+    snprintf(agamertag, sizeof(agamertag), "%s", g_auth_gamertag);
+    snprintf(aerr, sizeof(aerr), "%s", g_auth_error);
+    pthread_mutex_unlock(&g_auth_mu);
+
+    pthread_mutex_lock(&g_cat_mu);
+    int cstatus = g_cat_status;
+    int ccount = g_cat_count;
+    int account_n = g_cat_account_count;
+    int covers_loaded = g_cat_loaded_covers;
+    int staged = g_cat_staged_covers;
+    uint64_t cgen = g_cat_generation;
+    char chost[160];
+    snprintf(chost, sizeof(chost), "%s", g_cat_working_host);
+    pthread_mutex_unlock(&g_cat_mu);
+
+    char stream_line[768] = "(no stream)";
+    oxc_stream_diag_snapshot(stream_line, sizeof(stream_line));
+
+    oxc_diag_append(buf, lim, &o, "open-xCloud Linux diagnostics\n");
+    oxc_diag_append(buf, lim, &o, "time=%s\n", when);
+    oxc_diag_append(buf, lim, &o, "auth=status:%d host:%s region:%s gamertag:%s error:%s\n",
+                    astatus, ahost[0] ? ahost : "-", aregion[0] ? aregion : "-",
+                    agamertag[0] ? agamertag : "-", aerr[0] ? aerr : "-");
+    oxc_diag_append(buf, lim, &o, "catalog=status:%d titles:%d account:%d covers:%d staged:%d gen:%llu host:%s\n",
+                    cstatus, ccount, account_n, covers_loaded, staged, (unsigned long long)cgen,
+                    chost[0] ? chost : "-");
+    oxc_diag_append(buf, lim, &o, "%s\n", stream_line);
+    oxc_diag_append(buf, lim, &o, "logfile=%s\n", g_diag_path[0] ? g_diag_path : "-");
+    oxc_diag_append(buf, lim, &o, "events (newest last):\n");
+
+    pthread_mutex_lock(&g_diag_mu);
+    oxc_diag_open_locked();
+    char path_copy[640];
+    snprintf(path_copy, sizeof(path_copy), "%s", g_diag_path);
+    pthread_mutex_unlock(&g_diag_mu);
+
+    if (path_copy[0]) {
+        size_t rlen = 0;
+        uint8_t *raw = oxc_read_entire_file(path_copy, &rlen);
+        if (raw && rlen > 0) {
+            size_t start = 0;
+            size_t want = 48 * 1024;
+            if (rlen > want) start = rlen - want;
+            /* begin at a full line */
+            while (start < rlen && raw[start] != '\n') start++;
+            if (start < rlen) start++;
+            size_t remain_cap = lim > o ? lim - o : 0;
+            if (remain_cap > 1) {
+                size_t n = rlen - start;
+                if (n > remain_cap - 1) n = remain_cap - 1;
+                memcpy(buf + o, raw + start, n);
+                o += n;
+            }
+        }
+        free(raw);
+    }
+
+    if (o >= lim) o = lim;
+    buf[o] = '\0';
+    memcpy(out, buf, o);
+    free(buf);
+    return (uint64_t)o;
+}
+
 /* -------------------------------------------------------------------------
  * Account-Synced Xbox Cloud Gaming Catalog + Priority Parallel Cover Worker
  * ------------------------------------------------------------------------- */
@@ -2176,6 +2399,7 @@ static char g_cat_lang[16] = "en-US";
 static char g_cat_working_host[160] = "";
 static OxcLiveTitle g_cat_titles[OXC_MAX_TITLES];
 static bool g_cat_worker_running = false;
+static bool g_cat_refresh_pending = false;
 static bool g_cat_cover_threads_started = false;
 static int g_cat_prio_seq = 1;
 
@@ -2538,6 +2762,8 @@ static void oxc_ensure_cover_pool_locked(void) {
     }
 }
 
+static void oxc_catalog_restart_if_pending(void);
+
 static void *oxc_catalog_worker(void *arg) {
     (void)arg;
     char market[16], lang[16];
@@ -2545,6 +2771,7 @@ static void *oxc_catalog_worker(void *arg) {
     snprintf(market, sizeof(market), "%s", g_cat_market);
     snprintf(lang, sizeof(lang), "%s", g_cat_lang);
     pthread_mutex_unlock(&g_cat_mu);
+    oxc_diag_log("catalog: start market=%s lang=%s", market, lang);
 
     OxcLiveTitle *parsed = (OxcLiveTitle *)calloc(OXC_MAX_TITLES, sizeof(OxcLiveTitle));
     if (!parsed) {
@@ -2552,6 +2779,7 @@ static void *oxc_catalog_worker(void *arg) {
         g_cat_status = 3;
         g_cat_worker_running = false;
         pthread_mutex_unlock(&g_cat_mu);
+        oxc_catalog_restart_if_pending();
         return NULL;
     }
     int count = 0;
@@ -2605,10 +2833,12 @@ static void *oxc_catalog_worker(void *arg) {
         free(sigl.data);
 
         /* Hydrate in 50-product batches */
+        oxc_diag_log("catalog: public sigl ids=%d", n_pids);
         for (int s = 0; s < n_pids; s += 50) {
             int bn = (n_pids - s > 50) ? 50 : (n_pids - s);
             oxc_hydrate_batch((const char (*)[32])pids, s, bn, market, lang, true, parsed, &count);
         }
+        oxc_diag_log("catalog: public hydrated=%d", count);
     } else if (got_sigl) {
         free(sigl.data);
     }
@@ -2734,11 +2964,14 @@ static void *oxc_catalog_worker(void *arg) {
                 snprintf(g_cat_working_host, sizeof(g_cat_working_host), "%s", working_host);
                 pthread_mutex_unlock(&g_cat_mu);
             }
+            oxc_diag_log("catalog: account sync mru=%d all=%d host=%s total=%d",
+                         mru_n, acc_n, working_host[0] ? working_host : "-", count);
         }
         free(mru_list);
         free(acc_list);
     } else {
         /* Signed out: no account library ownership */
+        oxc_diag_log("catalog: signed out, public only titles=%d", count);
         for (int i = 0; i < count; i++) {
             parsed[i].owned = false;
         }
@@ -2752,6 +2985,8 @@ static void *oxc_catalog_worker(void *arg) {
         g_cat_status = 3;
         g_cat_worker_running = false;
         pthread_mutex_unlock(&g_cat_mu);
+        oxc_diag_log("catalog: finished with 0 titles");
+        oxc_catalog_restart_if_pending();
         return NULL;
     }
 
@@ -2796,8 +3031,32 @@ static void *oxc_catalog_worker(void *arg) {
     g_cat_worker_running = false;
     oxc_ensure_cover_pool_locked();
     pthread_mutex_unlock(&g_cat_mu);
+    oxc_diag_log("catalog: applied titles=%d account=%d gen=%llu kept_covers=%d",
+                 count, account_titles_n, (unsigned long long)g_cat_generation, kept_staged);
     free(parsed);
+    oxc_catalog_restart_if_pending();
     return NULL;
+}
+
+static void oxc_catalog_restart_if_pending(void) {
+    pthread_mutex_lock(&g_cat_mu);
+    bool again = g_cat_refresh_pending;
+    g_cat_refresh_pending = false;
+    uint8_t m[16], l[16];
+    size_t ml = 0, ll = 0;
+    if (again) {
+        ml = strlen(g_cat_market);
+        if (ml > sizeof(m)) ml = sizeof(m);
+        memcpy(m, g_cat_market, ml);
+        ll = strlen(g_cat_lang);
+        if (ll > sizeof(l)) ll = sizeof(l);
+        memcpy(l, g_cat_lang, ll);
+    }
+    pthread_mutex_unlock(&g_cat_mu);
+    if (again) {
+        oxc_diag_log("catalog: applying pending refresh");
+        oxc_catalog_start(m, ml, l, ll);
+    }
 }
 
 bool oxc_catalog_get_working_host(char *out, size_t cap) {
@@ -2811,7 +3070,9 @@ bool oxc_catalog_get_working_host(char *out, size_t cap) {
 uint64_t oxc_catalog_start(const uint8_t *market, uint64_t market_len, const uint8_t *lang, uint64_t lang_len) {
     pthread_mutex_lock(&g_cat_mu);
     if (g_cat_worker_running) {
+        g_cat_refresh_pending = true;
         pthread_mutex_unlock(&g_cat_mu);
+        oxc_diag_log("catalog: start requested while busy, queued refresh");
         return 1u;
     }
     if (market && market_len > 0 && market_len < sizeof(g_cat_market)) {
