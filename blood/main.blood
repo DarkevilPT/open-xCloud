@@ -2,7 +2,7 @@ namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
 pub const APP_VERSION: str = "0.15.12"
-pub const MAX_GPU_COVERS: u64 = 400u64
+pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
 pub enum Overlay {
@@ -1727,6 +1727,17 @@ fn evict_one_cover_slot(mut s: AppState, keep_idx: u64) -> ui.ImageId needs { ui
     ui.ImageId.none()
 }
 
+fn upload_rgba_or_evict(mut s: AppState, existing: ui.ImageId, rgba: [u8], w: u64, h: u64) -> ui.ImageId needs { ui.WindowHost } {
+    let img = upload_rgba_to_host(s.host_handle, existing, rgba, w, h)
+    if img.is_none() && existing.is_none() {
+        let recycled = evict_one_cover_slot(mut s, s.games.len())
+        if !recycled.is_none() {
+            img = upload_rgba_to_host(s.host_handle, recycled, rgba, w, h)
+        }
+    }
+    img
+}
+
 fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
     // 1. Live Xbox Cloud Gaming Stream (highest priority when streaming)
     if s.stream_active {
@@ -1751,7 +1762,7 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
                 let need = dims[0] * dims[1] * 4u64
                 if need <= s.stream_frame_buf.len() {
                     let frame_slice = s.stream_frame_buf.slice(0u64, need)
-                    s.stream_image = upload_rgba_to_host(s.host_handle, s.stream_image, frame_slice, dims[0], dims[1])
+                    s.stream_image = upload_rgba_or_evict(mut s, s.stream_image, frame_slice, dims[0], dims[1])
                     s.stream_frame_w = dims[0]
                     s.stream_frame_h = dims[1]
                     s.stream_last_seq = got_seq
@@ -2269,7 +2280,7 @@ pub fn main() -> u8 {
                             if qr_ok && dims[0] > 0u64 && dims[1] > 0u64 {
                                 let need = dims[0] * dims[1] * 4u64
                                 if need <= 360000u64 {
-                                    s.diag_qr_image = upload_rgba_to_host(s.host_handle, s.diag_qr_image, qr_buf.view_of(), dims[0], dims[1])
+                                    s.diag_qr_image = upload_rgba_or_evict(mut s, s.diag_qr_image, qr_buf.view_of(), dims[0], dims[1])
                                     s.diag_qr_w = dims[0]
                                     s.diag_qr_h = dims[1]
                                 }

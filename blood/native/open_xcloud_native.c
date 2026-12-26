@@ -2465,12 +2465,25 @@ uint64_t oxc_diag_qr_fetch(
     char enc[1024];
     oxc_url_encode(url_z, enc, sizeof(enc));
     char qr_url[1400];
+    OxcBuf dl;
+    bool fetched = false;
     snprintf(qr_url, sizeof(qr_url),
         "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&format=png&data=%s", enc);
-    OxcBuf dl;
-    if (!oxc_curl_request(qr_url, NULL, NULL, 2 * 1024 * 1024, 15L, &dl, NULL)) {
+    if (oxc_curl_request(qr_url, NULL, NULL, 2 * 1024 * 1024, 10L, &dl, NULL) && dl.data && dl.len > 0) {
+        fetched = true;
+    } else {
         free(dl.data);
-        return 0u;
+        memset(&dl, 0, sizeof(dl));
+    }
+    if (!fetched) {
+        snprintf(qr_url, sizeof(qr_url),
+            "https://quickchart.io/qr?size=300&margin=2&text=%s", enc);
+        if (oxc_curl_request(qr_url, NULL, NULL, 2 * 1024 * 1024, 10L, &dl, NULL) && dl.data && dl.len > 0) {
+            fetched = true;
+        } else {
+            free(dl.data);
+            return 0u;
+        }
     }
     uint32_t w = 0, h = 0;
     uint8_t *rgba = oxc_decode_png_bytes(dl.data, dl.len, &w, &h);
