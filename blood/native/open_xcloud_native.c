@@ -2143,8 +2143,8 @@ uint64_t oxc_auth_take_avatar(uint8_t *dst, uint64_t dst_cap) {
  * ------------------------------------------------------------------------- */
 
 #define OXC_MAX_TITLES 512
-#define OXC_COVER_WORKERS 6
-#define OXC_MAX_STAGED_COVERS 20
+#define OXC_COVER_WORKERS 12
+#define OXC_MAX_STAGED_COVERS 64
 
 typedef struct {
     char product_id[32];
@@ -2405,52 +2405,77 @@ static bool oxc_fetch_cover_for_slot(int idx, const char *cache_dir) {
     oxc_sanitize_id(pid, safe_pid, sizeof(safe_pid));
     char path[600];
     snprintf(path, sizeof(path), "%s/%s.img", cache_dir, safe_pid);
+    char rgba_path[640];
+    snprintf(rgba_path, sizeof(rgba_path), "%s/%s.rgba", cache_dir, safe_pid);
 
-    uint8_t *raw = NULL;
-    size_t rlen = 0;
-    if (access(path, R_OK) == 0) {
-        raw = oxc_read_entire_file(path, &rlen);
-    }
-    if (!raw) {
-        OxcBuf dl;
-        if (oxc_curl_request(url, NULL, NULL, 4 * 1024 * 1024, 10L, &dl, NULL)) {
-            raw = dl.data;
-            rlen = dl.len;
-            char tmp_path[640];
-            snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%d.%d", path, (int)getpid(), idx);
-            FILE *f = fopen(tmp_path, "wb");
-            if (f) {
-                fwrite(raw, 1, rlen, f);
-                fclose(f);
-                rename(tmp_path, path);
-            }
+    /* Fast path: pre-resized RGBA cache avoids re-decoding every launch. */
+    uint8_t *scaled = NULL;
+    if (access(rgba_path, R_OK) == 0) {
+        size_t rg_len = 0;
+        uint8_t *cached = oxc_read_entire_file(rgba_path, &rg_len);
+        if (cached && rg_len == OXC_COVER_SIZE) {
+            scaled = cached;
+        } else {
+            free(cached);
         }
     }
-    if (!raw) {
-        pthread_mutex_lock(&g_cat_mu);
-        if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
-        pthread_mutex_unlock(&g_cat_mu);
-        return false;
-    }
 
-    uint32_t sw = 0, sh = 0;
-    uint8_t *decoded = oxc_decode_jpeg_bytes(raw, rlen, &sw, &sh);
-    if (!decoded) decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
-    free(raw);
-    if (!decoded) {
-        pthread_mutex_lock(&g_cat_mu);
-        if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
-        pthread_mutex_unlock(&g_cat_mu);
-        return false;
-    }
-
-    uint8_t *scaled = (uint8_t *)malloc(OXC_COVER_SIZE);
     if (!scaled) {
+        uint8_t *raw = NULL;
+        size_t rlen = 0;
+        if (access(path, R_OK) == 0) {
+            raw = oxc_read_entire_file(path, &rlen);
+        }
+        if (!raw) {
+            OxcBuf dl;
+            if (oxc_curl_request(url, NULL, NULL, 4 * 1024 * 1024, 10L, &dl, NULL)) {
+                raw = dl.data;
+                rlen = dl.len;
+                char tmp_path[640];
+                snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%d.%d", path, (int)getpid(), idx);
+                FILE *f = fopen(tmp_path, "wb");
+                if (f) {
+                    fwrite(raw, 1, rlen, f);
+                    fclose(f);
+                    rename(tmp_path, path);
+                }
+            }
+        }
+        if (!raw) {
+            pthread_mutex_lock(&g_cat_mu);
+            if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
+            pthread_mutex_unlock(&g_cat_mu);
+            return false;
+        }
+
+        uint32_t sw = 0, sh = 0;
+        uint8_t *decoded = oxc_decode_jpeg_bytes(raw, rlen, &sw, &sh);
+        if (!decoded) decoded = oxc_decode_png_bytes(raw, rlen, &sw, &sh);
+        free(raw);
+        if (!decoded) {
+            pthread_mutex_lock(&g_cat_mu);
+            if (g_cat_generation == my_gen && idx < g_cat_count) g_cat_titles[idx].cover_state = 3;
+            pthread_mutex_unlock(&g_cat_mu);
+            return false;
+        }
+
+        scaled = (uint8_t *)malloc(OXC_COVER_SIZE);
+        if (!scaled) {
+            free(decoded);
+            return false;
+        }
+        oxc_resize_cover_rgba(decoded, sw, sh, scaled, OXC_COVER_W, OXC_COVER_H);
         free(decoded);
-        return false;
+
+        char tmp_rgba[680];
+        snprintf(tmp_rgba, sizeof(tmp_rgba), "%s.tmp.%d.%d", rgba_path, (int)getpid(), idx);
+        FILE *rf = fopen(tmp_rgba, "wb");
+        if (rf) {
+            fwrite(scaled, 1, OXC_COVER_SIZE, rf);
+            fclose(rf);
+            rename(tmp_rgba, rgba_path);
+        }
     }
-    oxc_resize_cover_rgba(decoded, sw, sh, scaled, OXC_COVER_W, OXC_COVER_H);
-    free(decoded);
 
     pthread_mutex_lock(&g_cat_mu);
     if (g_cat_generation == my_gen && idx < g_cat_count) {
@@ -2773,6 +2798,14 @@ static void *oxc_catalog_worker(void *arg) {
     pthread_mutex_unlock(&g_cat_mu);
     free(parsed);
     return NULL;
+}
+
+bool oxc_catalog_get_working_host(char *out, size_t cap) {
+    pthread_mutex_lock(&g_cat_mu);
+    bool ok = g_cat_working_host[0] != '\0';
+    if (ok && out && cap > 0) snprintf(out, cap, "%s", g_cat_working_host);
+    pthread_mutex_unlock(&g_cat_mu);
+    return ok;
 }
 
 uint64_t oxc_catalog_start(const uint8_t *market, uint64_t market_len, const uint8_t *lang, uint64_t lang_len) {

@@ -1360,10 +1360,14 @@ static void *oxc_stream_worker(void *arg) {
     snprintf(fallback_host, sizeof(fallback_host), "%s", c->host);
     if (c->pref_region[0] && strcmp(c->pref_region, "auto") != 0) {
         snprintf(c->host, sizeof(c->host), "%s.core.gssv-play-prod.xboxlive.com", c->pref_region);
+    } else {
+        char working_host[160] = "";
+        if (oxc_catalog_get_working_host(working_host, sizeof(working_host)) && working_host[0]) {
+            snprintf(c->host, sizeof(c->host), "%s", working_host);
+        }
     }
 
     /* 2. Start cloud session (POST /v5/sessions/cloud/play) */
-    oxc_stream_set_state(c, OXC_ST_REQUESTING, "Requesting Xbox Cloud console...", NULL);
     char device_hdr[1024];
     snprintf(device_hdr, sizeof(device_hdr),
         "X-MS-Device-Info: {\"appInfo\":{\"env\":{\"clientAppId\":\"Microsoft.GamingApp\","
@@ -1384,144 +1388,199 @@ static void *oxc_stream_worker(void *arg) {
         "\"serverId\":\"\",\"fallbackRegionNames\":[]}",
         c->title_id, c->locale[0] ? c->locale : "en-US");
 
-    OxcBuf play_resp;
-    long code = 0;
-    bool play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, device_hdr, true, &play_resp, &code);
-    if (!play_ok && strcmp(c->host, fallback_host) != 0) {
-        free(play_resp.data);
-        snprintf(c->host, sizeof(c->host), "%s", fallback_host);
-        play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, device_hdr, true, &play_resp, &code);
+    char host_try[4][160];
+    int n_try = 0;
+    snprintf(host_try[n_try++], 160, "%s", c->host);
+    if (fallback_host[0] && strcmp(fallback_host, c->host) != 0 && n_try < 4) {
+        snprintf(host_try[n_try++], 160, "%s", fallback_host);
     }
-
-    if (!play_ok || !play_resp.data) {
-        char err[256] = "";
-        if (play_resp.data && play_resp.len > 0) {
-            char msg[192] = "";
-            oxc_json_find_string_in_span((const char *)play_resp.data,
-                                         (const char *)play_resp.data + play_resp.len,
-                                         "message", msg, sizeof(msg));
-            if (strstr((const char *)play_resp.data, "NoEntitlement")) {
-                oxc_entitlement_record(c->product_id, c->title_id, false);
-                snprintf(err, sizeof(err), "Account does not have entitlement for this game (Game Pass or ownership required).");
-            } else if (msg[0]) {
-                snprintf(err, sizeof(err), "Cloud session rejected (HTTP %ld): %s", code, msg);
-            } else {
-                snprintf(err, sizeof(err), "Failed to start cloud session (HTTP %ld)", code);
-            }
-        } else {
-            snprintf(err, sizeof(err), "Could not reach Xbox Cloud server (HTTP %ld)", code);
+    const char *region_hosts[2] = {
+        "xgpuweb.gssv-play-prod.xboxlive.com",
+        "xgpuwebf2p.gssv-play-prod.xboxlive.com"
+    };
+    for (int ri = 0; ri < 2 && n_try < 4; ri++) {
+        bool dup = false;
+        for (int k = 0; k < n_try; k++) {
+            if (strcmp(host_try[k], region_hosts[ri]) == 0) { dup = true; break; }
         }
-        free(play_resp.data);
-        oxc_stream_set_state(c, OXC_ST_ERROR, "Session start failed", err);
-        atomic_store(&c->active, false);
-        return NULL;
+        if (!dup) snprintf(host_try[n_try++], 160, "%s", region_hosts[ri]);
     }
 
-    char raw_path[256] = "";
-    oxc_json_find_string_in_span((const char *)play_resp.data,
-                                 (const char *)play_resp.data + play_resp.len,
-                                 "sessionPath", raw_path, sizeof(raw_path));
-    free(play_resp.data);
-    const char *sp = raw_path;
-    while (*sp == '/') sp++;
-    snprintf(c->session_path, sizeof(c->session_path), "%s", sp);
-    if (!c->session_path[0]) {
-        oxc_stream_set_state(c, OXC_ST_ERROR, "Invalid session response", "Server returned no sessionPath.");
-        atomic_store(&c->active, false);
-        return NULL;
-    }
-
-    /* 3. Poll /state until Provisioned (handling WaitingForResources & ReadyToConnect MSAL LPT) */
-    oxc_stream_set_state(c, OXC_ST_PROVISION, "Provisioning cloud console...", NULL);
-    bool msal_sent = false;
     bool provisioned = false;
-    char state_path[300], connect_path[300];
-    snprintf(state_path, sizeof(state_path), "%s/state", c->session_path);
-    snprintf(connect_path, sizeof(connect_path), "%s/connect", c->session_path);
+    bool fatal = false;
+    char fatal_title[96] = "Session start failed";
+    char last_err[512] = "";
 
-    for (int poll_i = 0; poll_i < 600 && !oxc_stream_is_cancelled(c); poll_i++) {
-        OxcBuf st_resp;
-        long sc = 0;
-        if (oxc_gssv_http(c, "GET", state_path, NULL, NULL, true, &st_resp, &sc) && st_resp.data) {
-            const char *ss = (const char *)st_resp.data;
-            const char *se = ss + st_resp.len;
-            char st_str[64] = "";
-            oxc_json_find_string_in_span(ss, se, "state", st_str, sizeof(st_str));
+    for (int hi = 0; hi < n_try && !provisioned && !fatal && !oxc_stream_is_cancelled(c); hi++) {
+        snprintf(c->host, sizeof(c->host), "%s", host_try[hi]);
+        c->session_path[0] = '\0';
 
-            if (strcmp(st_str, "Provisioned") == 0) {
-                free(st_resp.data);
-                provisioned = true;
-                oxc_entitlement_record(c->product_id, c->title_id, true);
-                break;
-            } else if (strcmp(st_str, "ReadyToConnect") == 0) {
-                free(st_resp.data);
-                if (!msal_sent) {
-                    msal_sent = true;
-                    oxc_stream_set_state(c, OXC_ST_PROVISION, "Authorizing cloud session (MSAL connect)...", NULL);
-                    char *lpt = (char *)calloc(1, 4096);
-                    if (!lpt || !oxc_auth_fetch_msal_transfer_token(lpt, 4096)) {
-                        free(lpt);
-                        oxc_stream_set_state(c, OXC_ST_ERROR, "Authorization failed",
-                                             "Could not mint MSAL console transfer token.");
-                        oxc_stream_cleanup_resources(c);
-                        return NULL;
-                    }
-                    char *esc_lpt = (char *)malloc(8192);
-                    char *conn_body = (char *)malloc(8400);
-                    if (esc_lpt && conn_body) {
-                        oxc_json_escape(lpt, esc_lpt, 8192);
-                        snprintf(conn_body, 8400, "{\"userToken\":\"%s\"}", esc_lpt);
-                        OxcBuf cr;
-                        long cc = 0;
-                        oxc_gssv_http(c, "POST", connect_path, conn_body, NULL, false, &cr, &cc);
-                        free(cr.data);
-                    }
-                    free(esc_lpt);
-                    free(conn_body);
-                    free(lpt);
-                } else {
-                    oxc_stream_set_state(c, OXC_ST_PROVISION, "Finalizing cloud console...", NULL);
-                }
-            } else if (strcmp(st_str, "WaitingForResources") == 0) {
-                int64_t wait_s = 0;
-                oxc_json_find_int64_in_span(ss, se, "waitingTimes", &wait_s);
-                free(st_resp.data);
-                char qmsg[128];
-                if (wait_s > 0) snprintf(qmsg, sizeof(qmsg), "Waiting in Xbox Cloud queue (~%llds)...", (long long)wait_s);
-                else snprintf(qmsg, sizeof(qmsg), "Waiting for available Xbox Cloud hardware...");
-                oxc_stream_set_state(c, OXC_ST_PROVISION, qmsg, NULL);
-            } else if (strcmp(st_str, "Failed") == 0) {
-                char msg[200] = "";
-                oxc_json_find_string_in_span(ss, se, "message", msg, sizeof(msg));
-                if (strstr(ss, "NoEntitlement")) {
+        oxc_stream_set_state(c, OXC_ST_REQUESTING, "Requesting Xbox Cloud console...", NULL);
+        OxcBuf play_resp;
+        long code = 0;
+        bool play_ok = oxc_gssv_http(c, "POST", "v5/sessions/cloud/play", play_body, device_hdr, true, &play_resp, &code);
+        if (!play_ok || !play_resp.data) {
+            if (play_resp.data && play_resp.len > 0) {
+                char msg[192] = "";
+                oxc_json_find_string_in_span((const char *)play_resp.data,
+                                             (const char *)play_resp.data + play_resp.len,
+                                             "message", msg, sizeof(msg));
+                if (strstr((const char *)play_resp.data, "NoEntitlement")) {
                     oxc_entitlement_record(c->product_id, c->title_id, false);
-                    snprintf(msg, sizeof(msg), "Account does not have entitlement for this title.");
+                    snprintf(fatal_title, sizeof(fatal_title), "No entitlement");
+                    snprintf(last_err, sizeof(last_err), "Account does not have entitlement for this game (Game Pass or ownership required).");
+                    fatal = true;
+                } else if (msg[0]) {
+                    snprintf(last_err, sizeof(last_err), "Cloud session rejected on %s (HTTP %ld): %s", c->host, code, msg);
+                } else {
+                    snprintf(last_err, sizeof(last_err), "Failed to start cloud session on %s (HTTP %ld)", c->host, code);
                 }
-                free(st_resp.data);
-                oxc_stream_set_state(c, OXC_ST_ERROR, "Cloud session failed",
-                                     msg[0] ? msg : "Xbox Cloud session failed to provision.");
-                oxc_stream_cleanup_resources(c);
-                return NULL;
             } else {
-                free(st_resp.data);
-                char pmsg[128];
-                snprintf(pmsg, sizeof(pmsg), "Provisioning (%s)...", st_str[0] ? st_str : "starting");
-                oxc_stream_set_state(c, OXC_ST_PROVISION, pmsg, NULL);
+                snprintf(last_err, sizeof(last_err), "Could not reach %s (HTTP %ld)", c->host, code);
             }
-        } else {
-            free(st_resp.data);
+            free(play_resp.data);
+            continue;
         }
 
-        for (int w = 0; w < 7 && !oxc_stream_is_cancelled(c); w++) {
-            struct timespec ts = { 0, 100 * 1000 * 1000L };
-            nanosleep(&ts, NULL);
+        char raw_path[256] = "";
+        oxc_json_find_string_in_span((const char *)play_resp.data,
+                                     (const char *)play_resp.data + play_resp.len,
+                                     "sessionPath", raw_path, sizeof(raw_path));
+        free(play_resp.data);
+        const char *sp = raw_path;
+        while (*sp == '/') sp++;
+        snprintf(c->session_path, sizeof(c->session_path), "%s", sp);
+        if (!c->session_path[0]) {
+            snprintf(last_err, sizeof(last_err), "Server returned no sessionPath from %s", c->host);
+            continue;
+        }
+
+        /* 3. Poll /state until Provisioned (handling WaitingForResources & ReadyToConnect MSAL LPT) */
+        oxc_stream_set_state(c, OXC_ST_PROVISION, "Provisioning cloud console...", NULL);
+        bool msal_sent = false;
+        char state_path[300], connect_path[300];
+        snprintf(state_path, sizeof(state_path), "%s/state", c->session_path);
+        snprintf(connect_path, sizeof(connect_path), "%s/connect", c->session_path);
+
+        double queue_started = 0.0;
+        bool retry_this = false;
+        for (int poll_i = 0; poll_i < 600 && !oxc_stream_is_cancelled(c); poll_i++) {
+            OxcBuf st_resp;
+            long sc = 0;
+            bool state_ok = oxc_gssv_http(c, "GET", state_path, NULL, NULL, true, &st_resp, &sc) && st_resp.data;
+            if (state_ok) {
+                const char *ss = (const char *)st_resp.data;
+                const char *se = ss + st_resp.len;
+                char st_str[64] = "";
+                oxc_json_find_string_in_span(ss, se, "state", st_str, sizeof(st_str));
+
+                if (strcmp(st_str, "Provisioned") == 0) {
+                    free(st_resp.data);
+                    provisioned = true;
+                    oxc_entitlement_record(c->product_id, c->title_id, true);
+                    break;
+                } else if (strcmp(st_str, "ReadyToConnect") == 0) {
+                    free(st_resp.data);
+                    if (!msal_sent) {
+                        msal_sent = true;
+                        oxc_stream_set_state(c, OXC_ST_PROVISION, "Authorizing cloud session (MSAL connect)...", NULL);
+                        char *lpt = (char *)calloc(1, 4096);
+                        if (!lpt || !oxc_auth_fetch_msal_transfer_token(lpt, 4096)) {
+                            free(lpt);
+                            snprintf(fatal_title, sizeof(fatal_title), "Authorization failed");
+                            snprintf(last_err, sizeof(last_err), "Could not mint MSAL console transfer token.");
+                            fatal = true;
+                            break;
+                        }
+                        char *esc_lpt = (char *)malloc(8192);
+                        char *conn_body = (char *)malloc(8400);
+                        if (esc_lpt && conn_body) {
+                            oxc_json_escape(lpt, esc_lpt, 8192);
+                            snprintf(conn_body, 8400, "{\"userToken\":\"%s\"}", esc_lpt);
+                            OxcBuf cr;
+                            long cc = 0;
+                            oxc_gssv_http(c, "POST", connect_path, conn_body, NULL, true, &cr, &cc);
+                            free(cr.data);
+                        }
+                        free(esc_lpt);
+                        free(conn_body);
+                        free(lpt);
+                    } else {
+                        oxc_stream_set_state(c, OXC_ST_PROVISION, "Finalizing cloud console...", NULL);
+                    }
+                } else if (strcmp(st_str, "WaitingForResources") == 0) {
+                    int64_t wait_s = 0;
+                    oxc_json_find_int64_in_span(ss, se, "waitingTimes", &wait_s);
+                    free(st_resp.data);
+                    if (queue_started <= 0.0) queue_started = oxc_now_ms();
+                    double qsec = (oxc_now_ms() - queue_started) / 1000.0;
+                    char hshort[40];
+                    snprintf(hshort, sizeof(hshort), "%s", c->host);
+                    char *hdot = strchr(hshort, '.');
+                    if (hdot) *hdot = '\0';
+                    char qmsg[220];
+                    if (wait_s > 0) {
+                        snprintf(qmsg, sizeof(qmsg), "Waiting in Xbox Cloud queue on %s (~%llds, %lds elapsed)...",
+                                 hshort, (long long)wait_s, (long)qsec);
+                    } else {
+                        snprintf(qmsg, sizeof(qmsg), "Waiting for Xbox Cloud hardware on %s (%lds)...",
+                                 hshort, (long)qsec);
+                    }
+                    oxc_stream_set_state(c, OXC_ST_PROVISION, qmsg, NULL);
+                    /* A queue that reports no wait time and does not move: try another host. */
+                    if (wait_s <= 0 && qsec >= 35.0 && hi + 1 < n_try) {
+                        snprintf(last_err, sizeof(last_err), "No cloud hardware was offered on %s after %lds.", c->host, (long)qsec);
+                        retry_this = true;
+                        break;
+                    }
+                } else if (strcmp(st_str, "Failed") == 0) {
+                    char msg[200] = "";
+                    oxc_json_find_string_in_span(ss, se, "message", msg, sizeof(msg));
+                    if (strstr(ss, "NoEntitlement")) {
+                        oxc_entitlement_record(c->product_id, c->title_id, false);
+                        snprintf(msg, sizeof(msg), "Account does not have entitlement for this title.");
+                    }
+                    free(st_resp.data);
+                    snprintf(fatal_title, sizeof(fatal_title), "Cloud session failed");
+                    snprintf(last_err, sizeof(last_err), "%s", msg[0] ? msg : "Xbox Cloud session failed to provision.");
+                    fatal = true;
+                    break;
+                } else {
+                    free(st_resp.data);
+                    char pmsg[160];
+                    snprintf(pmsg, sizeof(pmsg), "Provisioning (%s)...", st_str[0] ? st_str : "starting");
+                    oxc_stream_set_state(c, OXC_ST_PROVISION, pmsg, NULL);
+                }
+            } else {
+                free(st_resp.data);
+            }
+
+            for (int w = 0; w < 7 && !oxc_stream_is_cancelled(c); w++) {
+                struct timespec ts = { 0, 100 * 1000 * 1000L };
+                nanosleep(&ts, NULL);
+            }
+        }
+
+        if (provisioned || fatal || oxc_stream_is_cancelled(c)) break;
+
+        if (!retry_this) {
+            snprintf(last_err, sizeof(last_err), "Timed out waiting for cloud console on %s.", c->host);
+        }
+        /* Drop the session that never got hardware before trying the next host. */
+        if (c->session_path[0]) {
+            OxcBuf del;
+            long dc = 0;
+            oxc_gssv_http(c, "DELETE", c->session_path, NULL, NULL, false, &del, &dc);
+            free(del.data);
+            c->session_path[0] = '\0';
         }
     }
 
     if (!provisioned || oxc_stream_is_cancelled(c)) {
         if (!oxc_stream_is_cancelled(c)) {
-            oxc_stream_set_state(c, OXC_ST_ERROR, "Timed out waiting for cloud console",
-                                 "Session provisioning timed out.");
+            oxc_stream_set_state(c, OXC_ST_ERROR,
+                                 fatal_title[0] ? fatal_title : "Timed out waiting for cloud console",
+                                 last_err[0] ? last_err : "Session provisioning timed out.");
         }
         oxc_stream_cleanup_resources(c);
         return NULL;

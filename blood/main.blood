@@ -2,7 +2,7 @@ namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
 pub const APP_VERSION: str = "0.15.12"
-pub const MAX_GPU_COVERS: u64 = 100u64
+pub const MAX_GPU_COVERS: u64 = 160u64
 
 @derive(Copy, Eq)
 pub enum Overlay {
@@ -1815,12 +1815,12 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
             }
         }
 
-        // Upload up to 4 newly decoded CDN cover textures per tick within MAX_GPU_COVERS budget
+        // Upload newly decoded CDN cover textures per tick within MAX_GPU_COVERS budget
         let scratch = Vec.filled<u8>(COVER_BYTES, 0u8)
         let uploaded_now: u64 = 0u64
         let active_slots = count_active_gpu_covers(s.games.view_of())
         for i in 0..s.games.len() {
-            if uploaded_now >= 4u64 { break }
+            if uploaded_now >= 16u64 { break }
             if s.games[i].has_real_cover { continue }
             let got = {
                 let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
@@ -2177,7 +2177,8 @@ pub fn main() -> u8 {
                             || (s.auth_step == .SignedIn && NativeHost.auth_avatar_ready() == 1u64)
                             || s.update_state == .Checking
                         if still_busy {
-                            cmds.after(std.time.millis(200), .Tick)
+                            let tick_ms = if need_covers { 100i64 } else { 200i64 }
+                            cmds.after(std.time.millis(tick_ms), .Tick)
                         }
                     }
                     move cmds

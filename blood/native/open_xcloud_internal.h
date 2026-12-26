@@ -69,6 +69,9 @@ bool oxc_auth_fetch_msal_transfer_token(char *out_lpt, size_t cap);
 void oxc_auth_set_preferred_region(const char *region_code);
 void oxc_auth_get_preferred_region(char *out, size_t cap);
 
+/* Catalog working host shared with live streamer */
+bool oxc_catalog_get_working_host(char *out, size_t cap);
+
 /* Entitlement persistence shared with live streamer */
 void oxc_entitlement_record(const char *product_id, const char *title_id, bool owned);
 
