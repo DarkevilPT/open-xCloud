@@ -161,7 +161,7 @@ class SettingsStore(context: Context) {
 
     /** On-screen pad opacity, in percent: from barely visible to solid. */
     var touchPadOpacity: Int
-        get() = prefs.getInt("pad_opacity", 80)
+        get() = prefs.getInt("pad_opacity", 75)
         set(value) = prefs.edit().putInt("pad_opacity", value).apply()
 
     /** Snap a control to the nearest edge while it is dragged in the editor. */
@@ -186,7 +186,7 @@ class SettingsStore(context: Context) {
 
     /** Which layout the on-screen pad starts from. */
     var padPreset: String
-        get() = prefs.getString("pad_preset", TouchPad.Preset.RUNE.name).orEmpty()
+        get() = prefs.getString("pad_preset", TouchPad.Preset.XBOX.name).orEmpty()
         set(value) = prefs.edit().putString("pad_preset", value).apply()
 
     /** Sharpening the Vulkan compositor applies (CAS), in percent: 0 leaves the picture alone. */

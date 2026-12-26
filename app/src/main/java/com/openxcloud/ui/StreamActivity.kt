@@ -782,19 +782,19 @@ class StreamActivity : AppCompatActivity() {
         sessionMenuList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Skin.color("#E60B121B"))
-                setStroke(dp(1), Skin.color("#334155"))
+                cornerRadius = dp(16).toFloat()
+                setColor(Skin.color("#EB0B121B"))
+                setStroke(dp(1), Skin.color("#557BE33A"))
             }
-            setPadding(dp(12), dp(8), dp(12), dp(10))
+            setPadding(dp(14), dp(10), dp(14), dp(12))
         }
         sessionMenuOverlay = ScrollView(this).apply {
             isFillViewport = false
             visibility = View.GONE
             addView(sessionMenuList)
             layoutParams = FrameLayout.LayoutParams(
-                dp(300),
-                (resources.displayMetrics.heightPixels * 0.72f).toInt(),
+                dp(356),
+                (resources.displayMetrics.heightPixels * 0.78f).toInt(),
                 Gravity.TOP or Gravity.START,
             ).apply {
                 topMargin = dp(40)
@@ -1038,6 +1038,8 @@ class StreamActivity : AppCompatActivity() {
             classic = settings.padSkin == "XBOX",
             finish = settings.padFinish,
             idleHideSeconds = if (settings.padShow == "AUTO") settings.padHideSeconds else 0,
+            onGuide = { webrtcClient?.sendXboxGuideTap() },
+            deadzone = settings.deadzone.coerceIn(0f, 0.35f),
             onDone = {
                 editingPad = false
                 val visible = touchControls.visibility == View.VISIBLE
@@ -1340,29 +1342,94 @@ class StreamActivity : AppCompatActivity() {
 
         sessionMenuList.addView(buildFitRow())
 
-        // The name is the receipt: a controller may be paired and asleep, and this is where the
-        // reason the pad stepped aside can be read.
+        // On-Screen Controller: live theme switcher, 6 ergonomic presets, opacity & size chips
         val pad = connectedGamepad()
         sessionMenuList.addView(menuHeader(if (pad == null) t("stream.padSection") else t("stream.padSection") + "  ·  " + pad))
+
+        // Controller Style (Xbox Controller / Generic Glass / Rune)
+        sessionMenuList.addView(menuSubLabel(t("stream.padStyle")))
+        sessionMenuList.addView(
+            chipRow(
+                listOf(
+                    PadChip(t("stream.skinXboxFull"), settings.padSkin == "XBOX") {
+                        settings.padSkin = "XBOX"
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    PadChip(t("stream.skinGlassFull"), settings.padSkin == "GLASS") {
+                        settings.padSkin = "GLASS"
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                    PadChip(t("stream.skinRune"), settings.padSkin == "RUNE") {
+                        settings.padSkin = "RUNE"
+                        redrawPad()
+                        rebuildSessionMenu()
+                    },
+                ),
+            ),
+        )
+
+        // 6 Ergonomic Layout Presets (3x2 grid) + live description
+        val activePreset = runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
+            .getOrDefault(TouchPad.Preset.XBOX)
+        sessionMenuList.addView(menuSubLabel(t("stream.padPresets")))
+        TouchPad.quickPresets.chunked(3).forEach { rowPresets ->
+            sessionMenuList.addView(
+                chipRow(
+                    rowPresets.map { preset ->
+                        PadChip(t(preset.labelKey), activePreset == preset) {
+                            settings.padPreset = preset.name
+                            settings.touchPadLayout = ""
+                            if (settings.padShow == "OFF") settings.padShow = "ALWAYS"
+                            redrawPad()
+                            rebuildSessionMenu()
+                        }
+                    },
+                ),
+            )
+        }
+        sessionMenuList.addView(
+            TextView(this).apply {
+                text = t(activePreset.descKey)
+                textSize = 10.5f
+                setTextColor(Skin.color("#8B99AD"))
+                setPadding(dp(4), dp(2), dp(4), dp(6))
+            },
+        )
+
+        // Opacity quick chips
+        sessionMenuList.addView(menuSubLabel(t("stream.padOpacityShort")))
+        sessionMenuList.addView(
+            chipRow(
+                listOf(40, 55, 75, 90, 100).map { pct ->
+                    PadChip(pct.toString() + "%", settings.touchPadOpacity == pct) {
+                        settings.touchPadOpacity = pct
+                        redrawPad()
+                        rebuildSessionMenu()
+                    }
+                },
+            ),
+        )
+
+        // Size quick chips
+        sessionMenuList.addView(menuSubLabel(t("stream.padSizeShort")))
+        sessionMenuList.addView(
+            chipRow(
+                listOf(80, 90, 100, 110, 120).map { pct ->
+                    PadChip(pct.toString() + "%", settings.touchPadScale == pct) {
+                        settings.touchPadScale = pct
+                        redrawPad()
+                        rebuildSessionMenu()
+                    }
+                },
+            ),
+        )
+
+        // Secondary pad actions (Show mode, Edit layout, With Controller, Accent tint)
         sessionMenuList.addView(
             iconGrid(
                 listOf(
-                    Triple(
-                        R.drawable.ic_pad,
-                        t("stream.padGamepad") + ": " + t(
-                            if (settings.padHideWithGamepad) "stream.padGamepadAuto"
-                            else "stream.padGamepadAlways",
-                        ),
-                        !settings.padHideWithGamepad,
-                    ) to {
-                        settings.padHideWithGamepad = !settings.padHideWithGamepad
-                        applyPadVisibility()
-                        Diagnostics.event(
-                            "on-screen controls with a controller: " +
-                                if (settings.padHideWithGamepad) "hidden" else "shown",
-                        )
-                        rebuildSessionMenu()
-                    },
                     Triple(
                         R.drawable.ic_pad,
                         t("stream.padShow") + ": " + t(
@@ -1390,18 +1457,20 @@ class StreamActivity : AppCompatActivity() {
                         touchControls.visibility = View.VISIBLE
                         rebuildSessionMenu()
                     },
-                    Triple(R.drawable.ic_pad_size, "${settings.touchPadScale}%", false) to {
-                        val sizes = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140)
-                        val index = sizes.indexOf(settings.touchPadScale).coerceAtLeast(0)
-                        settings.touchPadScale = sizes[(index + 1) % sizes.size]
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
-                    Triple(R.drawable.ic_pad_opacity, "${settings.touchPadOpacity}%", false) to {
-                        val opacities = listOf(5, 10, 20, 40, 60, 80, 100)
-                        val index = opacities.indexOf(settings.touchPadOpacity).coerceAtLeast(0)
-                        settings.touchPadOpacity = opacities[(index + 1) % opacities.size]
-                        redrawPad()
+                    Triple(
+                        R.drawable.ic_pad,
+                        t("stream.padGamepad") + ": " + t(
+                            if (settings.padHideWithGamepad) "stream.padGamepadAuto"
+                            else "stream.padGamepadAlways",
+                        ),
+                        !settings.padHideWithGamepad,
+                    ) to {
+                        settings.padHideWithGamepad = !settings.padHideWithGamepad
+                        applyPadVisibility()
+                        Diagnostics.event(
+                            "on-screen controls with a controller: " +
+                                if (settings.padHideWithGamepad) "hidden" else "shown",
+                        )
                         rebuildSessionMenu()
                     },
                     Triple(R.drawable.ic_pad_tint, t("stream.padTint"), false) to {
@@ -1409,53 +1478,8 @@ class StreamActivity : AppCompatActivity() {
                         redrawPad()
                         rebuildSessionMenu()
                     },
-
-
-                    Triple(
-                        R.drawable.ic_pad_tint,
-                        t(
-                            when (settings.padSkin) {
-                                "GLASS" -> "stream.skinGlass"
-                                "XBOX" -> "stream.skinXbox"
-                                else -> "stream.skinRune"
-                            },
-                        ),
-                        settings.padSkin != "GLASS",
-                    ) to {
-                        settings.padSkin = when (settings.padSkin) {
-                            "RUNE" -> "GLASS"
-                            "GLASS" -> "XBOX"
-                            else -> "RUNE"
-                        }
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
-
-                    Triple(R.drawable.ic_preset, t("stream.padPreset"), false) to {
-                        val current = runCatching {
-                            TouchPad.Preset.valueOf(settings.padPreset)
-                        }.getOrDefault(TouchPad.Preset.XBOX)
-                        val next = TouchPad.Preset.entries[
-                            (current.ordinal + 1) % TouchPad.Preset.entries.size
-                        ]
-                        settings.padPreset = next.name
-                        settings.touchPadLayout = ""
-                        redrawPad()
-                        rebuildSessionMenu()
-                    },
                 ),
             ),
-        )
-        sessionMenuList.addView(
-            TextView(this).apply {
-                text = t("stream.padPresetValue") + ": " + t(
-                    runCatching { TouchPad.Preset.valueOf(settings.padPreset) }
-                        .getOrDefault(TouchPad.Preset.XBOX).labelKey,
-                )
-                textSize = 11f
-                setTextColor(Skin.color("#8B99AD"))
-                setPadding(dp(4), 0, 0, dp(6))
-            },
         )
 
         sessionMenuList.addView(menuHeader(t("stream.sessionSection")))
@@ -1505,9 +1529,74 @@ class StreamActivity : AppCompatActivity() {
         this.text = text.uppercase()
         textSize = 9.5f
         letterSpacing = 0.14f
-        setTextColor(Skin.color("#5F7188"))
-        setPadding(dp(4), dp(6), dp(4), dp(4))
+        setTextColor(Skin.color("#7BE33A"))
+        setPadding(dp(4), dp(7), dp(4), dp(4))
     }
+
+    private fun menuSubLabel(text: String): TextView = TextView(this).apply {
+        this.text = text.uppercase()
+        textSize = 8.5f
+        letterSpacing = 0.12f
+        setTextColor(Skin.color("#7C8FA6"))
+        setPadding(dp(4), dp(5), dp(4), dp(3))
+    }
+
+    private data class PadChip(val label: String, val active: Boolean, val onClick: () -> Unit)
+
+    private fun chipRow(items: List<PadChip>): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, dp(3))
+            items.forEachIndexed { idx, (caption, active, action) ->
+                addView(
+                    TextView(this@StreamActivity).apply {
+                        text = caption
+                        textSize = 10.5f
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.create(Typeface.DEFAULT, if (active) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(Skin.color(if (active) "#0B121B" else "#D8E2EE"))
+                        background = chipDrawable(active, focused = false)
+                        setPadding(dp(6), dp(7), dp(6), dp(7))
+                        isClickable = true
+                        isFocusable = true
+                        defaultFocusHighlightEnabled = false
+                        tag = "session:" + (nextSessionCellTag++)
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        ).apply {
+                            if (idx > 0) leftMargin = dp(5)
+                        }
+                        setOnFocusChangeListener { v, hasFocus ->
+                            v.background = chipDrawable(active, focused = hasFocus)
+                        }
+                        setOnClickListener { action() }
+                    },
+                )
+            }
+        }
+
+    private fun chipDrawable(active: Boolean, focused: Boolean): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(999).toFloat()
+            setColor(
+                Skin.color(
+                    when {
+                        active -> "#7BE33A"
+                        focused -> "#1C3222"
+                        else -> "#151D2C"
+                    },
+                ),
+            )
+            setStroke(
+                dp(if (focused || active) 2 else 1),
+                Skin.color(if (focused || active) "#7BE33A" else "#2E3B4E"),
+            )
+        }
 
     /** Four across, icon over caption: the menu stays short even with every option in it. */
     private fun iconGrid(entries: List<Pair<Triple<Int, String, Boolean>, () -> Unit>>): LinearLayout {

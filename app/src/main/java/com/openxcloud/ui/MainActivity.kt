@@ -1721,14 +1721,14 @@ class MainActivity : AppCompatActivity() {
                     value = t(
                         when (settings.padSkin) {
                             "RUNE" -> "stream.skinRune"
-                            "GLASS" -> "stream.skinGlass"
-                            else -> "stream.skinXbox"
+                            "GLASS" -> "stream.skinGlassFull"
+                            else -> "stream.skinXboxFull"
                         },
                     ),
                     options = listOf(
-                        "XBOX" to t("stream.skinXbox"),
+                        "XBOX" to t("stream.skinXboxFull"),
+                        "GLASS" to t("stream.skinGlassFull"),
                         "RUNE" to t("stream.skinRune"),
-                        "GLASS" to t("stream.skinGlass"),
                     ),
                     selected = settings.padSkin,
                 ) { name -> settings.padSkin = name },

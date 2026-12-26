@@ -6601,6 +6601,138 @@ object Strings {
             ),
         )
     }
+    /** Controller preset & quick-drawer labels merged cleanly into every locale. */
+    private val controllerWords: Map<String, Map<String, String>> by lazy {
+        mapOf(
+            "en" to mapOf(
+                "stream.padStyle" to "Controller style",
+                "stream.skinXboxFull" to "Xbox Controller",
+                "stream.skinGlassFull" to "Generic Glass",
+                "stream.padPresets" to "Layout presets",
+                "stream.padOpacityShort" to "Opacity",
+                "stream.padSizeShort" to "Size",
+                "pad.preset.rpg" to "Action / RPG",
+                "pad.preset.minimal" to "Retro 2D",
+                "pad.preset.xbox.desc" to "Balanced Xbox layout for every genre",
+                "pad.preset.compact.desc" to "Tighter edges for maximum game view",
+                "pad.preset.fps.desc" to "Large dual sticks & triggers for aiming",
+                "pad.preset.racing.desc" to "Wide steering stick & oversized pedals",
+                "pad.preset.rpg.desc" to "Large ABXY & D-pad for quick combos",
+                "pad.preset.minimal.desc" to "Prominent D-pad & ABXY for 2D games",
+                "pad.preset.rune.desc" to "Ornamented classic Rune layout",
+                "pad.preset.modern.desc" to "Wide triggers & spaced thumbsticks",
+            ),
+            "pt-PT" to mapOf(
+                "stream.padStyle" to "Estilo do comando",
+                "stream.skinXboxFull" to "Comando Xbox",
+                "stream.skinGlassFull" to "Genérico Vidro",
+                "stream.padPresets" to "Presets de layout",
+                "stream.padOpacityShort" to "Opacidade",
+                "stream.padSizeShort" to "Tamanho",
+                "pad.preset.rpg" to "Ação / RPG",
+                "pad.preset.minimal" to "Retro 2D",
+                "pad.preset.xbox.desc" to "Layout Xbox equilibrado para qualquer género",
+                "pad.preset.compact.desc" to "Controlos compactos junto às margens",
+                "pad.preset.fps.desc" to "Analógicos e gatilhos grandes para mira",
+                "pad.preset.racing.desc" to "Analógico de direção e pedais ampliados",
+                "pad.preset.rpg.desc" to "ABXY e D-Pad grandes para combos rápidos",
+                "pad.preset.minimal.desc" to "D-Pad e ABXY em destaque para jogos 2D",
+                "pad.preset.rune.desc" to "Layout clássico ornamentado Runa",
+                "pad.preset.modern.desc" to "Gatilhos largos e analógicos espaçados",
+            ),
+            "pt-BR" to mapOf(
+                "stream.padStyle" to "Estilo do controle",
+                "stream.skinXboxFull" to "Controle Xbox",
+                "stream.skinGlassFull" to "Genérico Vidro",
+                "stream.padPresets" to "Presets de layout",
+                "stream.padOpacityShort" to "Opacidade",
+                "stream.padSizeShort" to "Tamanho",
+                "pad.preset.rpg" to "Ação / RPG",
+                "pad.preset.minimal" to "Retrô 2D",
+                "pad.preset.xbox.desc" to "Layout Xbox equilibrado para todo gênero",
+                "pad.preset.compact.desc" to "Controles compactos nas bordas",
+                "pad.preset.fps.desc" to "Analógicos e gatilhos grandes para mira",
+                "pad.preset.racing.desc" to "Direção e pedais ampliados",
+                "pad.preset.rpg.desc" to "ABXY e D-Pad grandes para combos rápidos",
+                "pad.preset.minimal.desc" to "D-Pad e ABXY em destaque para jogos 2D",
+                "pad.preset.rune.desc" to "Layout clássico ornamentado Runa",
+                "pad.preset.modern.desc" to "Gatilhos largos e analógicos espaçados",
+            ),
+            "es-ES" to mapOf(
+                "stream.padStyle" to "Estilo del mando",
+                "stream.skinXboxFull" to "Mando Xbox",
+                "stream.skinGlassFull" to "Genérico Cristal",
+                "stream.padPresets" to "Preajustes",
+                "stream.padOpacityShort" to "Opacidad",
+                "stream.padSizeShort" to "Tamaño",
+                "pad.preset.rpg" to "Acción / RPG",
+                "pad.preset.minimal" to "Retro 2D",
+                "pad.preset.xbox.desc" to "Diseño Xbox equilibrado para todo género",
+                "pad.preset.compact.desc" to "Controles compactos en los bordes",
+                "pad.preset.fps.desc" to "Sticks y gatillos grandes para apuntar",
+                "pad.preset.racing.desc" to "Dirección amplia y pedales grandes",
+                "pad.preset.rpg.desc" to "ABXY y cruceta grandes para combos",
+                "pad.preset.minimal.desc" to "Cruceta y ABXY destacados para juegos 2D",
+                "pad.preset.rune.desc" to "Diseño clásico ornamentado Runa",
+                "pad.preset.modern.desc" to "Gatillos anchos y sticks espaciados",
+            ),
+            "es-MX" to mapOf(
+                "stream.padStyle" to "Estilo del control",
+                "stream.skinXboxFull" to "Control Xbox",
+                "stream.skinGlassFull" to "Genérico Cristal",
+                "stream.padPresets" to "Preajustes",
+                "stream.padOpacityShort" to "Opacidad",
+                "stream.padSizeShort" to "Tamaño",
+                "pad.preset.rpg" to "Acción / RPG",
+                "pad.preset.minimal" to "Retro 2D",
+                "pad.preset.xbox.desc" to "Diseño Xbox equilibrado para todo género",
+                "pad.preset.compact.desc" to "Controles compactos en los bordes",
+                "pad.preset.fps.desc" to "Sticks y gatillos grandes para apuntar",
+                "pad.preset.racing.desc" to "Dirección amplia y pedales grandes",
+                "pad.preset.rpg.desc" to "ABXY y cruceta grandes para combos",
+                "pad.preset.minimal.desc" to "Cruceta y ABXY destacados para juegos 2D",
+                "pad.preset.rune.desc" to "Diseño clásico ornamentado Runa",
+                "pad.preset.modern.desc" to "Gatillos anchos y sticks espaciados",
+            ),
+            "fr" to mapOf(
+                "stream.padStyle" to "Style de manette",
+                "stream.skinXboxFull" to "Manette Xbox",
+                "stream.skinGlassFull" to "Verre générique",
+                "stream.padPresets" to "Préréglages",
+                "stream.padOpacityShort" to "Opacité",
+                "stream.padSizeShort" to "Taille",
+                "pad.preset.rpg" to "Action / RPG",
+                "pad.preset.minimal" to "Rétro 2D",
+                "pad.preset.xbox.desc" to "Disposition Xbox équilibrée pour tous les jeux",
+                "pad.preset.compact.desc" to "Commandes compactes près des bords",
+                "pad.preset.fps.desc" to "Grands sticks et gâchettes pour viser",
+                "pad.preset.racing.desc" to "Direction large et pédales agrandies",
+                "pad.preset.rpg.desc" to "Grands boutons ABXY et croix pour les combos",
+                "pad.preset.minimal.desc" to "Croix et ABXY mis en avant pour les jeux 2D",
+                "pad.preset.rune.desc" to "Disposition classique ornée Rune",
+                "pad.preset.modern.desc" to "Gâchettes larges et sticks espacés",
+            ),
+            "de" to mapOf(
+                "stream.padStyle" to "Controller-Stil",
+                "stream.skinXboxFull" to "Xbox-Controller",
+                "stream.skinGlassFull" to "Generisch Glas",
+                "stream.padPresets" to "Layout-Presets",
+                "stream.padOpacityShort" to "Deckkraft",
+                "stream.padSizeShort" to "Größe",
+                "pad.preset.rpg" to "Action / RPG",
+                "pad.preset.minimal" to "Retro 2D",
+                "pad.preset.xbox.desc" to "Ausgewogenes Xbox-Layout für jedes Genre",
+                "pad.preset.compact.desc" to "Kompakte Steuerung am Bildschirmrand",
+                "pad.preset.fps.desc" to "Große Sticks und Trigger zum Zielen",
+                "pad.preset.racing.desc" to "Großer Lenkstick und breite Pedale",
+                "pad.preset.rpg.desc" to "Große ABXY-Tasten und Steuerkreuz",
+                "pad.preset.minimal.desc" to "Großes Steuerkreuz und ABXY für 2D-Spiele",
+                "pad.preset.rune.desc" to "Verziertes klassisches Runen-Layout",
+                "pad.preset.modern.desc" to "Breite Trigger und weit gesetzte Sticks",
+            ),
+        )
+    }
+
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
         table + updateWords.getValue("en") + (updateWords[tag] ?: emptyMap()) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
@@ -6609,7 +6741,8 @@ object Strings {
             (refusalWords[tag] ?: refusalWords.getValue("en")) +
             (bypassWords[tag] ?: bypassWords.getValue("en")) +
             (padWords[tag] ?: padWords.getValue("en")) +
-            (exitWords[tag] ?: exitWords.getValue("en"))
+            (exitWords[tag] ?: exitWords.getValue("en")) +
+            controllerWords.getValue("en") + (controllerWords[tag] ?: emptyMap())
     }
     /** The keys every language must carry; the unit tests check [tables] against it. */
     val keys: List<String> = tables.getValue("en").keys.toList()
