@@ -23,7 +23,7 @@ command -v ldd >/dev/null
 command -v "$APPIMAGE_TOOL" >/dev/null
 command -v file >/dev/null
 
-XKB_COMMON_X11=$(ldconfig -p | awk '$1 == "libxkbcommon-x11.so.0" { print $NF; exit }')
+XKB_COMMON_X11=$(ldconfig -p | awk '$1 == "libxkbcommon-x11.so.0" && !found { print $NF; found = 1 }')
 if [[ -z "$XKB_COMMON_X11" ]]; then
   echo "Missing runtime dependency: libxkbcommon-x11.so.0" >&2
   exit 1
@@ -47,7 +47,7 @@ for library in "${DISPLAY_LIBRARIES[@]}"; do
   if [[ "$library" == /* ]]; then
     resolved="$library"
   else
-    resolved=$(ldconfig -p | awk -v name="$library" '$1 == name { print $NF; exit }')
+    resolved=$(ldconfig -p | awk -v name="$library" '$1 == name && !found { print $NF; found = 1 }')
   fi
   if [[ -z "$resolved" || ! -f "$resolved" ]]; then
     echo "Missing runtime dependency: $library" >&2
