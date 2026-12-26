@@ -32,7 +32,7 @@ uuid.workspace = true
 sha2.workspace = true
 semver = "1"
 
-winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "android-native-activity"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita", "android-native-activity"] }
 wgpu = "30"
 egui = { version = "0.38", features = ["default_fonts"] }
 egui-wgpu = { version = "0.38", default-features = false, features = ["macos-window-resize-jitter-fix"] }

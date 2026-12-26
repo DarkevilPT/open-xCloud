@@ -16,10 +16,10 @@ permissions:
 jobs:
   build:
     name: Build signed APK
-    if: github.event_name != 'release' || github.event.release.prerelease
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      OPENXCLOUD_RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
       OPENXCLOUD_KEYSTORE_B64: ${{ secrets.OPENXCLOUD_KEYSTORE_B64 }}
       OPENXCLOUD_STORE_PASSWORD: ${{ secrets.OPENXCLOUD_STORE_PASSWORD }}
       OPENXCLOUD_KEY_ALIAS: ${{ secrets.OPENXCLOUD_KEY_ALIAS }}

@@ -1,5 +1,30 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+val releaseTag = System.getenv("OPENXCLOUD_RELEASE_TAG")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?.removePrefix("v")
+    ?.removePrefix("V")
+val releaseVersionName = releaseTag ?: "0.15.11"
+
+fun releaseVersionCode(name: String): Int {
+    val core = name.substringBefore('-').substringBefore('+')
+    val pre = if ('-' in name) name.substringAfter('-').substringBefore('+') else ""
+    val numbers = core.split('.').map { it.toIntOrNull() ?: 0 }
+    val base = numbers.getOrElse(0) { 0 } * 1_000_000 +
+        numbers.getOrElse(1) { 0 } * 10_000 +
+        numbers.getOrElse(2) { 0 } * 100
+    if (pre.isBlank()) return base + 50
+    val parts = pre.split('.', '-')
+    val channel = when (parts.firstOrNull()?.lowercase()) {
+        "alpha" -> 0
+        "beta" -> 1
+        else -> 2
+    }
+    val build = parts.lastOrNull()?.toIntOrNull() ?: 0
+    return base + channel * 10 + build
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -41,8 +66,8 @@ android {
         applicationId = "com.openxcloud"
         minSdk = 30
         targetSdk = 34
-        versionCode = 135
-        versionName = "0.15.11-beta.4"
+        versionCode = releaseVersionCode(releaseVersionName)
+        versionName = releaseVersionName
 
         ndk {
             abiFilters += requestedAbis

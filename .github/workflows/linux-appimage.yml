@@ -29,7 +29,6 @@ concurrency:
 jobs:
   build:
     name: Build ARM64 AppImage
-    if: github.event_name != 'release' || github.event.release.prerelease
     runs-on: ubuntu-22.04-arm
     defaults:
       run:
@@ -134,7 +133,7 @@ jobs:
     name: Add assets to GitHub Release
     needs: build
     if: >-
-      (github.event_name == 'release' && github.event.release.prerelease) ||
+      github.event_name == 'release' ||
       (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     permissions:
