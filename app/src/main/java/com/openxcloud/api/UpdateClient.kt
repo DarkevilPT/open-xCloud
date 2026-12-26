@@ -71,7 +71,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
             val assetName = expectedApkAssetName(candidate.version, candidate.prerelease)
             val apkUrl = releaseAssetUrl(candidate.tag, assetName)
             val digest = fetchSha256("$apkUrl.sha256") ?: continue
-            val size = apkSize(apkUrl) ?: continue
+            val size = apkSize(apkUrl)
             return AppRelease(
                 tag = candidate.tag,
                 version = candidate.version,
@@ -96,18 +96,20 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
         }
     }
 
-    private fun apkSize(url: String): Long? {
+    private fun apkSize(url: String): Long {
         val request = Request.Builder()
             .url(url)
             .head()
             .header("User-Agent", "open-xCloud-Android")
             .build()
-        return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use null
-            response.header("Content-Length")?.toLongOrNull()
-                ?: response.body?.contentLength()?.takeIf { it > 0 }
-                ?: 0L
-        }
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use 0L
+                response.header("Content-Length")?.toLongOrNull()
+                    ?: response.body?.contentLength()?.takeIf { it > 0 }
+                    ?: 0L
+            }
+        }.getOrDefault(0L)
     }
 
     private companion object {
@@ -117,12 +119,16 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
 }
 
 internal fun parseReleaseFeed(xml: String): List<ReleaseCandidate> {
+    require(!xml.contains("<!DOCTYPE", ignoreCase = true)) { "DOCTYPE is not allowed" }
     val factory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
-        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        setFeature("http://xml.org/sax/features/external-general-entities", false)
-        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        // Android's built-in parser throws for several JAXP features that the JVM accepts.
+        listOf(
+            XMLConstants.FEATURE_SECURE_PROCESSING to true,
+            "http://apache.org/xml/features/disallow-doctype-decl" to true,
+            "http://xml.org/sax/features/external-general-entities" to false,
+            "http://xml.org/sax/features/external-parameter-entities" to false,
+        ).forEach { (name, value) -> runCatching { setFeature(name, value) } }
     }
     val document = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
     val entries = document.getElementsByTagNameNS(ATOM_NAMESPACE, "entry")
