@@ -1,6 +1,24 @@
 Package {
-    name: "open_xcloud_blood"
-    version: "0.1.0"
-    entry: "open_xcloud_blood.main"
+    name: "open_xcloud"
+    version: "0.15.12"
+    entry: "open_xcloud.main"
     deps: [Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }]
+    ffi: .Some { value: Ffi {
+        symbols: ["oxc_*"]
+        linux: Link {
+            c_sources: ["native/open_xcloud_native.c"]
+            include_dirs: ["native"]
+            c_flags: ["-std=c23", "-D_GNU_SOURCE"]
+            libs: [
+                "curl",
+                "png",
+                "jpeg",
+                "dl",
+                "m",
+                "optional=wayland-client",
+                "optional=xcb",
+            ]
+            ld_flags: ["-pthread"]
+        }
+    } }
 }

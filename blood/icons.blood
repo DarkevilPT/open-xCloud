@@ -1,0 +1,348 @@
+namespace open_xcloud
+
+priv const PI_F: f32 = 3.1415927
+priv const TAU_F: f32 = 6.2831855
+
+priv fn pt(x: f32, y: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt { x, y }
+}
+
+priv fn round_stroke(ink: ui.Color, w: f32) -> ui.canvas.StrokeStyle {
+    ui.canvas.StrokeStyle { width: w, ink, caps: ui.CAP_ROUND }
+}
+
+/// Crisp vector person/account icon matching Android ic_account.xml.
+pub fn draw_icon_account<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = round_stroke(ink, 2.0 * s)
+        c.arc(pt(12.0 * s, 8.2 * s), 3.6 * s, 0.0, TAU_F, st)
+        c.quad_bezier(pt(5.2 * s, 19.2 * s), pt(12.0 * s, 12.2 * s), pt(18.8 * s, 19.2 * s), st)
+    }
+}
+
+/// Crisp vector magnifying glass icon matching Android ic_search.xml.
+pub fn draw_icon_search<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = round_stroke(ink, 2.1 * s)
+        c.arc(pt(10.5 * s, 10.5 * s), 5.6 * s, 0.0, TAU_F, st)
+        c.line(pt(14.8 * s, 14.8 * s), pt(19.6 * s, 19.6 * s), round_stroke(ink, 2.4 * s))
+    }
+}
+
+/// Crisp vector gear icon matching Android ic_settings.xml.
+pub fn draw_icon_settings<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let cx = 12.0 * s
+        let cy = 12.0 * s
+        c.arc(pt(cx, cy), 3.2 * s, 0.0, TAU_F, round_stroke(ink, 1.9 * s))
+        c.arc(pt(cx, cy), 6.2 * s, 0.0, TAU_F, round_stroke(ink, 2.0 * s))
+        let tooth = round_stroke(ink, 2.3 * s)
+        for i in 0..8u64 {
+            let a = (i.to_f64() * 0.78539816).to_f32()
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            c.line(
+                pt(cx + ca * 6.5 * s, cy + sa * 6.5 * s),
+                pt(cx + ca * 9.2 * s, cy + sa * 9.2 * s),
+                tooth,
+            )
+        }
+    }
+}
+
+/// Crisp vector home icon for the All Games tab.
+pub fn draw_icon_home<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = round_stroke(ink, 2.0 * s)
+        c.line(pt(4.5 * s, 11.5 * s), pt(12.0 * s, 4.8 * s), st)
+        c.line(pt(12.0 * s, 4.8 * s), pt(19.5 * s, 11.5 * s), st)
+        c.line(pt(6.8 * s, 10.5 * s), pt(6.8 * s, 19.0 * s), st)
+        c.line(pt(17.2 * s, 10.5 * s), pt(17.2 * s, 19.0 * s), st)
+        c.line(pt(6.8 * s, 19.0 * s), pt(17.2 * s, 19.0 * s), st)
+    }
+}
+
+/// Crisp vector library / grid icon for My Library tab.
+pub fn draw_icon_library<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = round_stroke(ink, 1.9 * s)
+        c.line(pt(5.0 * s, 6.0 * s), pt(10.2 * s, 6.0 * s), st)
+        c.line(pt(10.2 * s, 6.0 * s), pt(10.2 * s, 10.8 * s), st)
+        c.line(pt(10.2 * s, 10.8 * s), pt(5.0 * s, 10.8 * s), st)
+        c.line(pt(5.0 * s, 10.8 * s), pt(5.0 * s, 6.0 * s), st)
+
+        c.line(pt(13.8 * s, 6.0 * s), pt(19.0 * s, 6.0 * s), st)
+        c.line(pt(19.0 * s, 6.0 * s), pt(19.0 * s, 10.8 * s), st)
+        c.line(pt(19.0 * s, 10.8 * s), pt(13.8 * s, 10.8 * s), st)
+        c.line(pt(13.8 * s, 10.8 * s), pt(13.8 * s, 6.0 * s), st)
+
+        c.line(pt(5.0 * s, 13.6 * s), pt(10.2 * s, 13.6 * s), st)
+        c.line(pt(10.2 * s, 13.6 * s), pt(10.2 * s, 18.6 * s), st)
+        c.line(pt(10.2 * s, 18.6 * s), pt(5.0 * s, 18.6 * s), st)
+        c.line(pt(5.0 * s, 18.6 * s), pt(5.0 * s, 13.6 * s), st)
+
+        c.line(pt(13.8 * s, 13.6 * s), pt(19.0 * s, 13.6 * s), st)
+        c.line(pt(19.0 * s, 13.6 * s), pt(19.0 * s, 18.6 * s), st)
+        c.line(pt(19.0 * s, 18.6 * s), pt(13.8 * s, 18.6 * s), st)
+        c.line(pt(13.8 * s, 18.6 * s), pt(13.8 * s, 13.6 * s), st)
+    }
+}
+
+/// Crisp vector heart icon for Favorites (filled or outline).
+pub fn draw_icon_heart<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color, filled: bool) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        if filled {
+            c.tri_solid(pt(4.8 * s, 10.2 * s), pt(19.2 * s, 10.2 * s), pt(12.0 * s, 19.4 * s), ink, 0u32)
+            c.tri_solid(pt(8.2 * s, 6.4 * s), pt(15.8 * s, 6.4 * s), pt(12.0 * s, 12.6 * s), ink, 0u32)
+            c.arc(pt(8.5 * s, 9.0 * s), 2.4 * s, 0.0, TAU_F, round_stroke(ink, 5.2 * s))
+            c.arc(pt(15.5 * s, 9.0 * s), 2.4 * s, 0.0, TAU_F, round_stroke(ink, 5.2 * s))
+        } else {
+            let st = round_stroke(ink, 2.0 * s)
+            c.quad_bezier(pt(12.0 * s, 18.8 * s), pt(3.2 * s, 13.0 * s), pt(6.2 * s, 7.6 * s), st)
+            c.quad_bezier(pt(6.2 * s, 7.6 * s), pt(9.0 * s, 5.2 * s), pt(12.0 * s, 8.6 * s), st)
+            c.quad_bezier(pt(12.0 * s, 8.6 * s), pt(15.0 * s, 5.2 * s), pt(17.8 * s, 7.6 * s), st)
+            c.quad_bezier(pt(17.8 * s, 7.6 * s), pt(20.8 * s, 13.0 * s), pt(12.0 * s, 18.8 * s), st)
+        }
+    }
+}
+
+/// Crisp filled play triangle icon.
+pub fn draw_icon_play<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        c.tri_solid(pt(7.2 * s, 5.2 * s), pt(19.2 * s, 12.0 * s), pt(7.2 * s, 18.8 * s), ink, 0u32)
+    }
+}
+
+/// Crisp vector cloud icon matching Android ic_cloud.xml.
+pub fn draw_icon_cloud<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 24.0
+        let st = round_stroke(ink, 2.0 * s)
+        c.line(pt(6.5 * s, 17.5 * s), pt(18.0 * s, 17.5 * s), st)
+        c.arc(pt(7.2 * s, 14.3 * s), 3.2 * s, PI_F * 0.5, PI_F * 1.65, st)
+        c.arc(pt(12.5 * s, 10.6 * s), 4.6 * s, PI_F * 1.05, PI_F * 1.98, st)
+        c.arc(pt(17.6 * s, 14.5 * s), 3.0 * s, -PI_F * 0.45, PI_F * 0.5, st)
+    }
+}
+
+/// Classic window Minimize icon (—).
+pub fn draw_icon_minimize<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 16.0
+        c.line(pt(3.5 * s, 10.5 * s), pt(12.5 * s, 10.5 * s), round_stroke(ink, 1.8 * s))
+    }
+}
+
+/// Classic window Maximize / Restore icon (□ / ❐).
+pub fn draw_icon_maximize<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color, maximized: bool) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 16.0
+        let st = round_stroke(ink, 1.65 * s)
+        if maximized {
+            c.line(pt(3.5 * s, 5.5 * s), pt(10.5 * s, 5.5 * s), st)
+            c.line(pt(10.5 * s, 5.5 * s), pt(10.5 * s, 12.5 * s), st)
+            c.line(pt(10.5 * s, 12.5 * s), pt(3.5 * s, 12.5 * s), st)
+            c.line(pt(3.5 * s, 12.5 * s), pt(3.5 * s, 5.5 * s), st)
+            c.line(pt(5.5 * s, 3.5 * s), pt(12.5 * s, 3.5 * s), st)
+            c.line(pt(12.5 * s, 3.5 * s), pt(12.5 * s, 10.5 * s), st)
+        } else {
+            c.line(pt(3.5 * s, 3.8 * s), pt(12.5 * s, 3.8 * s), st)
+            c.line(pt(12.5 * s, 3.8 * s), pt(12.5 * s, 12.2 * s), st)
+            c.line(pt(12.5 * s, 12.2 * s), pt(3.5 * s, 12.2 * s), st)
+            c.line(pt(3.5 * s, 12.2 * s), pt(3.5 * s, 3.8 * s), st)
+        }
+    }
+}
+
+/// Classic window Close icon (×).
+pub fn draw_icon_close<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let s = size / 16.0
+        let st = round_stroke(ink, 1.85 * s)
+        c.line(pt(4.0 * s, 4.0 * s), pt(12.0 * s, 12.0 * s), st)
+        c.line(pt(12.0 * s, 4.0 * s), pt(4.0 * s, 12.0 * s), st)
+    }
+}
+
+/// Android StarfieldView deep space backdrop + Liquid Glass aurora ribbons.
+pub fn draw_starfield<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette) {
+    v.canvas_static("starfield", ui.Size { w, h }) { mut c =>
+        // Subtle aurora/nebula light fields for depth (stronger in Glass mode)
+        let aurora_a = if p.is_glass { 0.16 } else { 0.06 }
+        let teal = ui.Color.from_rgb(0x2E8CB0u32, aurora_a)
+        let violet = ui.Color.from_rgb(0x5642AAu32, aurora_a * 0.9)
+        let green = ui.Color.with_alpha(p.accent, aurora_a * 0.65)
+
+        c.tri(pt(0.0, 0.0), pt(w * 0.62, 0.0), pt(0.0, h * 0.55), teal, ui.Color.clear(), ui.Color.clear(), 0u32)
+        c.tri(pt(w, h), pt(w * 0.35, h), pt(w, h * 0.38), violet, ui.Color.clear(), ui.Color.clear(), 0u32)
+        c.tri(pt(w * 0.45, h), pt(w * 0.10, h), pt(w * 0.80, h * 0.62), green, ui.Color.clear(), ui.Color.clear(), 0u32)
+
+        // Deterministic overflow-safe LCG starfield (140 stars, mix of crisp bright stars and soft dim stars)
+        let seed: u64 = 7919u64
+        for i in 0..140u64 {
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let rx = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let ry = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            let bright = (i % 7u64) == 0u64
+            let alpha = if bright { 0.88 } else if (i % 3u64) == 0u64 { 0.48 } else { 0.24 }
+            let rad = if bright { 1.65 } else if (i % 3u64) == 0u64 { 1.05 } else { 0.65 }
+            let sx = (rx * w.to_f64()).to_f32()
+            let sy = (ry * h.to_f64()).to_f32()
+            let star_col = if bright && (i % 14u64) == 0u64 {
+                ui.Color.from_rgb(0xCDE6FFu32, alpha)
+            } else {
+                ui.Color.from_rgb(0xFFFFFFu32, alpha)
+            }
+            c.line(pt(sx, sy), pt(sx + 0.4, sy + 0.4), round_stroke(star_col, rad * 2.0))
+        }
+    }
+}
+
+/// Android NeonFrame double-ring glow overlay with animated orbiting specular sweep!
+pub fn draw_neon_ring<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, p: Palette) {
+    v.canvas(key, ui.Size { w, h }) { mut c, _t =>
+        let r = 14.0
+        let pad = 3.0
+        let x0 = pad
+        let y0 = pad
+        let x1 = w - pad
+        let y1 = h - pad
+
+        // Soft breathing outer bloom halo (matches Android NeonFrame breath)
+        let bloom = ui.canvas.StrokeStyle {
+            width: 6.5
+            ink: ui.Color.with_alpha(p.neon_bloom, 0.34)
+            caps: ui.CAP_ROUND
+            drift: ui.canvas.Drift.Breathe { period_ns: 2_600_000_000u64, low: 0.65 }
+        }
+        c.line(pt(x0 + r, y0), pt(x1 - r, y0), bloom)
+        c.line(pt(x1, y0 + r), pt(x1, y1 - r), bloom)
+        c.line(pt(x1 - r, y1), pt(x0 + r, y1), bloom)
+        c.line(pt(x0, y1 - r), pt(x0, y0 + r), bloom)
+        c.quad_bezier(pt(x1 - r, y0), pt(x1, y0), pt(x1, y0 + r), bloom)
+        c.quad_bezier(pt(x1, y1 - r), pt(x1, y1), pt(x1 - r, y1), bloom)
+        c.quad_bezier(pt(x0 + r, y1), pt(x0, y1), pt(x0, y1 - r), bloom)
+        c.quad_bezier(pt(x0, y0 + r), pt(x0, y0), pt(x0 + r, y0), bloom)
+
+        // Crisp outer glowing ring
+        let ring = ui.canvas.StrokeStyle {
+            width: 2.2
+            ink: ui.Color.with_alpha(p.accent, 0.92)
+            caps: ui.CAP_ROUND
+        }
+        c.line(pt(x0 + r, y0), pt(x1 - r, y0), ring)
+        c.line(pt(x1, y0 + r), pt(x1, y1 - r), ring)
+        c.line(pt(x1 - r, y1), pt(x0 + r, y1), ring)
+        c.line(pt(x0, y1 - r), pt(x0, y0 + r), ring)
+        c.quad_bezier(pt(x1 - r, y0), pt(x1, y0), pt(x1, y0 + r), ring)
+        c.quad_bezier(pt(x1, y1 - r), pt(x1, y1), pt(x1 - r, y1), ring)
+        c.quad_bezier(pt(x0 + r, y1), pt(x0, y1), pt(x0, y1 - r), ring)
+        c.quad_bezier(pt(x0, y0 + r), pt(x0, y0), pt(x0 + r, y0), ring)
+
+        // Animated icy-white specular pulses orbiting top & bottom edges
+        let top_pulse = ui.canvas.StrokeStyle {
+            width: 2.8
+            ink: p.neon_core
+            s0: 0.0
+            s1: 0.38
+            tail_feather_px: 16.0
+            caps: ui.CAP_ROUND
+            drift: ui.canvas.Drift.Slide { period_ns: 2_600_000_000u64 }
+        }
+        let bot_pulse = ui.canvas.StrokeStyle {
+            width: 2.8
+            ink: p.neon_core
+            s0: 0.0
+            s1: 0.38
+            tail_feather_px: 16.0
+            caps: ui.CAP_ROUND
+            drift: ui.canvas.Drift.Slide { period_ns: 2_600_000_000u64 }
+        }
+        c.line(pt(x0 + r, y0), pt(x1 - r, y0), top_pulse)
+        c.line(pt(x1 - r, y1), pt(x0 + r, y1), bot_pulse)
+    }
+}
+
+/// Generates a rich high-contrast procedural fallback cover RGBA texture (300x200)
+/// for instant frame-1 rendering before CDN cover art finishes downloading.
+pub fn generate_fallback_cover(c1_rgb: u32, c2_rgb: u32, accent_rgb: u32, variant: u64) -> Vec<u8> {
+    let w = COVER_W
+    let h = COVER_H
+    let out = Vec.filled<u8>(COVER_BYTES, 255u8)
+    let r1 = ((c1_rgb >> 16) & 0xFFu32).to_i64()
+    let g1 = ((c1_rgb >> 8) & 0xFFu32).to_i64()
+    let b1 = (c1_rgb & 0xFFu32).to_i64()
+    let r2 = ((c2_rgb >> 16) & 0xFFu32).to_i64()
+    let g2 = ((c2_rgb >> 8) & 0xFFu32).to_i64()
+    let b2 = (c2_rgb & 0xFFu32).to_i64()
+    let ra = ((accent_rgb >> 16) & 0xFFu32).to_i64()
+    let ga = ((accent_rgb >> 8) & 0xFFu32).to_i64()
+    let ba = (accent_rgb & 0xFFu32).to_i64()
+
+    let cx = (90u64 + (variant * 37u64) % 120u64).to_i64()
+    let cy = (55u64 + (variant * 29u64) % 75u64).to_i64()
+    let sl = out.items.slice_mut(0u64, COVER_BYTES)
+
+    for y in 0..h {
+        let yi = y.to_i64()
+        let ty = (yi * 256) / h.to_i64()
+        for x in 0..w {
+            let xi = x.to_i64()
+            let tx = (xi * 256) / w.to_i64()
+            let t = (tx * 3 + ty * 5) / 8
+
+            let r = r1 + ((r2 - r1) * t) / 256
+            let g = g1 + ((g2 - g1) * t) / 256
+            let b = b1 + ((b2 - b1) * t) / 256
+
+            // Radial atmospheric glow
+            let dx = xi - cx
+            let dy = yi - cy
+            let d2 = dx * dx + dy * dy
+            if d2 < 12000 {
+                let glow = ((12000 - d2) * 150) / 12000
+                r = r + ((ra - r) * glow) / 256
+                g = g + ((ga - g) * glow) / 256
+                b = b + ((ba - b) * glow) / 256
+            }
+
+            // Subtle diagonal light beam
+            let band = (xi + yi * 2 - (variant.to_i64() * 41) % 240)
+            if band > 170 && band < 215 {
+                let k = 28 - ((band - 192) * (band - 192)) / 24
+                if k > 0 {
+                    r = r + k
+                    g = g + k
+                    b = b + k
+                }
+            }
+
+            // Bottom cinematic vignette for readable title caption
+            if yi > 118 {
+                let dark = ((yi - 118) * 185) / 82
+                r = (r * (256 - dark)) / 256
+                g = (g * (256 - dark)) / 256
+                b = (b * (256 - dark)) / 256
+            }
+
+            if r < 0 { r = 0 } else if r > 255 { r = 255 }
+            if g < 0 { g = 0 } else if g > 255 { g = 255 }
+            if b < 0 { b = 0 } else if b > 255 { b = 255 }
+
+            let idx = (y * w + x) * 4u64
+            sl[idx] = r.to_u8()
+            sl[idx + 1u64] = g.to_u8()
+            sl[idx + 2u64] = b.to_u8()
+            sl[idx + 3u64] = 255u8
+        }
+    }
+    move out
+}

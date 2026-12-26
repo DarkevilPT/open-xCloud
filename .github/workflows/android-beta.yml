@@ -16,6 +16,7 @@ permissions:
 jobs:
   build:
     name: Build signed APK
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.release.tag_name, '-linux-')
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}

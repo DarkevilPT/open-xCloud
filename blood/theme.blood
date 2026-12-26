@@ -1,0 +1,135 @@
+namespace open_xcloud
+
+@derive(Copy, Eq)
+pub enum ThemeMode {
+    Classic
+    Glass
+    MaterialYou
+}
+
+@derive(Copy)
+pub struct Palette {
+    bg_top: ui.Color
+    bg_mid: ui.Color
+    bg_bot: ui.Color
+    surface: ui.Color
+    surface_alt: ui.Color
+    surface_elevated: ui.Color
+    pill_bg: ui.Color
+    pill_active: ui.Color
+    pill_hover: ui.Color
+    border: ui.Color
+    border_subtle: ui.Color
+    accent: ui.Color
+    accent_dark: ui.Color
+    accent_bg: ui.Color
+    accent_secondary: ui.Color
+    amber: ui.Color
+    danger: ui.Color
+    danger_bg: ui.Color
+    text_primary: ui.Color
+    text_secondary: ui.Color
+    text_muted: ui.Color
+    scrim: ui.Color
+    neon_core: ui.Color
+    neon_bloom: ui.Color
+    corner_extra: f32
+    is_glass: bool
+}
+
+pub fn theme_name(mode: ThemeMode) -> str {
+    match mode {
+        .Classic => "Classic"
+        .Glass => "Liquid Glass"
+        .MaterialYou => "Material You"
+    }
+}
+
+pub fn palette_for(mode: ThemeMode) -> Palette {
+    match mode {
+        .Classic => Palette {
+            bg_top: ui.Color.from_rgb(0x070B14u32, 1.0)
+            bg_mid: ui.Color.from_rgb(0x0B1024u32, 1.0)
+            bg_bot: ui.Color.from_rgb(0x080A16u32, 1.0)
+            surface: ui.Color.from_rgb(0x0F151Fu32, 0.96)
+            surface_alt: ui.Color.from_rgb(0x0D1420u32, 0.94)
+            surface_elevated: ui.Color.from_rgb(0x121A2Bu32, 0.98)
+            pill_bg: ui.Color.from_rgb(0x14203Au32, 0.96)
+            pill_active: ui.Color.from_rgb(0x1F3357u32, 1.0)
+            pill_hover: ui.Color.from_rgb(0x1A2948u32, 1.0)
+            border: ui.Color.from_rgb(0x283854u32, 0.90)
+            border_subtle: ui.Color.from_rgb(0x1B2431u32, 0.85)
+            accent: ui.Color.from_rgb(0x7BE33Au32, 1.0)
+            accent_dark: ui.Color.from_rgb(0x08120Au32, 1.0)
+            accent_bg: ui.Color.from_rgb(0x14261Au32, 0.96)
+            accent_secondary: ui.Color.from_rgb(0x4CC2FFu32, 1.0)
+            amber: ui.Color.from_rgb(0xE7B03Bu32, 1.0)
+            danger: ui.Color.from_rgb(0xF87171u32, 1.0)
+            danger_bg: ui.Color.from_rgb(0x3B1620u32, 0.95)
+            text_primary: ui.Color.from_rgb(0xF5F8FCu32, 1.0)
+            text_secondary: ui.Color.from_rgb(0xBDC9DBu32, 1.0)
+            text_muted: ui.Color.from_rgb(0x90A0B8u32, 1.0)
+            scrim: ui.Color.from_rgb(0x04070Cu32, 0.84)
+            neon_core: ui.Color.from_rgb(0xE8F4FFu32, 1.0)
+            neon_bloom: ui.Color.from_rgb(0x7BE33Au32, 0.55)
+            corner_extra: 0.0
+            is_glass: false
+        }
+        .Glass => Palette {
+            bg_top: ui.Color.from_rgb(0x060D1Au32, 1.0)
+            bg_mid: ui.Color.from_rgb(0x0B162Bu32, 1.0)
+            bg_bot: ui.Color.from_rgb(0x091124u32, 1.0)
+            surface: ui.Color.from_rgb(0x16243Au32, 0.62)
+            surface_alt: ui.Color.from_rgb(0x101C30u32, 0.54)
+            surface_elevated: ui.Color.from_rgb(0x1B2D4Au32, 0.78)
+            pill_bg: ui.Color.from_rgb(0x1B3152u32, 0.62)
+            pill_active: ui.Color.from_rgb(0x2B4A78u32, 0.86)
+            pill_hover: ui.Color.from_rgb(0x24406Au32, 0.76)
+            border: ui.Color.from_rgb(0xA8D4FFu32, 0.30)
+            border_subtle: ui.Color.from_rgb(0x88B8E8u32, 0.20)
+            accent: ui.Color.from_rgb(0x7BE33Au32, 1.0)
+            accent_dark: ui.Color.from_rgb(0x07130Au32, 1.0)
+            accent_bg: ui.Color.from_rgb(0x173822u32, 0.75)
+            accent_secondary: ui.Color.from_rgb(0x5BD4FFu32, 1.0)
+            amber: ui.Color.from_rgb(0xF0BE4Fu32, 1.0)
+            danger: ui.Color.from_rgb(0xFB7185u32, 1.0)
+            danger_bg: ui.Color.from_rgb(0x4C1A28u32, 0.78)
+            text_primary: ui.Color.from_rgb(0xF8FBFFu32, 1.0)
+            text_secondary: ui.Color.from_rgb(0xC2D3E8u32, 1.0)
+            text_muted: ui.Color.from_rgb(0x8CA2BEu32, 1.0)
+            scrim: ui.Color.from_rgb(0x030812u32, 0.78)
+            neon_core: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            neon_bloom: ui.Color.from_rgb(0x5BD4FFu32, 0.60)
+            corner_extra: 4.0
+            is_glass: true
+        }
+        .MaterialYou => Palette {
+            bg_top: ui.Color.from_rgb(0x121016u32, 1.0)
+            bg_mid: ui.Color.from_rgb(0x17151Cu32, 1.0)
+            bg_bot: ui.Color.from_rgb(0x121016u32, 1.0)
+            surface: ui.Color.from_rgb(0x1D1B22u32, 0.96)
+            surface_alt: ui.Color.from_rgb(0x231F29u32, 0.96)
+            surface_elevated: ui.Color.from_rgb(0x2B2733u32, 0.98)
+            pill_bg: ui.Color.from_rgb(0x2B2733u32, 0.96)
+            pill_active: ui.Color.from_rgb(0x4F378Bu32, 1.0)
+            pill_hover: ui.Color.from_rgb(0x383244u32, 1.0)
+            border: ui.Color.from_rgb(0x5E556Bu32, 0.90)
+            border_subtle: ui.Color.from_rgb(0x47414Fu32, 0.85)
+            accent: ui.Color.from_rgb(0xD0BCFFu32, 1.0)
+            accent_dark: ui.Color.from_rgb(0x21005Du32, 1.0)
+            accent_bg: ui.Color.from_rgb(0x38285Eu32, 0.96)
+            accent_secondary: ui.Color.from_rgb(0xEFB8C8u32, 1.0)
+            amber: ui.Color.from_rgb(0xEFB8C8u32, 1.0)
+            danger: ui.Color.from_rgb(0xF2B8B5u32, 1.0)
+            danger_bg: ui.Color.from_rgb(0x601410u32, 0.95)
+            text_primary: ui.Color.from_rgb(0xEBE5F0u32, 1.0)
+            text_secondary: ui.Color.from_rgb(0xC8C0D4u32, 1.0)
+            text_muted: ui.Color.from_rgb(0x938F99u32, 1.0)
+            scrim: ui.Color.from_rgb(0x0B090Eu32, 0.84)
+            neon_core: ui.Color.from_rgb(0xEADDFFu32, 1.0)
+            neon_bloom: ui.Color.from_rgb(0xD0BCFFu32, 0.55)
+            corner_extra: 6.0
+            is_glass: false
+        }
+    }
+}

@@ -1,0 +1,183 @@
+namespace open_xcloud
+
+@derive(Copy, Eq)
+pub enum ServerRegion {
+    Auto
+    UkSouth
+    EastUs
+    WestUs
+    WestEurope
+    NorthEurope
+    SouthCentralUs
+}
+
+@derive(Copy, Eq)
+pub enum StreamResolution {
+    P1080
+    P720
+}
+
+@derive(Copy, Eq)
+pub enum FrameRate {
+    Fps60
+    Fps30
+}
+
+@derive(Copy, Eq)
+pub enum ScreenFit {
+    Contain
+    Cover
+    Stretch
+}
+
+@derive(Copy, Eq)
+pub enum UpdateChannel {
+    Beta
+    Stable
+}
+
+@derive(Copy, Eq)
+pub struct AppSettings {
+    theme: ThemeMode = ThemeMode.Classic
+    server_region: ServerRegion = ServerRegion.Auto
+    resolution: StreamResolution = StreamResolution.P1080
+    fps: FrameRate = FrameRate.Fps60
+    fit: ScreenFit = ScreenFit.Contain
+    channel: UpdateChannel = UpdateChannel.Beta
+}
+
+pub fn region_label(r: ServerRegion) -> str {
+    match r {
+        .Auto => "Auto (Lowest Ping)"
+        .UkSouth => "UK South"
+        .EastUs => "East US"
+        .WestUs => "West US"
+        .WestEurope => "West Europe"
+        .NorthEurope => "North Europe"
+        .SouthCentralUs => "South Central US"
+    }
+}
+
+pub fn next_region(r: ServerRegion) -> ServerRegion {
+    match r {
+        .Auto => .WestEurope
+        .WestEurope => .NorthEurope
+        .NorthEurope => .UkSouth
+        .UkSouth => .EastUs
+        .EastUs => .WestUs
+        .WestUs => .SouthCentralUs
+        .SouthCentralUs => .Auto
+    }
+}
+
+pub fn resolution_label(r: StreamResolution) -> str {
+    match r {
+        .P1080 => "1080p Full HD"
+        .P720 => "720p HD"
+    }
+}
+
+pub fn fps_label(f: FrameRate) -> str {
+    match f {
+        .Fps60 => "60 FPS"
+        .Fps30 => "30 FPS"
+    }
+}
+
+pub fn fit_label(f: ScreenFit) -> str {
+    match f {
+        .Contain => "Fit (No Crop)"
+        .Cover => "Fill Screen"
+        .Stretch => "Stretch"
+    }
+}
+
+pub fn next_fit(f: ScreenFit) -> ScreenFit {
+    match f {
+        .Contain => .Cover
+        .Cover => .Stretch
+        .Stretch => .Contain
+    }
+}
+
+pub fn channel_label(c: UpdateChannel) -> str {
+    match c {
+        .Beta => "Beta"
+        .Stable => "Stable"
+    }
+}
+
+pub fn serialize_settings(s: AppSettings) -> str {
+    let t = match s.theme { .Classic => "classic", .Glass => "glass", .MaterialYou => "material" }
+    let reg = match s.server_region {
+        .Auto => "auto"
+        .UkSouth => "uks"
+        .EastUs => "eus"
+        .WestUs => "wus"
+        .WestEurope => "weu"
+        .NorthEurope => "neu"
+        .SouthCentralUs => "scus"
+    }
+    let res = match s.resolution { .P1080 => "1080p", .P720 => "720p" }
+    let fps = match s.fps { .Fps60 => "60", .Fps30 => "30" }
+    let fit = match s.fit { .Contain => "contain", .Cover => "cover", .Stretch => "stretch" }
+    let ch = match s.channel { .Beta => "beta", .Stable => "stable" }
+    "theme=${t}
+region=${reg}
+resolution=${res}
+fps=${fps}
+fit=${fit}
+channel=${ch}
+"
+}
+
+pub fn parse_settings(raw: str) -> AppSettings {
+    let s = AppSettings {}
+    let lines = raw.lines()
+    for i in 0..lines.len() {
+        let line = lines[i].trim()
+        if line == "theme=glass" { s.theme = .Glass }
+        else if line == "theme=material" { s.theme = .MaterialYou }
+        else if line == "theme=classic" { s.theme = .Classic }
+        else if line == "region=uks" { s.server_region = .UkSouth }
+        else if line == "region=eus" { s.server_region = .EastUs }
+        else if line == "region=wus" { s.server_region = .WestUs }
+        else if line == "region=weu" { s.server_region = .WestEurope }
+        else if line == "region=neu" { s.server_region = .NorthEurope }
+        else if line == "region=scus" { s.server_region = .SouthCentralUs }
+        else if line == "region=auto" { s.server_region = .Auto }
+        else if line == "resolution=720p" { s.resolution = .P720 }
+        else if line == "resolution=1080p" { s.resolution = .P1080 }
+        else if line == "fps=30" { s.fps = .Fps30 }
+        else if line == "fps=60" { s.fps = .Fps60 }
+        else if line == "fit=cover" { s.fit = .Cover }
+        else if line == "fit=stretch" { s.fit = .Stretch }
+        else if line == "fit=contain" { s.fit = .Contain }
+        else if line == "channel=stable" { s.channel = .Stable }
+        else if line == "channel=beta" { s.channel = .Beta }
+    }
+    s
+}
+
+pub fn load_settings_from_disk() -> AppSettings needs { NativeHost, std.sys.Fs } {
+    let dir = get_config_dir()
+    if dir.is_empty() { return AppSettings {} }
+    let path = std.path.join(dir, "settings.conf")
+    try {
+        let raw = std.sys.Fs.read_text(path)?
+        parse_settings(raw)
+    } catch {
+        std.sys.IoError { .. } => AppSettings {}
+        std.Malformed { .. } => AppSettings {}
+    }
+}
+
+pub fn save_settings_to_disk(s: AppSettings) -> bool needs { NativeHost, std.sys.Fs } {
+    let dir = get_config_dir()
+    if dir.is_empty() { return false }
+    let path = std.path.join(dir, "settings.conf")
+    match try std.sys.write_text(path, serialize_settings(s)) {
+        .Ok(_) => true
+        .Err(_) => false
+    }
+}

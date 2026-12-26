@@ -1,10 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+CC_BIN="${OPENXCLOUD_CLANG:-}"
+if [[ -z "$CC_BIN" ]]; then
+  for cand in clang-19 clang-20 clang-21 clang; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      CC_BIN="$cand"
+      break
+    fi
+  done
+fi
+
+if [[ -z "$CC_BIN" ]]; then
+  echo "open-xCloud build requires Clang 19 or newer" >&2
+  exit 1
+fi
+
 args=()
 for arg in "$@"; do
-    [[ "$arg" == "-fno-gnu-inline-asm" ]] && continue
-    args+=("$arg")
+  [[ "$arg" == "-fno-gnu-inline-asm" ]] && continue
+  args+=("$arg")
 done
 
-exec clang-18 -fgnu-inline-asm "${args[@]}"
+extra=()
+if [[ -n "${WGPU_PREFIX:-}" ]]; then
+  extra+=("-I${WGPU_PREFIX}/include" "-L${WGPU_PREFIX}/lib" "-Wl,-rpath,${WGPU_PREFIX}/lib")
+fi
+
+exec "$CC_BIN" -fgnu-inline-asm -DUI_LINUX_HAS_WGPU=1 -DUI_LINUX_HAS_SHELL=1 -DUI_LINUX_HAS_TEXT=1 "${extra[@]}" "${args[@]}"
