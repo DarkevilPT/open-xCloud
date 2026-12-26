@@ -58,9 +58,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config cmake clang libclang-dev nasm \
-            clang-16 lld-16 \
             libva-dev libdrm-dev libudev-dev libasound2-dev libx11-dev libxkbcommon-dev \
             libxkbcommon-x11-0 libvulkan-dev pax-utils patchelf squashfs-tools file curl
+
+      - name: Install Blood-compatible LLVM
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm.sh -o /tmp/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 18
+          sudo apt-get install -y clang-18 lld-18
 
       - uses: jdx/mise-action@v2
         with:
@@ -107,7 +113,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           BLOOD_BIN: ${{ github.workspace }}/blood/.tools/blood
-          BLOOD_CC: clang-16
+          BLOOD_CC: clang-18
           APPIMAGETOOL: ${{ github.workspace }}/linux/.tools/appimagetool-aarch64.AppImage
           BLOOD_TARGET_DIR: ${{ github.workspace }}/linux/target
         run: ./blood/packaging/linux/build-appimage.sh
