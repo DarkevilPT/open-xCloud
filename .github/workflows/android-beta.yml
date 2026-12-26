@@ -1,0 +1,83 @@
+name: Android beta
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing prerelease tag to receive the APK
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build signed APK
+    if: github.event_name != 'release' || github.event.release.prerelease
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      OPENXCLOUD_KEYSTORE_B64: ${{ secrets.OPENXCLOUD_KEYSTORE_B64 }}
+      OPENXCLOUD_STORE_PASSWORD: ${{ secrets.OPENXCLOUD_STORE_PASSWORD }}
+      OPENXCLOUD_KEY_ALIAS: ${{ secrets.OPENXCLOUD_KEY_ALIAS }}
+      OPENXCLOUD_KEY_PASSWORD: ${{ secrets.OPENXCLOUD_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require the release signing key
+        run: |
+          test -n "$OPENXCLOUD_KEYSTORE_B64" || {
+            echo "OPENXCLOUD_KEYSTORE_B64 is required for beta releases" >&2
+            exit 1
+          }
+          test -n "$OPENXCLOUD_STORE_PASSWORD" || {
+            echo "OPENXCLOUD_STORE_PASSWORD is required for beta releases" >&2
+            exit 1
+          }
+          test -n "$OPENXCLOUD_KEY_ALIAS" || {
+            echo "OPENXCLOUD_KEY_ALIAS is required for beta releases" >&2
+            exit 1
+          }
+          test -n "$OPENXCLOUD_KEY_PASSWORD" || {
+            echo "OPENXCLOUD_KEY_PASSWORD is required for beta releases" >&2
+            exit 1
+          }
+          mkdir -p keystore
+          printf '%s' "$OPENXCLOUD_KEYSTORE_B64" | base64 --decode > keystore/open-xcloud.jks
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed release APK
+        run: ./gradlew assembleRelease
+
+      - name: Verify APK version and signature
+        env:
+          APK: app/build/outputs/apk/release/app-release.apk
+        run: |
+          expected="${RELEASE_TAG#v}"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$AAPT" && test -x "$APKSIGNER"
+          actual="$("$AAPT" dump badging "$APK" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")"
+          test "$actual" = "$expected" || {
+            echo "APK version $actual does not match release $expected" >&2
+            exit 1
+          }
+          "$APKSIGNER" verify --verbose "$APK"
+
+      - name: Upload signed APK to the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: app/build/outputs/apk/release/app-release.apk
+        run: |
+          cp "$APK" "open-xCloud-${RELEASE_TAG#v}.apk"
+          gh release upload "$RELEASE_TAG" "open-xCloud-${RELEASE_TAG#v}.apk" \
+            --clobber --repo "$GITHUB_REPOSITORY"

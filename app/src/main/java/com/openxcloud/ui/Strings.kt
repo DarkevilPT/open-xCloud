@@ -2720,6 +2720,8 @@ object Strings {
                 "update.failed" to "The update could not be installed",
                 "update.allow" to "Allow installs for open-xCloud, then try again",
                 "update.empty" to "No release published yet",
+                "settings.autoUpdate" to "Download updates automatically",
+                "settings.autoUpdateDescription" to "Android will still ask before replacing the app.",
                 "settings.none" to "No margins",
                 "stream.screenInfo" to "Copy screen info",
                 "library.notOwned" to "Not owned",
@@ -6603,7 +6605,7 @@ object Strings {
         )
     }
     private val tables: Map<String, Map<String, String>> = baseTables.mapValues { (tag, table) ->
-        table + (updateWords[tag] ?: updateWords.getValue("en")) +
+        table + updateWords.getValue("en") + (updateWords[tag] ?: emptyMap()) +
             (themeWords[tag] ?: themeWords.getValue("en")) +
             (playWords[tag] ?: playWords.getValue("en")) +
             (statusWords[tag] ?: statusWords.getValue("en")) +

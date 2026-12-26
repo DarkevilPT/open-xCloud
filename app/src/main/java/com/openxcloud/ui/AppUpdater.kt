@@ -5,11 +5,14 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.openxcloud.api.AppRelease
+import com.openxcloud.api.isInstallableUpdate
+import com.openxcloud.api.sameVersion
 import com.openxcloud.diagnostics.Diagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,31 +97,33 @@ object AppUpdater {
         }
         // The installer only says "invalid package", so the bytes are checked here first: a
         // truncated download or a captive-portal page must never reach it.
-        verify(target, release)
+        verify(context, target, release)
         return target
     }
 
-    private fun verify(file: File, release: AppRelease) {
+    private fun verify(context: Context, file: File, release: AppRelease) {
         if (release.apkSize > 0 && file.length() != release.apkSize) {
             file.delete()
             throw IllegalStateException("size ${file.length()} != published ${release.apkSize}")
         }
         val expected = release.sha256
-        if (!expected.isNullOrBlank()) {
-            val actual = MessageDigest.getInstance("SHA-256")
-                .let { digest -> file.inputStream().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        digest.update(buffer, 0, read)
-                    }
-                    digest.digest().joinToString("") { "%02x".format(it) }
-                } }
-            if (!actual.equals(expected, ignoreCase = true)) {
-                file.delete()
-                throw IllegalStateException("checksum mismatch")
-            }
+        if (expected.isNullOrBlank()) {
+            file.delete()
+            throw IllegalStateException("release has no SHA-256 digest")
+        }
+        val actual = MessageDigest.getInstance("SHA-256")
+            .let { digest -> file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    digest.update(buffer, 0, read)
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            } }
+        if (!actual.equals(expected, ignoreCase = true)) {
+            file.delete()
+            throw IllegalStateException("checksum mismatch")
         }
         val archive = file.inputStream().use { input ->
             java.util.zip.ZipInputStream(input).use { zip ->
@@ -134,11 +139,35 @@ object AppUpdater {
             file.delete()
             throw IllegalStateException("not an APK")
         }
+        val archiveInfo = packageInfo(context, file)
+            ?: reject(file, "could not read APK package metadata")
+        if (archiveInfo.packageName != context.packageName) {
+            reject(file, "package ${archiveInfo.packageName} is not ${context.packageName}")
+        }
+        if (!sameVersion(release.version, archiveInfo.versionName.orEmpty())) {
+            reject(file, "version ${archiveInfo.versionName} != release ${release.version}")
+        }
+        val installedInfo = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }.getOrNull() ?: reject(file, "could not read installed package metadata")
+        if (!isInstallableUpdate(
+                archiveInfo.versionName.orEmpty(),
+                installedInfo.versionName.orEmpty(),
+                archiveInfo.longVersionCode,
+                installedInfo.longVersionCode,
+            )
+        ) {
+            reject(
+                file,
+                "version ${archiveInfo.versionName}/${archiveInfo.longVersionCode} is not newer than " +
+                    "${installedInfo.versionName}/${installedInfo.longVersionCode}",
+            )
+        }
     }
 
     /** True when the file parses as this app's package, signed by the key already installed. */
     fun isOurPackage(context: Context, file: File): Boolean {
-        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: return false
+        val info = packageInfo(context, file) ?: return false
         return info.packageName == context.packageName
     }
 
@@ -150,21 +179,36 @@ object AppUpdater {
     fun signatureMatches(context: Context, file: File): Boolean {
         val manager = context.packageManager
         val installed = runCatching {
-            @Suppress("DEPRECATION")
             manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-                .signingInfo
-        }.getOrNull() ?: return true
-        val archive = runCatching {
-            manager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-                ?.signingInfo
-        }.getOrNull() ?: return true
-        val installedDigests = installed.apkContentsSigners.map { digest(it.toByteArray()) }.toSet()
-        val archiveDigests = archive.apkContentsSigners.map { digest(it.toByteArray()) }.toSet()
+        }.getOrNull() ?: return false
+        val archive = packageInfo(context, file) ?: return false
+        if (archive.packageName != context.packageName) return false
+        val installedDigests = installed.signingInfo?.apkContentsSigners
+            ?.map { digest(it.toByteArray()) }
+            ?.toSet()
+            .orEmpty()
+        val archiveDigests = archive.signingInfo?.apkContentsSigners
+            ?.map { digest(it.toByteArray()) }
+            ?.toSet()
+            .orEmpty()
         return installedDigests.isNotEmpty() && installedDigests == archiveDigests
     }
 
     private fun digest(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun packageInfo(context: Context, file: File): PackageInfo? =
+        runCatching {
+            context.packageManager.getPackageArchiveInfo(
+                file.absolutePath,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+        }.getOrNull()
+
+    private fun reject(file: File, reason: String): Nothing {
+        file.delete()
+        throw IllegalStateException(reason)
+    }
 
     /** False means the person has to allow this app to install packages first. */
     fun install(context: Context, file: File): Boolean {

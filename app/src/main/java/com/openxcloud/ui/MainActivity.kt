@@ -1144,8 +1144,8 @@ class MainActivity : AppCompatActivity() {
      * One quiet check at launch, so the ticker can say an update exists without the person having
      * to open the update screen first.
      */
-    private fun checkForUpdatesSilently() {
-        if (updateCheckedSilently) return
+    private fun checkForUpdatesSilently(force: Boolean = false) {
+        if (updateCheckedSilently && !force) return
         updateCheckedSilently = true
         scope.launch {
             val result = runCatching { updateClient.releases() }
@@ -1170,6 +1170,16 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 refreshTicker()
+                if (
+                    newer != null &&
+                    settings.autoUpdateEnabled &&
+                    settings.autoUpdateLastTag != newer.tag &&
+                    !updateBusy
+                ) {
+                    settings.autoUpdateLastTag = newer.tag
+                    Diagnostics.event("auto-update starting: " + newer.tag)
+                    installRelease(newer)
+                }
             }
         }
     }
@@ -1679,6 +1689,14 @@ class MainActivity : AppCompatActivity() {
                 ) { code ->
                     settings.market = code
                     loadCatalogue()
+                },
+            )
+            sistemaBody.addView(
+                settingsToggle(t("settings.autoUpdate"), settings.autoUpdateEnabled) {
+                    settings.autoUpdateEnabled = it
+                    if (!it) settings.autoUpdateLastTag = ""
+                    toggleSettings(true)
+                    if (it) checkForUpdatesSilently(force = true)
                 },
             )
 
