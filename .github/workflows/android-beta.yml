@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing prerelease tag to receive the APK
+        description: Existing release tag to receive the APK
         required: true
         type: string
 
@@ -32,17 +32,29 @@ jobs:
         id: signing
         run: |
           version="${RELEASE_TAG#v}"
+          case "$version" in
+            *-alpha*|*-beta*|*-rc*) is_beta=true ;;
+            *) is_beta=false ;;
+          esac
           if [ -n "$OPENXCLOUD_KEYSTORE_B64" ] && [ -n "$OPENXCLOUD_STORE_PASSWORD" ] && [ -n "$OPENXCLOUD_KEY_ALIAS" ] && [ -n "$OPENXCLOUD_KEY_PASSWORD" ]; then
             mkdir -p keystore
             printf '%s' "$OPENXCLOUD_KEYSTORE_B64" | base64 --decode > keystore/open-xcloud.jks
             echo "mode=signed" >> "$GITHUB_OUTPUT"
             echo "apk=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
-            echo "asset=open-xCloud-${version}.apk" >> "$GITHUB_OUTPUT"
+            if [ "$is_beta" = true ]; then
+              echo "asset=open-xCloud-${version}-debug.apk" >> "$GITHUB_OUTPUT"
+            else
+              echo "asset=open-xCloud-${version}.apk" >> "$GITHUB_OUTPUT"
+            fi
           else
-            echo "::warning title=Clean-install beta::No release keystore configured; publishing a debug-signed APK that requires uninstalling the old version."
+            if [ "$is_beta" != true ]; then
+              echo "::error title=Stable release signing required::Configure the four OPENXCLOUD_* signing secrets before publishing a stable APK."
+              exit 1
+            fi
+            echo "::warning title=Beta debug signing::No release keystore configured; this beta requires uninstalling the previous build before installation."
             echo "mode=clean-install-debug" >> "$GITHUB_OUTPUT"
             echo "apk=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
-            echo "asset=open-xCloud-${version}-clean-install-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "asset=open-xCloud-${version}-debug.apk" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-java@v4
@@ -75,7 +87,7 @@ jobs:
           }
           "$APKSIGNER" verify --verbose "$APK"
 
-      - name: Upload APK to the prerelease
+      - name: Upload APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
           APK: ${{ steps.signing.outputs.apk }}

@@ -28,6 +28,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
         val request = Request.Builder()
             .url("https://api.github.com/repos/DarkevilPT/open-xCloud/releases?per_page=40")
             .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "open-xCloud-Android")
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
@@ -49,31 +50,51 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
     private fun parse(json: JSONObject?): AppRelease? {
         if (json == null) return null
         val assets = json.optJSONArray("assets") ?: JSONArray()
-        var apkUrl = ""
-        var apkSize = 0L
-        var digest: String? = null
+        val version = json.optString("tag_name").trim().removePrefix("v")
+        if (version.isBlank()) return null
+        val prerelease = json.optBoolean("prerelease", false)
+        var selected: JSONObject? = null
+        var selectedPriority = 0
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name")
-            if (!name.endsWith(".apk", ignoreCase = true)) continue
-            apkUrl = asset.optString("browser_download_url").trim()
-            apkSize = asset.optLong("size")
-            digest = asset.optString("digest", "").removePrefix("sha256:").takeIf { it.isNotBlank() }
-            break
+            val priority = apkAssetPriority(name, version, prerelease)
+            if (priority > selectedPriority) {
+                selected = asset
+                selectedPriority = priority
+            }
         }
+        val asset = selected ?: return null
+        val apkUrl = asset.optString("browser_download_url").trim()
         if (apkUrl.isBlank()) return null
         val tag = json.optString("tag_name").trim()
         if (tag.isBlank()) return null
         return AppRelease(
             tag = tag,
-            version = tag.removePrefix("v"),
+            version = version,
             notes = json.optString("body").trim(),
             apkUrl = apkUrl,
-            apkSize = apkSize,
-            prerelease = json.optBoolean("prerelease", false),
-            sha256 = digest,
+            apkSize = asset.optLong("size"),
+            prerelease = prerelease,
+            sha256 = asset.optString("digest", "").removePrefix("sha256:").takeIf { it.isNotBlank() },
         )
     }
+}
+
+/**
+ * Stable releases use the exact versioned APK name; beta releases use `-debug`. The old
+ * `-clean-install-debug` assets are deliberately ignored so the updater never downloads an APK
+ * that is known not to carry the release signing key.
+ */
+internal fun apkAssetPriority(name: String, version: String, prerelease: Boolean): Int {
+    if (!name.endsWith(".apk", ignoreCase = true)) return 0
+    if (name.contains("clean-install-debug", ignoreCase = true)) return 0
+    val preferred = if (prerelease) {
+        "open-xCloud-${version}-debug.apk"
+    } else {
+        "open-xCloud-${version}.apk"
+    }
+    return if (name.equals(preferred, ignoreCase = true)) 2 else 1
 }
 
 /**

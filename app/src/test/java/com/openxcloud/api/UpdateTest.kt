@@ -93,4 +93,16 @@ class UpdateTest {
         assertFalse(isInstallableUpdate("0.15.11-beta.4", "0.15.11-beta.3", 134, 134))
         assertFalse(isInstallableUpdate("0.15.11-beta.3", "0.15.11-beta.3", 135, 134))
     }
+
+    @Test
+    fun stableAssetUsesTheUnsignedNameAndIgnoresLegacyCleanInstallAsset() {
+        assertEquals(2, apkAssetPriority("open-xCloud-0.15.13.apk", "0.15.13", false))
+        assertEquals(0, apkAssetPriority("open-xCloud-0.15.13-clean-install-debug.apk", "0.15.13", false))
+    }
+
+    @Test
+    fun betaAssetUsesTheDebugSuffix() {
+        assertEquals(2, apkAssetPriority("open-xCloud-0.15.13-beta.1-debug.apk", "0.15.13-beta.1", true))
+        assertEquals(0, apkAssetPriority("open-xCloud-0.15.13-beta.1-clean-install-debug.apk", "0.15.13-beta.1", true))
+    }
 }
