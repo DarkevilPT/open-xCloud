@@ -1,7 +1,8 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.12-linux-beta.1"
+pub const APP_VERSION: str = "0.15.12-linux-beta.2"
+pub const MAX_GPU_COVERS: u64 = 100u64
 
 @derive(Copy, Eq)
 pub enum Overlay {
@@ -35,6 +36,14 @@ pub enum Msg {
     SelectGame { idx: u64 }
     OpenGameDetails { idx: u64 }
     LaunchSelected
+    OpenOnWeb
+    StopStream
+    RetryStream
+    ToggleStreamHud
+    StreamSendGuide
+    StreamKey { key: ui.KeyIn, pressed: bool }
+    StreamText { text: str }
+    StreamReleaseKeys
     ToggleFavorite { idx: u64 }
     ToggleSearch
     SearchChanged { query: str }
@@ -66,21 +75,43 @@ pub enum Msg {
 pub struct AppState {
     host_handle: u64 = 0u64
     logo_image: ui.ImageId = ui.ImageId.none()
+    avatar_image: ui.ImageId = ui.ImageId.none()
     tab: LibraryTab = LibraryTab.All
     settings: AppSettings = AppSettings {}
     overlay: Overlay = Overlay.None
     search_open: bool = false
     search_query: str = ""
     games: Vec<GameEntry> = []
+    favorites: Vec<str> = []
     selected_idx: u64 = 0u64
     link: LinkState = LinkState.Loading
-    live_catalog_applied: bool = false
+    catalog_gen_applied: u64 = 0u64
+    account_titles_count: u64 = 0u64
+    account_sync_triggered: bool = false
     covers_uploaded: u64 = 0u64
     auth_step: AuthStep = AuthStep.SignedOut
     auth_code: str = ""
     auth_uri: str = "https://www.microsoft.com/link"
     auth_label: str = ""
     auth_error: str = ""
+    auth_host: str = ""
+    auth_region: str = ""
+    auth_offering: str = ""
+    stream_active: bool = false
+    stream_status: u64 = 0u64
+    stream_title: str = ""
+    stream_product_id: str = ""
+    stream_title_id: str = ""
+    stream_msg: str = ""
+    stream_error: str = ""
+    stream_stats: str = ""
+    stream_hud_visible: bool = true
+    stream_image: ui.ImageId = ui.ImageId.none()
+    stream_cover: ui.ImageId = ui.ImageId.none()
+    stream_frame_w: u64 = 0u64
+    stream_frame_h: u64 = 0u64
+    stream_last_seq: u64 = 0u64
+    stream_frame_buf: Vec<u8> = []
     update_state: UpdateCheckState = UpdateCheckState.Idle
     update_tag: str = ""
     update_url: str = "https://github.com/DarkevilPT/open-xCloud/releases"
@@ -115,10 +146,15 @@ fn launch_url_for(g: GameEntry) -> str {
 
 fn status_summary(s: AppState) -> str {
     let n = s.games.len()
+    let owned_n = count_owned(s.games.view_of())
     let theme_lbl = theme_name(s.settings.theme)
     match s.link {
         .Loading => "Syncing Xbox Cloud Gaming catalog (${n} ready) • ${theme_lbl}"
-        .Synced => "${n} cloud titles synced (${s.covers_uploaded} covers) • ${theme_lbl}"
+        .Synced => if s.auth_step == .SignedIn {
+            "${n} cloud titles • ${owned_n} in My Library • ${theme_lbl}"
+        } else {
+            "${n} cloud titles synced (${s.covers_uploaded} covers) • ${theme_lbl}"
+        }
         .Offline => "${n} starter titles (offline mode) • ${theme_lbl}"
     }
 }
@@ -128,9 +164,15 @@ fn ticker_message(s: AppState) -> str {
         return s.status_toast.clone()
     }
     let auth_txt = if s.auth_step == .SignedIn {
-        "Xbox Account Ready"
+        if !s.auth_label.is_empty() {
+            if !s.auth_region.is_empty() { "${s.auth_label} (${s.auth_region})" } else { s.auth_label.clone() }
+        } else {
+            "Xbox Account Ready"
+        }
+    } else if s.auth_step == .Requesting {
+        "Signing in to Xbox Live..."
     } else {
-        "Browse freely or Sign In to launch"
+        "Browse freely or Sign In to play"
     }
     "Xbox Cloud Gaming • ${auth_txt} • ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}"
 }
@@ -297,23 +339,51 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             align: .Center
             style: tabs_shell
         }) { mut v =>
-            draw_tab_pill(mut v, "tab_all", "All Games", s.tab == .All, p, .SelectTab { tab: .All }) { mut v, ink =>
+            let all_n = s.games.len()
+            let owned_n = count_owned(s.games.view_of())
+            let fav_n = count_favorites(s.games.view_of())
+            let all_lbl = if all_n > 0u64 { "All Games (${all_n})" } else { "All Games" }
+            let mine_lbl = if owned_n > 0u64 { "My Library (${owned_n})" } else { "My Library" }
+            let fav_lbl = if fav_n > 0u64 { "Favorites (${fav_n})" } else { "Favorites" }
+            draw_tab_pill(mut v, "tab_all", all_lbl, s.tab == .All, p, .SelectTab { tab: .All }) { mut v, ink =>
                 draw_icon_home(mut v, "ic_tab_all", 16.0, ink)
             }
-            draw_tab_pill(mut v, "tab_mine", "My Library", s.tab == .MyLibrary, p, .SelectTab { tab: .MyLibrary }) { mut v, ink =>
+            draw_tab_pill(mut v, "tab_mine", mine_lbl, s.tab == .MyLibrary, p, .SelectTab { tab: .MyLibrary }) { mut v, ink =>
                 draw_icon_library(mut v, "ic_tab_mine", 16.0, ink)
             }
-            draw_tab_pill(mut v, "tab_fav", "Favorites", s.tab == .Favorites, p, .SelectTab { tab: .Favorites }) { mut v, ink =>
+            draw_tab_pill(mut v, "tab_fav", fav_lbl, s.tab == .Favorites, p, .SelectTab { tab: .Favorites }) { mut v, ink =>
                 draw_icon_heart(mut v, "ic_tab_fav", 16.0, ink, s.tab == .Favorites)
             }
         }
 
-        // 3. Right Android circular icon buttons
+        // 3. Right Android circular icon buttons (shows real Xbox Gamerpic when signed in!)
         v.row("action_btns", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
             let signed_in = s.auth_step == .SignedIn
-            draw_circle_icon_btn(mut v, "btn_account", s.overlay == .Account, signed_in, p, .OpenOverlay { overlay: .Account }) { mut v, ink =>
-                let c = if signed_in { p.accent } else { ink }
-                draw_icon_account(mut v, "ic_acc", 20.0, c)
+            if signed_in && !s.avatar_image.is_none() {
+                let av_st = v.style(ui.Style {
+                    bg: .Some(p.pill_bg)
+                    hover_bg: .Some(p.pill_hover)
+                    border_w: 2.0
+                    border: .Some(p.accent)
+                    corners: .Circle
+                    radius: 21.0
+                    clip_children: true
+                })
+                v.row("btn_account", ui.Box {
+                    w: .Fixed { pt: 42.0 }
+                    h: .Fixed { pt: 42.0 }
+                    align: .Center
+                    justify: .Center
+                    style: av_st
+                }) { mut v =>
+                    v.on_click(.OpenOverlay { overlay: .Account })
+                    v.image("acc_pic", ui.Size { w: 38.0, h: 38.0 }, s.avatar_image)
+                }
+            } else {
+                draw_circle_icon_btn(mut v, "btn_account", s.overlay == .Account, signed_in, p, .OpenOverlay { overlay: .Account }) { mut v, ink =>
+                    let c = if signed_in { p.accent } else { ink }
+                    draw_icon_account(mut v, "ic_acc", 20.0, c)
+                }
             }
             draw_circle_icon_btn(mut v, "btn_search", s.search_open, false, p, .ToggleSearch) { mut v, ink =>
                 draw_icon_search(mut v, "ic_srch", 20.0, ink)
@@ -530,6 +600,16 @@ fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         }) { mut v =>
             if !g.image.is_none() {
                 v.image("hero_img", ui.Size { w: 152.0, h: 98.0 }, g.image)
+            } else {
+                let ph_st = v.style(ui.Style {
+                    gradient: .Some(ui.Gradient {
+                        from: ui.Color.from_rgb(g.c1, 1.0)
+                        to: ui.Color.from_rgb(g.c2, 1.0)
+                        vertical: true
+                        rim_alpha: 0.15
+                    })
+                })
+                v.rect("hero_ph", ui.Box { w: .Fill, h: .Fill, style: ph_st })
             }
         }
 
@@ -617,9 +697,22 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
             justify: .Center
         }) { mut v =>
             draw_icon_cloud(mut v, "empty_cloud", 44.0, p.text_muted)
-            v.text("et", "No games match this view", empty_title)
-            v.text("es", "Try another tab, clear your search, or refresh the Xbox catalog.", empty_sub)
-            draw_pill_button(mut v, "empty_reset", "Show All Games", false, true, p, .SelectTab { tab: .All })
+            if s.tab == .MyLibrary && s.auth_step != .SignedIn {
+                v.text("et", "Sign in to view your Xbox Library", empty_title)
+                v.text("es", "Your owned titles, Game Pass library, and recently played games sync automatically after sign-in.", empty_sub)
+                draw_pill_button(mut v, "empty_signin", "Sign in with Microsoft", false, true, p, .OpenOverlay { overlay: .Account })
+            } else if s.tab == .MyLibrary && s.link == .Loading {
+                v.text("et", "Syncing your Xbox account library...", empty_title)
+                v.text("es", "Fetching your entitlements and recently played titles from Xbox Cloud Gaming.", empty_sub)
+            } else if s.tab == .Favorites && s.search_query.is_empty() {
+                v.text("et", "No favorite games yet", empty_title)
+                v.text("es", "Click the heart button on any game or press F to pin it to Favorites.", empty_sub)
+                draw_pill_button(mut v, "empty_reset", "Browse All Games", false, true, p, .SelectTab { tab: .All })
+            } else {
+                v.text("et", "No games match this view", empty_title)
+                v.text("es", "Try another tab, clear your search, or refresh the Xbox catalog.", empty_sub)
+                draw_pill_button(mut v, "empty_reset", "Show All Games", false, true, p, .SelectTab { tab: .All })
+            }
         }
         return
     }
@@ -703,6 +796,16 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
                         }) { mut v =>
                             if !g.image.is_none() {
                                 v.image("art", ui.Size { w: img_w, h: img_h }, g.image)
+                            } else {
+                                let ph_st = v.style(ui.Style {
+                                    gradient: .Some(ui.Gradient {
+                                        from: ui.Color.from_rgb(g.c1, 1.0)
+                                        to: ui.Color.from_rgb(g.c2, 1.0)
+                                        vertical: true
+                                        rim_alpha: 0.12
+                                    })
+                                })
+                                v.rect("art_ph", ui.Box { w: .Fill, h: .Fill, style: ph_st })
                             }
 
                             // Overlay badges at top + cinematic gradient caption at bottom
@@ -1036,7 +1139,7 @@ fn draw_account_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
                 }
             }
             .Requesting => {
-                v.text("a_req", "Requesting device code from login.live.com...", body_st)
+                v.text("a_req", "Contacting Microsoft identity & Xbox Live services...", body_st)
                 v.row("a_c", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
                     draw_pill_button(mut v, "btn_cancel_req", "Cancel", false, false, p, .CancelSignIn)
                 }
@@ -1055,9 +1158,50 @@ fn draw_account_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
                 }
             }
             .SignedIn => {
+                let tag_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_ui(18.0, ui.FACE_BOLD) })
+                let meta_st = v.style(ui.Style { color: .Some(p.accent), font: font_ui(12.5, ui.FACE_BOLD) })
+                let prof_box = v.style(ui.Style {
+                    bg: .Some(p.surface)
+                    border_w: 1.0
+                    border: .Some(p.border)
+                    radius: 16.0
+                    pad: ui.Insets.all(14.0)
+                })
+                let av_ring = v.style(ui.Style {
+                    bg: .Some(p.pill_bg)
+                    border_w: 2.0
+                    border: .Some(p.accent)
+                    corners: .Circle
+                    radius: 34.0
+                    clip_children: true
+                })
                 let lbl = if s.auth_label.is_empty() { "Xbox Account Connected" } else { s.auth_label }
-                v.text("a_ok", "${lbl}. Your Xbox Live token is saved locally in ~/.config/open-xcloud/account.json (0600).", body_st)
-                v.row("a_out", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .End }) { mut v =>
+                let off = if s.auth_offering.is_empty() { "Xbox Cloud Gaming" } else { s.auth_offering }
+                let reg_txt = if s.auth_region.is_empty() { region_label(s.settings.server_region) } else { s.auth_region }
+                let owned_n = count_owned(s.games.view_of())
+
+                v.row("a_prof", ui.Box { w: .Fill, h: .Hug, gap: 14.0, align: .Center, style: prof_box }) { mut v =>
+                    v.row("a_av", ui.Box {
+                        w: .Fixed { pt: 68.0 }
+                        h: .Fixed { pt: 68.0 }
+                        align: .Center
+                        justify: .Center
+                        style: av_ring
+                    }) { mut v =>
+                        if !s.avatar_image.is_none() {
+                            v.image("a_av_img", ui.Size { w: 64.0, h: 64.0 }, s.avatar_image)
+                        } else {
+                            draw_icon_account(mut v, "a_av_ic", 32.0, p.accent)
+                        }
+                    }
+                    v.col("a_info", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                        v.text("a_tag", lbl, tag_st)
+                        v.text("a_off", "${off} • ${reg_txt}", meta_st)
+                        v.text("a_lib", "${owned_n} playable titles in My Library (${s.account_titles_count} account titles synced)", body_st)
+                    }
+                }
+                v.row("a_out", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .SpaceBetween }) { mut v =>
+                    draw_pill_button(mut v, "btn_resync", "Sync Library", false, false, p, .RefreshCatalog)
                     draw_pill_button(mut v, "btn_signout", "Sign Out", false, false, p, .SignOut)
                 }
             }
@@ -1095,36 +1239,217 @@ fn draw_game_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             }
             v.col("gm_meta", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
                 let pub_name = if g.publisher.is_empty() { "Xbox Cloud Gaming" } else { g.publisher }
+                let own_txt = if g.owned { "Owned / Ready to Stream" } else if s.auth_step == .SignedIn { "Not in My Library" } else { "Sign in to stream" }
                 v.text("gm_pub", pub_name, sub_st)
-                v.text("gm_badge", "Status: ${g.badge}", meta_st)
+                v.text("gm_badge", "Status: ${g.badge} • ${own_txt}", meta_st)
                 v.text("gm_id", "Product ID: ${g.product_id}", meta_st)
                 v.text("gm_prof", "Profile: ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}", meta_st)
             }
         }
         v.row("gm_acts", ui.Box { w: .Fill, h: .Hug, gap: 10.0, justify: .SpaceBetween }) { mut v =>
-            draw_pill_button(
-                mut v,
-                "gm_fav",
-                if g.favorite { "Remove Favorite" } else { "Add to Favorites" },
-                g.favorite,
-                false,
-                p,
-                .ToggleFavorite { idx },
-            )
-            draw_pill_button(mut v, "gm_play", "Launch on Xbox Cloud Gaming", false, true, p, .LaunchSelected)
+            v.row("gm_left", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+                draw_pill_button(
+                    mut v,
+                    "gm_fav",
+                    if g.favorite { "Remove Favorite" } else { "Favorite" },
+                    g.favorite,
+                    false,
+                    p,
+                    .ToggleFavorite { idx },
+                )
+                draw_pill_button(mut v, "gm_web", "Web Page", false, false, p, .OpenOnWeb)
+            }
+            draw_pill_button(mut v, "gm_play", "Play Now", false, true, p, .LaunchSelected)
         }
     }
 }
 
 fn draw_app_menu_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     let sub_st = v.style(ui.Style { color: .Some(p.text_muted), font: font_ui(12.0, ui.FACE_REGULAR) })
+    let acc_lbl = if s.auth_step == .SignedIn {
+        if !s.auth_label.is_empty() { "Xbox Account: ${s.auth_label}" } else { "Xbox Account (Connected)" }
+    } else {
+        "Sign In with Microsoft"
+    }
     draw_modal_frame(mut v, "menu_modal", "open-xCloud Menu", 420.0, p) { mut v =>
-        v.text("mm_ver", "Version ${APP_VERSION} • Linux Native Desktop", sub_st)
+        v.text("mm_ver", "Version ${APP_VERSION} • Linux Desktop", sub_st)
         v.col("mm_btns", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
             draw_pill_button(mut v, "mm_refresh", "Refresh Xbox Cloud Catalog", false, false, p, .RefreshCatalog)
-            draw_pill_button(mut v, "mm_acc", if s.auth_step == .SignedIn { "Xbox Account (Connected)" } else { "Sign In with Microsoft" }, false, false, p, .OpenOverlay { overlay: .Account })
+            draw_pill_button(mut v, "mm_acc", acc_lbl, s.auth_step == .SignedIn, false, p, .OpenOverlay { overlay: .Account })
             draw_pill_button(mut v, "mm_cfg", "Settings & Themes", false, false, p, .OpenOverlay { overlay: .Settings })
             draw_pill_button(mut v, "mm_exit", "Exit open-xCloud", false, false, p, .OpenOverlay { overlay: .ExitConfirm })
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// In-Window Live Xbox Cloud Gaming Stream View (WebRTC + H.264 + Opus + Input)
+// -------------------------------------------------------------------------
+
+fn compute_video_size(vw: f32, vh: f32, fw: u64, fh: u64, fit: ScreenFit) -> (f32, f32) {
+    let src_w = if fw > 0u64 { fw.to_f64().to_f32() } else { 16.0 }
+    let src_h = if fh > 0u64 { fh.to_f64().to_f32() } else { 9.0 }
+    let src_ar = src_w / src_h
+    let win_ar = if vh > 1.0 { vw / vh } else { 16.0 / 9.0 }
+    match fit {
+        .Stretch => (vw, vh)
+        .Contain => if win_ar > src_ar { (vh * src_ar, vh) } else { (vw, vw / src_ar) }
+        .Cover => if win_ar > src_ar { (vw, vw / src_ar) } else { (vh * src_ar, vh) }
+    }
+}
+
+fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f32) {
+    let black_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x020408u32, 1.0))
+        clip_children: true
+    })
+    let hud_bar_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x080E18u32, 0.86))
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.45))
+        radius: 14.0
+        pad: ui.Insets.xy(14.0, 8.0)
+    })
+    let title_st = v.style(ui.Style {
+        color: .Some(p.text_primary)
+        font: font_ui(14.5, ui.FACE_BOLD)
+    })
+    let stat_st = v.style(ui.Style {
+        bg: .Some(p.accent_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.55))
+        color: .Some(p.accent)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(10.0, 3.0)
+        font: font_ui(11.0, ui.FACE_BOLD)
+    })
+    let hint_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x080E18u32, 0.78))
+        color: .Some(p.text_secondary)
+        radius: 999.0
+        corners: .Capsule
+        pad: ui.Insets.xy(14.0, 5.0)
+        font: font_ui(11.0, ui.FACE_MEDIUM)
+    })
+
+    // Stream-mode shortcuts
+    v.key(ui.KeyIn.F { n: 1u8 }, ui.Mods {}, .StreamSendGuide)
+    v.key(ui.KeyIn.F { n: 2u8 }, ui.Mods {}, .ToggleStreamHud)
+    v.key(ui.KeyIn.F { n: 11u8 }, ui.Mods {}, .WindowFullscreen)
+    v.key(ui.KeyIn.Escape, ui.Mods {}, .ToggleStreamHud)
+
+    v.stack("stream_root", ui.Box { w: .Fill, h: .Fill, style: black_st }) { mut v =>
+        // Layer 0: Interactive Video Surface (captures keyboard press/release -> Xbox gamepad)
+        v.row("stream_surface", ui.Box {
+            w: .Fill
+            h: .Fill
+            align: .Center
+            justify: .Center
+        }) { mut v =>
+            if !s.stream_image.is_none() {
+                let (dw, dh) = compute_video_size(vw, vh, s.stream_frame_w, s.stream_frame_h, s.settings.fit)
+                v.image("stream_video", ui.Size { w: dw, h: dh }, s.stream_image)
+            }
+        }
+        v.on_input { move ev =>
+            match ev.kind {
+                .Down { .. } => .Take
+                .Key { key, repeat } => if repeat { .Take } else { .Send(.StreamKey { key, pressed: true }) }
+                .KeyUp { key } => .Send(.StreamKey { key, pressed: false })
+                .Text { text } => .Send(.StreamText { text: move text })
+                .Blur => .Send(.StreamReleaseKeys)
+                _ => .Pass
+            }
+        }
+
+        // Layer 1: Connecting / Provisioning / Queue / Error Center Card (hidden once live video is playing)
+        let show_status_card = s.stream_image.is_none() || s.stream_status == 5u64 || s.stream_status == 6u64
+        if show_status_card {
+            let card_st = v.style(ui.Style {
+                bg: .Some(ui.Color.from_rgb(0x0B1320u32, 0.94))
+                border_w: 1.5
+                border: .Some(if s.stream_status == 5u64 { p.danger } else { p.accent })
+                radius: 20.0
+                pad: ui.Insets.all(24.0)
+                shadow_blur: 28.0
+                shadow_dy: 10.0
+                shadow_alpha: 0.55
+            })
+            let h_st = v.style(ui.Style { color: .Some(p.text_primary), font: font_centered(20.0, ui.FACE_BOLD) })
+            let m_st = v.style(ui.Style { color: .Some(if s.stream_status == 5u64 { p.danger } else { p.accent }), font: font_centered(13.5, ui.FACE_BOLD) })
+            let e_st = v.style(ui.Style { color: .Some(p.text_secondary), font: font_centered(12.5, ui.FACE_REGULAR) })
+            let art_wrap = v.style(ui.Style {
+                bg: .Some(p.surface)
+                border_w: 1.25
+                border: .Some(p.border)
+                radius: 12.0
+                clip_children: true
+            })
+
+            v.row("stream_center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.col("stream_card", ui.Box { w: .Fixed { pt: 480.0 }, h: .Hug, gap: 14.0, align: .Center, style: card_st }) { mut v =>
+                    if !s.stream_cover.is_none() {
+                        v.row("sc_art", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fixed { pt: 160.0 }, style: art_wrap }) { mut v =>
+                            v.image("sc_img", ui.Size { w: 240.0, h: 160.0 }, s.stream_cover)
+                        }
+                    }
+                    v.text("sc_title", s.stream_title, h_st)
+                    let msg = if s.stream_msg.is_empty() { "Connecting to Xbox Cloud Gaming..." } else { s.stream_msg }
+                    v.text("sc_msg", msg, m_st)
+                    if !s.stream_error.is_empty() {
+                        v.text("sc_err", s.stream_error, e_st)
+                    } else {
+                        v.text("sc_sub", "${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}", e_st)
+                    }
+                    v.row("sc_btns", ui.Box { w: .Hug, h: .Hug, gap: 10.0 }) { mut v =>
+                        if s.stream_status == 5u64 || s.stream_status == 6u64 {
+                            draw_pill_button(mut v, "sc_retry", "Try Again", false, true, p, .RetryStream)
+                        }
+                        draw_pill_button(mut v, "sc_stop", "Back to Library", false, false, p, .StopStream)
+                    }
+                }
+            }
+        }
+
+        // Layer 2: Floating Top HUD + Bottom Controls Hint
+        v.col("stream_hud_wrap", ui.Box {
+            w: .Fill
+            h: .Fill
+            justify: .SpaceBetween
+            pad: ui.Insets.all(14.0)
+        }) { mut v =>
+            if s.stream_hud_visible {
+                v.row("stream_hud", ui.Box {
+                    w: .Fill
+                    h: .Hug
+                    gap: 10.0
+                    align: .Center
+                    justify: .SpaceBetween
+                    style: hud_bar_st
+                }) { mut v =>
+                    v.row("sh_left", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+                        v.text("sh_title", s.stream_title, title_st)
+                        let badge = if !s.stream_stats.is_empty() { s.stream_stats } else if !s.stream_msg.is_empty() { s.stream_msg } else { "Connecting..." }
+                        v.text("sh_stat", badge, stat_st)
+                    }
+                    v.row("sh_right", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                        draw_pill_button(mut v, "sh_guide", "Xbox Guide", false, false, p, .StreamSendGuide)
+                        draw_pill_button(mut v, "sh_fit", fit_label(s.settings.fit), false, false, p, .CycleFit)
+                        draw_pill_button(mut v, "sh_full", "Fullscreen", false, false, p, .WindowFullscreen)
+                        draw_pill_button(mut v, "sh_hide", "Hide HUD", false, false, p, .ToggleStreamHud)
+                        draw_pill_button(mut v, "sh_exit", "End Stream", false, true, p, .StopStream)
+                    }
+                }
+                v.row("sh_bot", ui.Box { w: .Fill, h: .Hug, justify: .Center }) { mut v =>
+                    v.text("sh_hint", "Gamepad auto-detected • Keyboard: Arrows=D-Pad, Enter/Space=A, Backspace=B, Tab=View, F1=Xbox Guide, F2/Esc=HUD, F11=Fullscreen", hint_st)
+                }
+            } else {
+                v.row("sh_mini", ui.Box { w: .Fill, h: .Hug, justify: .End }) { mut v =>
+                    draw_pill_button(mut v, "sh_show", "HUD (F2)", false, false, p, .ToggleStreamHud)
+                }
+                v.spacer("sh_sp", .Fill, .Fill)
+            }
         }
     }
 }
@@ -1148,6 +1473,11 @@ pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
     let p = palette_for(s.settings.theme)
     let vw = v.width()
     let vh = v.height()
+
+    if s.stream_active {
+        draw_stream_view(s, mut v, p, vw, vh)
+        return
+    }
 
     let root_st = v.style(ui.Style {
         gradient: .Some(ui.Gradient {
@@ -1213,67 +1543,89 @@ fn upload_rgba_to_host(host: u64, existing: ui.ImageId, rgba: [u8], w: u64, h: u
     ui.ImageId { raw: raw.to_u32() }
 }
 
+fn release_host_image(host: u64, img: ui.ImageId) needs { ui.WindowHost } {
+    if host != 0u64 && !img.is_none() {
+        let _ = ui.WindowHost.release_image(host, img.raw.to_u64())
+    }
+}
+
+fn prioritize_visible_covers(s: AppState) needs { NativeHost } {
+    let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+    let lim = if vis.len() < 28u64 { vis.len() } else { 28u64 }
+    for i in 0..lim {
+        let gidx = vis[i]
+        if gidx < s.games.len() && !s.games[gidx].has_real_cover {
+            let _ = NativeHost.catalog_prioritize_cover(gidx)
+        }
+    }
+}
+
+fn count_active_gpu_covers(games: [GameEntry]) -> u64 {
+    let n: u64 = 0u64
+    for i in 0..games.len() {
+        if !games[i].image.is_none() { n = n + 1u64 }
+    }
+    n
+}
+
+fn evict_one_cover_slot(mut s: AppState, keep_idx: u64) -> ui.ImageId needs { ui.WindowHost } {
+    // Prefer evicting a cover from a game not currently selected or visible
+    let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+    for rev in 0..s.games.len() {
+        let idx = s.games.len() - 1u64 - rev
+        if idx == keep_idx || idx == s.selected_idx { continue }
+        if s.games[idx].image.is_none() { continue }
+        let in_top_vis = false
+        let check_n = if vis.len() < 24u64 { vis.len() } else { 24u64 }
+        for k in 0..check_n {
+            if vis[k] == idx { in_top_vis = true; break }
+        }
+        if !in_top_vis {
+            let recycled = s.games[idx].image
+            s.games[idx].image = ui.ImageId.none()
+            s.games[idx].has_real_cover = false
+            return recycled
+        }
+    }
+    ui.ImageId.none()
+}
+
 fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
-    // 1. Live Xbox Game Pass catalog metadata
-    let cstat = NativeHost.catalog_status()
-    if cstat == 2u64 {
-        s.link = .Synced
-        if !s.live_catalog_applied {
-            let n = NativeHost.catalog_count()
-            if n > 0u64 {
-                let fresh: Vec<GameEntry> = []
-                for i in 0..n {
-                    let pid = read_catalog_field(i, 0u64)
-                    let tid = read_catalog_field(i, 1u64)
-                    let name = read_catalog_field(i, 2u64)
-                    let pub_name = read_catalog_field(i, 3u64)
-                    let (c1, c2, acc) = color_triplet_for_index(i)
-                    let fallback = generate_fallback_cover(c1, c2, acc, i + 1u64)
-                    let reuse = if i < s.games.len() { s.games[i].image } else { ui.ImageId.none() }
-                    let img = upload_rgba_to_host(s.host_handle, reuse, fallback.view_of(), COVER_W, COVER_H)
-                    fresh.push(GameEntry {
-                        product_id: move pid
-                        title_id: move tid
-                        name: move name
-                        publisher: move pub_name
-                        badge: "GAME PASS"
-                        owned: true
-                        favorite: i < 3u64
-                        image: img
-                        has_real_cover: false
-                        c1
-                        c2
-                        accent: acc
-                    })
+    // 1. Live Xbox Cloud Gaming Stream (highest priority when streaming)
+    if s.stream_active {
+        let sst = NativeHost.stream_status()
+        s.stream_status = sst
+        s.stream_msg = read_stream_field(0u64)
+        s.stream_error = read_stream_field(1u64)
+        s.stream_stats = read_stream_field(2u64)
+
+        let seq = NativeHost.stream_frame_seq()
+        if seq > s.stream_last_seq {
+            if s.stream_frame_buf.len() < STREAM_MAX_BYTES {
+                s.stream_frame_buf = Vec.filled<u8>(STREAM_MAX_BYTES, 0u8)
+            }
+            let dims = Vec.filled<u64>(2u64, 0u64)
+            let got_seq = {
+                let bsl = s.stream_frame_buf.items.slice_mut(0u64, STREAM_MAX_BYTES)
+                let dsl = dims.items.slice_mut(0u64, 2u64)
+                NativeHost.stream_take_frame(mut bsl, mut dsl)
+            }
+            if got_seq > s.stream_last_seq && dims[0] > 0u64 && dims[1] > 0u64 {
+                let need = dims[0] * dims[1] * 4u64
+                if need <= s.stream_frame_buf.len() {
+                    let frame_slice = s.stream_frame_buf.slice(0u64, need)
+                    s.stream_image = upload_rgba_to_host(s.host_handle, s.stream_image, frame_slice, dims[0], dims[1])
+                    s.stream_frame_w = dims[0]
+                    s.stream_frame_h = dims[1]
+                    s.stream_last_seq = got_seq
                 }
-                s.games = move fresh
-                s.selected_idx = 0u64
-                s.live_catalog_applied = true
             }
         }
-        // Upload up to 4 newly decoded CDN cover art textures per tick so UI stays 60fps
-        let scratch = Vec.filled<u8>(COVER_BYTES, 0u8)
-        let uploaded_now: u64 = 0u64
-        for i in 0..s.games.len() {
-            if uploaded_now >= 4u64 { break }
-            if s.games[i].has_real_cover { continue }
-            let got = {
-                let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
-                NativeHost.catalog_take_cover(i, mut sl)
-            }
-            if got == COVER_BYTES {
-                let new_id = upload_rgba_to_host(s.host_handle, s.games[i].image, scratch.view_of(), COVER_W, COVER_H)
-                s.games[i].image = new_id
-                s.games[i].has_real_cover = true
-                s.covers_uploaded = s.covers_uploaded + 1u64
-                uploaded_now = uploaded_now + 1u64
-            }
-        }
-    } else if cstat == 3u64 {
-        s.link = .Offline
+        return
     }
 
-    // 2. Microsoft OAuth2 Device Code Auth worker
+    // 2. Microsoft MSAL -> XBL -> XSTS -> GSSV Auth + Xbox Live Gamerpic worker
+    let prev_auth = s.auth_step
     let astat = NativeHost.auth_status()
     if astat == 0u64 { s.auth_step = .SignedOut }
     else if astat == 1u64 { s.auth_step = .Requesting }
@@ -1284,12 +1636,124 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
     } else if astat == 3u64 {
         s.auth_step = .SignedIn
         s.auth_label = read_auth_field(2u64)
+        s.auth_host = read_auth_field(4u64)
+        s.auth_region = read_auth_field(5u64)
+        s.auth_offering = read_auth_field(6u64)
+        if prev_auth != .SignedIn && !s.account_sync_triggered {
+            s.account_sync_triggered = true
+            s.link = .Loading
+            s.status_toast = "Signed in as ${s.auth_label} — syncing your Xbox library..."
+            let _ = start_live_catalog("US", "en-US")
+        }
     } else if astat == 4u64 {
         s.auth_step = .Error
         s.auth_error = read_auth_field(3u64)
     }
 
-    // 3. Manual GitHub Releases update check worker
+    // Upload decoded circular Xbox Gamerpic avatar to GPU as soon as available
+    if NativeHost.auth_avatar_ready() == 1u64 {
+        let av_buf = Vec.filled<u8>(AVATAR_BYTES, 0u8)
+        let got = {
+            let sl = av_buf.items.slice_mut(0u64, AVATAR_BYTES)
+            NativeHost.auth_take_avatar(mut sl)
+        }
+        if got == AVATAR_BYTES {
+            s.avatar_image = upload_rgba_to_host(s.host_handle, s.avatar_image, av_buf.view_of(), AVATAR_W, AVATAR_H)
+        }
+    }
+
+    // 3. Live Xbox Game Pass + Account Library sync
+    let cstat = NativeHost.catalog_status()
+    if cstat == 2u64 {
+        s.link = .Synced
+        let gen = NativeHost.catalog_generation()
+        if gen > s.catalog_gen_applied {
+            let n = NativeHost.catalog_count()
+            if n > 0u64 {
+                // Release previous cover GPU textures cleanly before applying fresh catalog
+                for old_i in 0..s.games.len() {
+                    release_host_image(s.host_handle, s.games[old_i].image)
+                }
+                s.covers_uploaded = 0u64
+                s.account_titles_count = NativeHost.catalog_account_count()
+
+                let fresh: Vec<GameEntry> = []
+                for i in 0..n {
+                    let pid = read_catalog_field(i, 0u64)
+                    let tid = read_catalog_field(i, 1u64)
+                    let name = read_catalog_field(i, 2u64)
+                    let pub_name = read_catalog_field(i, 3u64)
+                    let flags = NativeHost.catalog_get_flags(i)
+                    let owned = (flags & 1u64) != 0u64
+                    let is_recent = (flags & 2u64) != 0u64
+                    let has_launch_id = (flags & 4u64) != 0u64
+                    let is_gamepass = (flags & 8u64) != 0u64
+                    let is_byog_only = (flags & 16u64) != 0u64
+                    let fav = vec_contains_ci(s.favorites.view_of(), pid)
+                    let badge = compute_badge(pid, owned, is_recent, is_gamepass, is_byog_only)
+                    let (c1, c2, acc) = color_triplet_for_index(i)
+                    fresh.push(GameEntry {
+                        product_id: move pid
+                        title_id: move tid
+                        name: move name
+                        publisher: move pub_name
+                        badge: move badge
+                        owned
+                        favorite: fav
+                        is_recent
+                        has_launch_id
+                        is_gamepass
+                        is_byog_only
+                        image: ui.ImageId.none()
+                        has_real_cover: false
+                        c1
+                        c2
+                        accent: acc
+                    })
+                }
+                s.games = move fresh
+                s.catalog_gen_applied = gen
+                let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+                s.selected_idx = if !vis.is_empty() { vis[0] } else { 0u64 }
+                prioritize_visible_covers(s)
+                if s.auth_step == .SignedIn {
+                    s.status_toast = ""
+                }
+            }
+        }
+
+        // Upload up to 4 newly decoded CDN cover textures per tick within MAX_GPU_COVERS budget
+        let scratch = Vec.filled<u8>(COVER_BYTES, 0u8)
+        let uploaded_now: u64 = 0u64
+        let active_slots = count_active_gpu_covers(s.games.view_of())
+        for i in 0..s.games.len() {
+            if uploaded_now >= 4u64 { break }
+            if s.games[i].has_real_cover { continue }
+            let got = {
+                let sl = scratch.items.slice_mut(0u64, COVER_BYTES)
+                NativeHost.catalog_take_cover(i, mut sl)
+            }
+            if got == COVER_BYTES {
+                let reuse = s.games[i].image
+                if reuse.is_none() && active_slots >= MAX_GPU_COVERS {
+                    reuse = evict_one_cover_slot(mut s, i)
+                } else if reuse.is_none() {
+                    active_slots = active_slots + 1u64
+                }
+                let new_id = upload_rgba_to_host(s.host_handle, reuse, scratch.view_of(), COVER_W, COVER_H)
+                s.games[i].image = new_id
+                s.games[i].has_real_cover = !new_id.is_none()
+                if s.games[i].has_real_cover {
+                    s.covers_uploaded = s.covers_uploaded + 1u64
+                }
+                uploaded_now = uploaded_now + 1u64
+            }
+        }
+    } else if cstat == 3u64 {
+        s.link = .Offline
+    }
+
+    // 4. Manual GitHub Releases update check worker
     let ustat = NativeHost.update_status()
     if ustat == 1u64 { s.update_state = .Checking }
     else if ustat == 2u64 {
@@ -1324,8 +1788,14 @@ pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
         }
         .ToggleFavorite { idx } => {
             if idx < s.games.len() {
-                s.games[idx].favorite = !s.games[idx].favorite
+                let pid = s.games[idx].product_id.clone()
+                let now_fav = toggle_favorite_id(mut s.favorites, pid)
+                s.games[idx].favorite = now_fav
             }
+            false
+        }
+        .ToggleStreamHud => {
+            s.stream_hud_visible = !s.stream_hud_visible
             false
         }
         .ToggleSearch => {
@@ -1401,6 +1871,74 @@ pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
 // Entry Point & GPU Asset Initialization
 // -------------------------------------------------------------------------
 
+fn handle_stream_key(key: ui.KeyIn, pressed: bool) needs { NativeHost } {
+    let pv = if pressed { 1u64 } else { 0u64 }
+    let ax_pos: i64 = if pressed { 32767 } else { 0 }
+    let ax_neg: i64 = if pressed { -32767 } else { 0 }
+    match key {
+        .Enter => { let _ = NativeHost.stream_set_key_button(XBTN_A, pv) }
+        .Space => { let _ = NativeHost.stream_set_key_button(XBTN_A, pv) }
+        .Backspace => { let _ = NativeHost.stream_set_key_button(XBTN_B, pv) }
+        .Tab => { let _ = NativeHost.stream_set_key_button(XBTN_VIEW, pv) }
+        .Up => { let _ = NativeHost.stream_set_key_button(XBTN_DPAD_UP, pv) }
+        .Down => { let _ = NativeHost.stream_set_key_button(XBTN_DPAD_DOWN, pv) }
+        .Left => { let _ = NativeHost.stream_set_key_button(XBTN_DPAD_LEFT, pv) }
+        .Right => { let _ = NativeHost.stream_set_key_button(XBTN_DPAD_RIGHT, pv) }
+        .Char { ch } => {
+            if ch == 119u32 || ch == 87u32 { let _ = NativeHost.stream_set_key_axis(1u64, ax_pos) }
+            else if ch == 115u32 || ch == 83u32 { let _ = NativeHost.stream_set_key_axis(1u64, ax_neg) }
+            else if ch == 97u32 || ch == 65u32 { let _ = NativeHost.stream_set_key_axis(0u64, ax_neg) }
+            else if ch == 100u32 || ch == 68u32 { let _ = NativeHost.stream_set_key_axis(0u64, ax_pos) }
+            else if ch == 101u32 || ch == 69u32 { let _ = NativeHost.stream_set_key_button(XBTN_X, pv) }
+            else if ch == 113u32 || ch == 81u32 { let _ = NativeHost.stream_set_key_button(XBTN_Y, pv) }
+            else if ch == 109u32 || ch == 77u32 { let _ = NativeHost.stream_set_key_button(XBTN_MENU, pv) }
+            else if ch == 49u32 { let _ = NativeHost.stream_set_key_button(XBTN_LB, pv) }
+            else if ch == 50u32 { let _ = NativeHost.stream_set_key_button(XBTN_RB, pv) }
+            else if ch == 51u32 { let _ = NativeHost.stream_set_key_axis(4u64, if pressed { 65535 } else { 0 }) }
+            else if ch == 52u32 { let _ = NativeHost.stream_set_key_axis(5u64, if pressed { 65535 } else { 0 }) }
+        }
+        _ => ()
+    }
+}
+
+fn release_all_stream_keys() needs { NativeHost } {
+    let _ = NativeHost.stream_set_key_button(0xFFFFu64, 0u64)
+    let _ = NativeHost.stream_set_key_axis(0u64, 0)
+    let _ = NativeHost.stream_set_key_axis(1u64, 0)
+    let _ = NativeHost.stream_set_key_axis(2u64, 0)
+    let _ = NativeHost.stream_set_key_axis(3u64, 0)
+    let _ = NativeHost.stream_set_key_axis(4u64, 0)
+    let _ = NativeHost.stream_set_key_axis(5u64, 0)
+}
+
+fn begin_game_stream(mut s: AppState, g: GameEntry) needs { NativeHost } {
+    let (w, h) = resolution_dims(s.settings.resolution)
+    let fps = fps_value(s.settings.fps)
+    let kbps = stream_bitrate_kbps(s.settings.resolution, s.settings.fps)
+    let reg = region_code(s.settings.server_region)
+    let tid = if !g.title_id.is_empty() { g.title_id.clone() } else { g.product_id.clone() }
+
+    s.stream_title = g.name.clone()
+    s.stream_product_id = g.product_id.clone()
+    s.stream_title_id = tid.clone()
+    s.stream_cover = g.image
+    s.stream_status = 1u64
+    s.stream_msg = "Requesting Xbox Cloud console..."
+    s.stream_error = ""
+    s.stream_stats = ""
+    s.stream_hud_visible = true
+    s.stream_last_seq = 0u64
+    s.stream_active = true
+    s.overlay = .None
+
+    let ok = start_cloud_stream(tid, g.product_id, "en-US", reg, w, h, fps, kbps)
+    if !ok {
+        s.stream_status = 5u64
+        s.stream_msg = "Could not start cloud session"
+        s.stream_error = "Missing title ID or active Xbox Cloud session."
+    }
+}
+
 fn init_assets(mut sh: ui.Window, mut s: AppState) needs { NativeHost, ui.WindowHost } {
     s.host_handle = sh.host_handle()
 
@@ -1418,7 +1956,7 @@ fn init_assets(mut sh: ui.Window, mut s: AppState) needs { NativeHost, ui.Window
         }
     }
 
-    // Upload rich starter cover art immediately so frame 1 is vibrant
+    // Upload starter cover art immediately so frame 1 is vibrant
     for i in 0..s.games.len() {
         let g = s.games[i]
         let cov = generate_fallback_cover(g.c1, g.c2, g.accent, i + 1u64)
@@ -1457,13 +1995,30 @@ pub fn main() -> u8 {
         if !sh.is_open() { return 2u8 }
         defer sh.close()
 
-        let state = AppState {
-            settings: load_settings_from_disk()
-            games: default_catalog()
+        let loaded_settings = load_settings_from_disk()
+        let loaded_favs = load_favorites_from_disk()
+        apply_preferred_region(region_code(loaded_settings.server_region))
+
+        let starter = default_catalog()
+        for i in 0..starter.len() {
+            starter[i].favorite = vec_contains_ci(loaded_favs.view_of(), starter[i].product_id)
         }
-        if NativeHost.auth_init_saved() != 0u64 {
+
+        let state = AppState {
+            settings: loaded_settings
+            games: move starter
+            favorites: move loaded_favs
+        }
+        let saved_auth = NativeHost.auth_init_saved()
+        if saved_auth == 1u64 {
             state.auth_step = .SignedIn
             state.auth_label = read_auth_field(2u64)
+            state.auth_host = read_auth_field(4u64)
+            state.auth_region = read_auth_field(5u64)
+            state.auth_offering = read_auth_field(6u64)
+            state.account_sync_triggered = true
+        } else if saved_auth == 2u64 {
+            state.auth_step = .Requesting
         }
 
         // Optional CLI preview flags for automated visual verification
@@ -1480,6 +2035,13 @@ pub fn main() -> u8 {
         else if demo_overlay == "exit" { state.overlay = .ExitConfirm }
 
         init_assets(mut sh, mut state)
+        if demo_overlay == "stream" && !state.games.is_empty() {
+            state.stream_active = true
+            state.stream_title = state.games[0].name.clone()
+            state.stream_cover = state.games[0].image
+            state.stream_status = 2u64
+            state.stream_msg = "Provisioning Xbox Cloud console..."
+        }
         let _ = start_live_catalog("US", "en-US")
 
         // When capturing a headless screenshot with --wait-covers, wait briefly so real CDN covers upload!
@@ -1503,13 +2065,19 @@ pub fn main() -> u8 {
             match move msg {
                 .Tick => {
                     sync_live_workers(mut s)
-                    let still_busy = s.link == .Loading
-                        || (s.link == .Synced && s.covers_uploaded < s.games.len())
-                        || s.auth_step == .Requesting
-                        || s.auth_step == .ShowingCode
-                        || s.update_state == .Checking
-                    if still_busy {
-                        cmds.after(std.time.millis(250), .Tick)
+                    if s.stream_active {
+                        cmds.after(std.time.millis(16), .Tick)
+                    } else {
+                        let need_covers = s.link == .Synced && s.covers_uploaded < MAX_GPU_COVERS && s.covers_uploaded < s.games.len()
+                        let still_busy = s.link == .Loading
+                            || need_covers
+                            || s.auth_step == .Requesting
+                            || s.auth_step == .ShowingCode
+                            || (s.auth_step == .SignedIn && NativeHost.auth_avatar_ready() == 1u64)
+                            || s.update_state == .Checking
+                        if still_busy {
+                            cmds.after(std.time.millis(200), .Tick)
+                        }
                     }
                     move cmds
                 }
@@ -1534,31 +2102,118 @@ pub fn main() -> u8 {
                     move cmds
                 }
                 .WindowClose => {
+                    if s.stream_active {
+                        let _ = NativeHost.stream_stop()
+                        s.stream_active = false
+                    }
                     cmds.quit()
                     move cmds
                 }
                 .LaunchSelected => {
                     if !s.games.is_empty() {
                         let g = s.games[current_selected_game(s)]
-                        let url = launch_url_for(g)
-                        let _ = open_external_url(url)
-                        s.status_toast = "Launching ${g.name} on Xbox Cloud Gaming..."
+                        if s.auth_step != .SignedIn {
+                            s.overlay = .Account
+                            s.status_toast = "Sign in with your Xbox account to stream ${g.name}"
+                        } else if g.title_id.is_empty() && !g.has_launch_id {
+                            s.status_toast = "${g.name} has no cloud launch ID yet — refresh your catalog."
+                        } else {
+                            begin_game_stream(mut s, g)
+                            cmds.after(std.time.millis(16), .Tick)
+                        }
                     }
+                    move cmds
+                }
+                .OpenOnWeb => {
+                    if !s.games.is_empty() {
+                        let g = s.games[current_selected_game(s)]
+                        let _ = open_external_url(launch_url_for(g))
+                    }
+                    move cmds
+                }
+                .StopStream => {
+                    release_all_stream_keys()
+                    let _ = NativeHost.stream_stop()
+                    release_host_image(s.host_handle, s.stream_image)
+                    s.stream_image = ui.ImageId.none()
+                    s.stream_active = false
+                    s.stream_status = 0u64
+                    s.stream_last_seq = 0u64
+                    s.stream_msg = ""
+                    s.stream_error = ""
+                    s.stream_stats = ""
+                    cmds.after(std.time.millis(200), .Tick)
+                    move cmds
+                }
+                .RetryStream => {
+                    if !s.stream_title_id.is_empty() {
+                        let (w, h) = resolution_dims(s.settings.resolution)
+                        let fps = fps_value(s.settings.fps)
+                        let kbps = stream_bitrate_kbps(s.settings.resolution, s.settings.fps)
+                        let reg = region_code(s.settings.server_region)
+                        s.stream_status = 1u64
+                        s.stream_msg = "Retrying Xbox Cloud session..."
+                        s.stream_error = ""
+                        s.stream_last_seq = 0u64
+                        let _ = start_cloud_stream(s.stream_title_id, s.stream_product_id, "en-US", reg, w, h, fps, kbps)
+                        cmds.after(std.time.millis(16), .Tick)
+                    }
+                    move cmds
+                }
+                .StreamSendGuide => {
+                    let _ = NativeHost.stream_send_guide()
+                    move cmds
+                }
+                .StreamKey { key, pressed } => {
+                    handle_stream_key(key, pressed)
+                    move cmds
+                }
+                .StreamText { text } => {
+                    // Printable single-character tap fallback for keyboards reporting text commits
+                    if text.len() == 1u64 {
+                        let ch = text.byte(0u64).to_u32()
+                        handle_stream_key(ui.KeyIn.Char { ch }, true)
+                    }
+                    move cmds
+                }
+                .StreamReleaseKeys => {
+                    release_all_stream_keys()
+                    move cmds
+                }
+                .SelectTab { tab } => {
+                    let _ = reduce_pure(mut s, .SelectTab { tab })
+                    prioritize_visible_covers(s)
+                    cmds.after(std.time.millis(150), .Tick)
+                    move cmds
+                }
+                .SearchChanged { query } => {
+                    let _ = reduce_pure(mut s, .SearchChanged { query: move query })
+                    prioritize_visible_covers(s)
+                    cmds.after(std.time.millis(150), .Tick)
+                    move cmds
+                }
+                .ToggleFavorite { idx } => {
+                    let _ = reduce_pure(mut s, .ToggleFavorite { idx })
+                    let _ = save_favorites_to_disk(s.favorites.view_of())
+                    move cmds
+                }
+                .CycleRegion => {
+                    let _ = reduce_pure(mut s, .CycleRegion)
+                    apply_preferred_region(region_code(s.settings.server_region))
+                    let _ = save_settings_to_disk(s.settings)
                     move cmds
                 }
                 .RefreshCatalog => {
                     s.overlay = .None
                     s.link = .Loading
-                    s.live_catalog_applied = false
-                    s.covers_uploaded = 0u64
                     let _ = start_live_catalog("US", "en-US")
-                    cmds.after(std.time.millis(250), .Tick)
+                    cmds.after(std.time.millis(200), .Tick)
                     move cmds
                 }
                 .CheckUpdates => {
                     s.update_state = .Checking
                     let _ = NativeHost.update_check(if s.settings.channel == .Beta { 1u64 } else { 0u64 })
-                    cmds.after(std.time.millis(250), .Tick)
+                    cmds.after(std.time.millis(200), .Tick)
                     move cmds
                 }
                 .OpenReleasesUrl => {
@@ -1567,8 +2222,9 @@ pub fn main() -> u8 {
                 }
                 .StartSignIn => {
                     s.auth_step = .Requesting
+                    s.account_sync_triggered = false
                     let _ = NativeHost.auth_start()
-                    cmds.after(std.time.millis(250), .Tick)
+                    cmds.after(std.time.millis(200), .Tick)
                     move cmds
                 }
                 .CancelSignIn => {
@@ -1578,8 +2234,30 @@ pub fn main() -> u8 {
                 }
                 .SignOut => {
                     let _ = NativeHost.auth_sign_out()
+                    release_host_image(s.host_handle, s.avatar_image)
+                    s.avatar_image = ui.ImageId.none()
                     s.auth_step = .SignedOut
                     s.auth_label = ""
+                    s.auth_host = ""
+                    s.auth_region = ""
+                    s.auth_offering = ""
+                    s.account_titles_count = 0u64
+                    s.account_sync_triggered = false
+                    for i in 0..s.games.len() {
+                        s.games[i].owned = false
+                        s.games[i].is_recent = false
+                        s.games[i].has_launch_id = false
+                        s.games[i].badge = compute_badge(
+                            s.games[i].product_id,
+                            false,
+                            false,
+                            s.games[i].is_gamepass,
+                            s.games[i].is_byog_only,
+                        )
+                    }
+                    s.status_toast = "Signed out of Xbox Live"
+                    let _ = start_live_catalog("US", "en-US")
+                    cmds.after(std.time.millis(200), .Tick)
                     move cmds
                 }
                 .CopyAuthCode => {
@@ -1608,19 +2286,71 @@ pub fn main() -> u8 {
 // Unit Tests (run via `blood test`)
 // -------------------------------------------------------------------------
 
-test "default catalog has 16 starter titles and filters by tab and search" {
+test "catalog filters accurately by All, MyLibrary, Favorites and sorts Android priority" {
     let games = default_catalog()
     assert(games.len() == 16u64)
 
+    // Signed out defaults: no fake owned/favorite games
+    assert(filter_indices(games.view_of(), .MyLibrary, "").len() == 0u64)
+    assert(filter_indices(games.view_of(), .Favorites, "").len() == 0u64)
+
+    // Mark specific games as recent, owned, and favorite -> verify sort order:
+    // Favorites first -> Recently played -> Alphabetical
+    games[2].owned = true
+    games[2].is_recent = true // Starfield (recent, owned)
+    games[1].owned = true
+    games[1].favorite = true  // Halo Infinite (favorite, owned)
+    games[7].owned = true     // DOOM Eternal (owned, alphabetical before Starfield if not recent)
+
     let all = filter_indices(games.view_of(), .All, "")
     assert(all.len() == 16u64)
+    assert(games[all[0]].name == "Halo Infinite")
+    assert(games[all[1]].name == "Starfield")
+    assert(games[all[2]].name == "Cyberpunk 2077")
+
+    let mine = filter_indices(games.view_of(), .MyLibrary, "")
+    assert(mine.len() == 3u64)
+    assert(games[mine[0]].name == "Halo Infinite")
+    assert(games[mine[1]].name == "Starfield")
+    assert(games[mine[2]].name == "DOOM Eternal")
 
     let favs = filter_indices(games.view_of(), .Favorites, "")
-    assert(favs.len() == 3u64)
+    assert(favs.len() == 1u64)
+    assert(games[favs[0]].name == "Halo Infinite")
 
     let search = filter_indices(games.view_of(), .All, "halo")
     assert(search.len() == 1u64)
     assert(games[search[0]].name == "Halo Infinite")
+}
+
+test "favorites serialize, parse, and toggle cleanly" {
+    let favs: Vec<str> = []
+    assert(toggle_favorite_id(mut favs, "9PP5G1F0C2B6"))
+    assert(toggle_favorite_id(mut favs, "9NNX1VVR3KNQ"))
+    assert(favs.len() == 2u64)
+    let raw = serialize_favorites(favs.view_of())
+    let back = parse_favorites(raw)
+    assert(back.len() == 2u64)
+    assert(vec_contains_ci(back.view_of(), "9pp5g1f0c2b6"))
+    assert(!toggle_favorite_id(mut back, "9PP5G1F0C2B6"))
+    assert(back.len() == 1u64)
+}
+
+test "stream view renders cleanly in headless mode" {
+    let s = AppState {
+        games: default_catalog()
+        stream_active: true
+        stream_title: "Halo Infinite"
+        stream_status: 2u64
+        stream_msg: "Provisioning cloud console..."
+    }
+    let v = ui.View.new<Msg>(256u64, 1280.0, 760.0)
+    v.begin()
+    draw_app(s, mut v)
+    v.finish_build()
+    assert(v.node_count() > 12u64)
+    let (cw, ch) = compute_video_size(1280.0, 800.0, 1920u64, 1080u64, .Contain)
+    assert(cw > 1279.0 && ch > 719.0 && ch < 721.0)
 }
 
 test "settings serialize and parse round-trip across all options" {
@@ -1647,8 +2377,10 @@ test "pure reducer switches themes, toggles favorites, and moves selection" {
     let _ = reduce_pure(mut s, .ToggleFavorite { idx: 2u64 })
     assert(s.games[2].favorite == !was_fav)
 
+    let vis = filter_indices(s.games.view_of(), .All, "")
+    s.selected_idx = vis[0]
     let _ = reduce_pure(mut s, .MoveSelection { delta: 4 })
-    assert(s.selected_idx == 4u64)
+    assert(s.selected_idx == vis[4])
 }
 
 test "headless view draws all three themes and overlays cleanly" {

@@ -22,7 +22,7 @@ for arg in "$@"; do
   args+=("$arg")
 done
 
-extra=()
+extra=("-I/usr/local/include" "-L/usr/local/lib" "-Wl,-rpath,/usr/local/lib")
 if [[ -n "${WGPU_PREFIX:-}" ]]; then
   extra+=("-I${WGPU_PREFIX}/include" "-L${WGPU_PREFIX}/lib" "-Wl,-rpath,${WGPU_PREFIX}/lib")
 fi
