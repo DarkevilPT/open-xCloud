@@ -39,6 +39,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config curl unzip file patchelf squashfs-tools             lsb-release wget software-properties-common gnupg             libwayland-dev libxcb1-dev libxcb-randr0-dev libxkbcommon-dev             libfreetype-dev libharfbuzz-dev libfontconfig-dev libdbus-1-dev             libcurl4-openssl-dev libpng-dev libjpeg-turbo8-dev             mesa-vulkan-drivers libvulkan1 fonts-dejavu-core
 
+      - name: Install native streaming dependencies
+        run: |
+          sudo apt-get install -y cmake ninja-build libavcodec-dev libswscale-dev libavutil-dev libopus-dev
+          mkdir -p /tmp/libdatachannel
+          curl -fL --retry 3             -o /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz             https://github.com/paullouisageneau/libdatachannel/archive/refs/tags/v0.24.9.tar.gz
+          echo "8ac109b6b490942d9b4852885f6269fd4718332069acf8b5c0339d935fa7f0fe8  /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz"             | sha256sum --check
+          tar -xzf /tmp/libdatachannel/libdatachannel-0.24.9.tar.gz -C /tmp/libdatachannel
+          cmake -S /tmp/libdatachannel/libdatachannel-0.24.9 -B /tmp/libdatachannel/build -G Ninja             -DCMAKE_BUILD_TYPE=Release             -DCMAKE_INSTALL_PREFIX=/usr/local             -DPLOG_BUILD_TESTS=OFF             -DPLOG_BUILD_SAMPLES=OFF             -DBUILD_SHARED_DEPS_LIBS=OFF
+          cmake --build /tmp/libdatachannel/build --parallel
+          sudo cmake --install /tmp/libdatachannel/build
+          sudo ldconfig
+
       - name: Install Clang 19
         run: |
           curl -fsSL https://apt.llvm.org/llvm.sh -o /tmp/llvm.sh
