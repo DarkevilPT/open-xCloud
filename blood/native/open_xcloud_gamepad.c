@@ -73,6 +73,7 @@ typedef struct {
 #define OXC_GP_DIRS (OXC_GP_UP | OXC_GP_DOWN | OXC_GP_LEFT | OXC_GP_RIGHT)
 
 static _Atomic uint64_t g_nav_context = 0u;
+static _Atomic uint64_t g_ui_host = 0u;
 static _Atomic int g_nav_started = 0;
 static pthread_t g_nav_thread;
 
@@ -263,6 +264,11 @@ static uint32_t oxc_nav_pick_direction(uint32_t state) {
     return 0u;
 }
 
+bool oxc_ui_post_key(int code) {
+    uint64_t host = atomic_load(&g_ui_host);
+    return host != 0u && blood_ui_post_event(host, OXC_NAV_EV_KEY, 0u, (int64_t)code, 0) != 0u;
+}
+
 static void oxc_nav_post_bits(uint64_t host, uint32_t bits) {
     for (uint32_t i = 0u; i < OXC_NAV_KEY_COUNT; i++) {
         if ((bits & (1u << i)) == 0u) continue;
@@ -359,6 +365,7 @@ static void *oxc_nav_thread(void *arg) {
 
 uint64_t oxc_gamepad_start(uint64_t host) {
     if (host == 0u) return 0u;
+    atomic_store(&g_ui_host, host);
     int expected = 0;
     if (!atomic_compare_exchange_strong(&g_nav_started, &expected, 1)) return 1u;
     pthread_attr_t attr;

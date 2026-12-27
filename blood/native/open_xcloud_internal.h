@@ -96,5 +96,8 @@ void oxc_entitlement_record(const char *product_id, const char *title_id, bool o
 uint64_t oxc_gamepad_start(uint64_t host);
 uint64_t oxc_gamepad_set_context(uint64_t mode);
 bool oxc_evdev_positional_faces(int fd);
+/* Private key code that tells the Blood loop a new video picture is waiting. */
+#define OXC_KEY_FRAME_READY 0xE1F0
+bool oxc_ui_post_key(int code);
 
 #endif

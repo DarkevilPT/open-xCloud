@@ -9,9 +9,8 @@ pub const LOGO_BYTES: u64 = 24_576u64
 pub const AVATAR_W: u64 = 96u64
 pub const AVATAR_H: u64 = 96u64
 pub const AVATAR_BYTES: u64 = 36_864u64
-pub const STREAM_MAX_W: u64 = 1280u64
-pub const STREAM_MAX_H: u64 = 720u64
-pub const STREAM_MAX_BYTES: u64 = 3_686_400u64
+/// Private key code the video pipeline posts when a new picture is waiting.
+pub const STREAM_FRAME_KEY: i32 = 0xE1F0
 
 // xCloud Gamepad Button Bits
 pub const XBTN_NEXUS: u64 = 2u64
@@ -75,8 +74,7 @@ pub extern service NativeHost {
     fn stream_stop() -> u64 = "oxc_stream_stop";
     fn stream_status() -> u64 = "oxc_stream_status";
     fn stream_get_field(field: u64, mut out: [u8]) -> u64 = "oxc_stream_get_field";
-    fn stream_frame_seq() -> u64 = "oxc_stream_frame_seq";
-    fn stream_take_frame(mut dst: [u8], mut dims: [u64]) -> u64 = "oxc_stream_take_frame";
+    fn stream_upload_frame(host: u64, image: u64, mut dims: [u64]) -> u64 = "oxc_stream_upload_frame";
     fn stream_set_key_button(bit: u64, pressed: u64) -> u64 = "oxc_stream_set_key_button";
     fn stream_set_key_axis(axis_id: u64, val: i64) -> u64 = "oxc_stream_set_key_axis";
     fn stream_send_guide() -> u64 = "oxc_stream_send_guide";

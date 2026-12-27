@@ -1,9 +1,8 @@
-#define _GNU_SOURCE
 #include "open_xcloud_internal.h"
+#include "open_xcloud_video.h"
 
 #include <ctype.h>
 #include <dirent.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
@@ -22,11 +21,6 @@
 #include <unistd.h>
 
 #include <rtc/rtc.h>
-#include <opus/opus.h>
-#include <libavcodec/avcodec.h>
-#include <libavutil/imgutils.h>
-#include <libavutil/opt.h>
-#include <libswscale/swscale.h>
 
 /* -------------------------------------------------------------------------
  * Stream Status Codes
@@ -56,10 +50,6 @@
 #define OXC_BTN_LEFT_THUMB     16384u
 #define OXC_BTN_RIGHT_THUMB    32768u
 
-/* Present live video at up to 1280x720 RGBA for smooth 60fps Vulkan texture upload on ARM64 */
-#define OXC_PRESENT_MAX_W 1280u
-#define OXC_PRESENT_MAX_H 720u
-
 static double oxc_now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -83,112 +73,6 @@ static void oxc_make_uuid(char out[40]) {
         "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
         b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
         b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
-}
-
-/* -------------------------------------------------------------------------
- * Dynamic Audio Output (PipeWire/PulseAudio via libpulse-simple, ALSA fallback)
- * ------------------------------------------------------------------------- */
-
-typedef struct {
-    int format;
-    uint32_t rate;
-    uint8_t channels;
-} OxcPaSampleSpec;
-
-typedef struct {
-    uint32_t maxlength;
-    uint32_t tlength;
-    uint32_t prebuf;
-    uint32_t minreq;
-    uint32_t fragsize;
-} OxcPaBufferAttr;
-
-typedef struct {
-    void *pa_lib;
-    void *pa_handle;
-    void *(*pa_new)(const char *, const char *, int, const char *, const char *,
-                    const OxcPaSampleSpec *, const void *, const OxcPaBufferAttr *, int *);
-    int (*pa_write)(void *, const void *, size_t, int *);
-    void (*pa_free)(void *);
-
-    void *alsa_lib;
-    void *alsa_handle;
-    int (*alsa_open)(void **, const char *, int, int);
-    int (*alsa_set_params)(void *, int, int, unsigned int, unsigned int, int, unsigned int);
-    long (*alsa_writei)(void *, const void *, unsigned long);
-    int (*alsa_prepare)(void *);
-    int (*alsa_close)(void *);
-} OxcAudioOut;
-
-static void oxc_audio_open(OxcAudioOut *a) {
-    memset(a, 0, sizeof(*a));
-    /* 1. Try PulseAudio / PipeWire-pulse simple API (works seamlessly on modern Linux desktops) */
-    a->pa_lib = dlopen("libpulse-simple.so.0", RTLD_LAZY | RTLD_LOCAL);
-    if (a->pa_lib) {
-        a->pa_new = dlsym(a->pa_lib, "pa_simple_new");
-        a->pa_write = dlsym(a->pa_lib, "pa_simple_write");
-        a->pa_free = dlsym(a->pa_lib, "pa_simple_free");
-        if (a->pa_new && a->pa_write && a->pa_free) {
-            OxcPaSampleSpec ss = { 3 /* PA_SAMPLE_S16LE */, 48000u, 2u };
-            OxcPaBufferAttr attr = {
-                (uint32_t)-1,
-                48000u * 4u / 20u, /* ~50ms target latency */
-                (uint32_t)-1,
-                (uint32_t)-1,
-                (uint32_t)-1
-            };
-            int err = 0;
-            a->pa_handle = a->pa_new(NULL, "open-xCloud", 1 /* PA_STREAM_PLAYBACK */,
-                                     NULL, "Xbox Cloud Audio", &ss, NULL, &attr, &err);
-            if (a->pa_handle) return;
-        }
-        dlclose(a->pa_lib);
-        a->pa_lib = NULL;
-    }
-
-    /* 2. Fallback to ALSA (libasound.so.2) */
-    a->alsa_lib = dlopen("libasound.so.2", RTLD_LAZY | RTLD_LOCAL);
-    if (a->alsa_lib) {
-        a->alsa_open = dlsym(a->alsa_lib, "snd_pcm_open");
-        a->alsa_set_params = dlsym(a->alsa_lib, "snd_pcm_set_params");
-        a->alsa_writei = dlsym(a->alsa_lib, "snd_pcm_writei");
-        a->alsa_prepare = dlsym(a->alsa_lib, "snd_pcm_prepare");
-        a->alsa_close = dlsym(a->alsa_lib, "snd_pcm_close");
-        if (a->alsa_open && a->alsa_set_params && a->alsa_writei && a->alsa_close) {
-            if (a->alsa_open(&a->alsa_handle, "default", 0 /* PLAYBACK */, 0) == 0) {
-                /* SND_PCM_FORMAT_S16_LE=2, SND_PCM_ACCESS_RW_INTERLEAVED=3 */
-                if (a->alsa_set_params(a->alsa_handle, 2, 3, 2, 48000, 1, 60000) == 0) {
-                    return;
-                }
-                a->alsa_close(a->alsa_handle);
-                a->alsa_handle = NULL;
-            }
-        }
-        dlclose(a->alsa_lib);
-        a->alsa_lib = NULL;
-    }
-}
-
-static void oxc_audio_write(OxcAudioOut *a, const int16_t *pcm, int frames) {
-    if (frames <= 0) return;
-    if (a->pa_handle && a->pa_write) {
-        int err = 0;
-        a->pa_write(a->pa_handle, pcm, (size_t)frames * 2u * sizeof(int16_t), &err);
-    } else if (a->alsa_handle && a->alsa_writei) {
-        long w = a->alsa_writei(a->alsa_handle, pcm, (unsigned long)frames);
-        if (w < 0 && a->alsa_prepare) {
-            a->alsa_prepare(a->alsa_handle);
-            a->alsa_writei(a->alsa_handle, pcm, (unsigned long)frames);
-        }
-    }
-}
-
-static void oxc_audio_close(OxcAudioOut *a) {
-    if (a->pa_handle && a->pa_free) a->pa_free(a->pa_handle);
-    if (a->pa_lib) dlclose(a->pa_lib);
-    if (a->alsa_handle && a->alsa_close) a->alsa_close(a->alsa_handle);
-    if (a->alsa_lib) dlclose(a->alsa_lib);
-    memset(a, 0, sizeof(*a));
 }
 
 /* -------------------------------------------------------------------------
@@ -297,8 +181,6 @@ static void oxc_build_gamepad_pkt(uint8_t out[38], uint32_t seq, double ts_ms, c
  * ------------------------------------------------------------------------- */
 
 #define OXC_MAX_LOCAL_CANDS 24
-#define OXC_AU_INIT_CAP     (256u * 1024u)
-#define OXC_AU_MAX_CAP      (2u * 1024u * 1024u)
 
 typedef struct {
     char cand[512];
@@ -348,49 +230,20 @@ typedef struct {
     bool was_connected;
     uint32_t input_seq;
     double start_ms;
-    double last_keyframe_req_ms;
 
     /* Local ICE candidates */
     OxcIceCand local_cands[OXC_MAX_LOCAL_CANDS];
     int local_cand_count;
     bool gathering_done;
 
-    /* H.264 RTP depacketizer + FFmpeg decoder */
-    pthread_mutex_t video_mu;
-    uint8_t *au_buf;
-    size_t au_len;
-    size_t au_cap;
-    bool fu_active;
-    uint16_t last_rtp_seq;
-    bool have_rtp_seq;
-    uint32_t last_rtp_ts;
-    bool have_rtp_ts;
-    const AVCodec *av_codec;
-    AVCodecContext *av_ctx;
-    AVFrame *av_frame;
-    AVPacket *av_pkt;
-    struct SwsContext *sws;
-    int sws_src_w, sws_src_h, sws_src_fmt;
-    int sws_dst_w, sws_dst_h;
-
-    /* Decoded RGBA presentation buffer */
-    pthread_mutex_t frame_mu;
-    uint8_t *rgba_buf;
-    size_t rgba_cap;
-    uint32_t frame_w;
-    uint32_t frame_h;
-    uint32_t src_w;
-    uint32_t src_h;
-    uint64_t frame_seq;
-    uint64_t fps_window_frames;
-    double fps_window_start_ms;
-    double measured_fps;
-
-    /* Opus audio decoder + Linux audio output */
-    pthread_mutex_t audio_mu;
-    OpusDecoder *opus;
-    OxcAudioOut audio_out;
-    bool audio_ready;
+    /* Media pipelines; frames stay readable until the context is freed */
+    OxcVideo *video;
+    OxcAudio *audio;
+    atomic_bool ui_wake_pending;
+    bool first_frame_seen;
+    double last_stats_ms;
+    double last_stats_log_ms;
+    OxcVideoStats prev_stats;
 
     /* Input state + evdev thread */
     pthread_mutex_t input_mu;
@@ -444,20 +297,27 @@ static void oxc_dc_send_bin(int dc, const uint8_t *data, int len) {
     rtcSendMessage(dc, (const char *)data, len);
 }
 
-static void oxc_send_keyframe_request(OxcStreamCtx *c) {
-    double now = oxc_now_ms();
+/* Hooks below run on the video pipeline's own threads or the network thread. */
+static void oxc_hook_keyframe(void *user) {
+    OxcStreamCtx *c = user;
     pthread_mutex_lock(&c->mu);
-    if (now - c->last_keyframe_req_ms < 1200.0) {
-        pthread_mutex_unlock(&c->mu);
-        return;
-    }
-    c->last_keyframe_req_ms = now;
     int ctrl = c->dc_control;
-    int vtr = c->tr_video;
     pthread_mutex_unlock(&c->mu);
+    if (!oxc_stream_is_cancelled(c)) {
+        oxc_dc_send_text(ctrl, "{\"message\":\"videoKeyframeRequested\",\"ifrRequested\":true}");
+    }
+}
 
-    oxc_dc_send_text(ctrl, "{\"message\":\"videoKeyframeRequested\",\"ifrRequested\":true}");
-    if (vtr > 0) rtcRequestKeyframe(vtr);
+static void oxc_hook_rtcp(void *user, const uint8_t *data, int len) {
+    OxcStreamCtx *c = user;
+    if (oxc_stream_is_cancelled(c) || c->tr_video <= 0) return;
+    rtcSendMessage(c->tr_video, (const char *)data, len);
+}
+
+static void oxc_hook_frame_ready(void *user) {
+    OxcStreamCtx *c = user;
+    if (atomic_exchange(&c->ui_wake_pending, true)) return;
+    if (!oxc_ui_post_key(OXC_KEY_FRAME_READY)) atomic_store(&c->ui_wake_pending, false);
 }
 
 static void oxc_send_system_message(int dc, const char *target, const char *content_json) {
@@ -479,7 +339,7 @@ static void oxc_authorize_control_and_gamepad(OxcStreamCtx *c) {
         "{\"message\":\"authorizationRequest\",\"accessKey\":\"4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E\"}");
     oxc_dc_send_text(ctrl,
         "{\"message\":\"gamepadChanged\",\"gamepadIndex\":0,\"wasAdded\":true}");
-    oxc_send_keyframe_request(c);
+    oxc_hook_keyframe(c);
 }
 
 static void oxc_send_system_config(OxcStreamCtx *c) {
@@ -597,248 +457,50 @@ static void RTC_API oxc_on_input_open(int id, void *ptr) {
     if (hs) oxc_start_input_channel(c);
 }
 
-/* -------------------------------------------------------------------------
- * H.264 RFC 6184 RTP Depacketizer + FFmpeg H.264 Decode + sws RGBA Output
- * ------------------------------------------------------------------------- */
-
-static bool oxc_au_reserve(OxcStreamCtx *c, size_t extra) {
-    if (c->au_len + extra > OXC_AU_MAX_CAP) {
-        c->au_len = 0;
-        c->fu_active = false;
-        return false;
-    }
-    if (c->au_len + extra <= c->au_cap) return true;
-    size_t ncap = c->au_cap ? c->au_cap * 2 : OXC_AU_INIT_CAP;
-    while (ncap < c->au_len + extra) ncap *= 2;
-    if (ncap > OXC_AU_MAX_CAP) ncap = OXC_AU_MAX_CAP;
-    uint8_t *nb = (uint8_t *)realloc(c->au_buf, ncap);
-    if (!nb) return false;
-    c->au_buf = nb;
-    c->au_cap = ncap;
-    return true;
-}
-
-static void oxc_au_append(OxcStreamCtx *c, const uint8_t *data, size_t len) {
-    if (len == 0 || !oxc_au_reserve(c, len)) return;
-    memcpy(c->au_buf + c->au_len, data, len);
-    c->au_len += len;
-}
-
-static void oxc_au_append_start_code(OxcStreamCtx *c) {
-    static const uint8_t sc[4] = { 0x00, 0x00, 0x00, 0x01 };
-    oxc_au_append(c, sc, 4);
-}
-
-static void oxc_decode_h264_au(OxcStreamCtx *c) {
-    if (c->au_len == 0 || !c->av_ctx || !c->av_frame || !c->av_pkt) {
-        c->au_len = 0;
-        return;
-    }
-    c->av_pkt->data = c->au_buf;
-    c->av_pkt->size = (int)c->au_len;
-
-    int ret = avcodec_send_packet(c->av_ctx, c->av_pkt);
-    c->au_len = 0;
-    if (ret < 0) {
-        oxc_send_keyframe_request(c);
-        return;
-    }
-
-    while (avcodec_receive_frame(c->av_ctx, c->av_frame) == 0) {
-        AVFrame *f = c->av_frame;
-        if (f->width <= 0 || f->height <= 0) continue;
-
-        int dst_w = f->width;
-        int dst_h = f->height;
-        if (dst_w > (int)OXC_PRESENT_MAX_W || dst_h > (int)OXC_PRESENT_MAX_H) {
-            float sx = (float)OXC_PRESENT_MAX_W / (float)dst_w;
-            float sy = (float)OXC_PRESENT_MAX_H / (float)dst_h;
-            float sc = sx < sy ? sx : sy;
-            dst_w = ((int)((float)dst_w * sc) + 1) & ~1;
-            dst_h = ((int)((float)dst_h * sc) + 1) & ~1;
-            if (dst_w < 2) dst_w = 2;
-            if (dst_h < 2) dst_h = 2;
-        }
-
-        if (!c->sws || c->sws_src_w != f->width || c->sws_src_h != f->height ||
-            c->sws_src_fmt != f->format || c->sws_dst_w != dst_w || c->sws_dst_h != dst_h) {
-            if (c->sws) sws_freeContext(c->sws);
-            c->sws = sws_getContext(
-                f->width, f->height, (enum AVPixelFormat)f->format,
-                dst_w, dst_h, AV_PIX_FMT_RGBA,
-                SWS_FAST_BILINEAR, NULL, NULL, NULL
-            );
-            c->sws_src_w = f->width;
-            c->sws_src_h = f->height;
-            c->sws_src_fmt = f->format;
-            c->sws_dst_w = dst_w;
-            c->sws_dst_h = dst_h;
-        }
-        if (!c->sws) continue;
-
-        size_t need = (size_t)dst_w * (size_t)dst_h * 4u;
-        pthread_mutex_lock(&c->frame_mu);
-        if (need > c->rgba_cap) {
-            uint8_t *nb = (uint8_t *)realloc(c->rgba_buf, need);
-            if (!nb) {
-                pthread_mutex_unlock(&c->frame_mu);
-                continue;
-            }
-            c->rgba_buf = nb;
-            c->rgba_cap = need;
-        }
-        uint8_t *dst_planes[4] = { c->rgba_buf, NULL, NULL, NULL };
-        int dst_strides[4] = { dst_w * 4, 0, 0, 0 };
-        sws_scale(c->sws, (const uint8_t *const *)f->data, f->linesize, 0, f->height,
-                  dst_planes, dst_strides);
-        c->frame_w = (uint32_t)dst_w;
-        c->frame_h = (uint32_t)dst_h;
-        c->src_w = (uint32_t)f->width;
-        c->src_h = (uint32_t)f->height;
-        c->frame_seq++;
-
-        double now = oxc_now_ms();
-        c->fps_window_frames++;
-        if (c->fps_window_start_ms <= 0.0) {
-            c->fps_window_start_ms = now;
-        } else if (now - c->fps_window_start_ms >= 1000.0) {
-            c->measured_fps = (double)c->fps_window_frames * 1000.0 / (now - c->fps_window_start_ms);
-            c->fps_window_frames = 0;
-            c->fps_window_start_ms = now;
-            pthread_mutex_lock(&c->mu);
-            snprintf(c->stats_str, sizeof(c->stats_str), "%ux%u • %.0f FPS • %s",
-                     c->src_w, c->src_h, c->measured_fps, c->codec_str[0] ? c->codec_str : "H.264");
-            pthread_mutex_unlock(&c->mu);
-        }
-        pthread_mutex_unlock(&c->frame_mu);
-
-        if (c->status != OXC_ST_STREAMING) {
-            oxc_diag_log("stream: first video frame %ux%u", c->src_w, c->src_h);
-            oxc_stream_set_state(c, OXC_ST_STREAMING, "Streaming", NULL);
-        }
-    }
-}
-
-static const uint8_t *oxc_strip_rtp(const uint8_t *pkt, size_t len, size_t *out_len, bool *marker, uint16_t *seq, uint32_t *ts) {
-    if (len < 12) return NULL;
-    uint8_t v = (pkt[0] >> 6) & 0x03u;
-    if (v != 2u) return NULL;
-    bool pad = (pkt[0] & 0x20u) != 0;
-    bool ext = (pkt[0] & 0x10u) != 0;
-    uint8_t cc = pkt[0] & 0x0Fu;
-    if (marker) *marker = (pkt[1] & 0x80u) != 0;
-    if (seq) *seq = (uint16_t)(((uint16_t)pkt[2] << 8) | pkt[3]);
-    if (ts) *ts = ((uint32_t)pkt[4] << 24) | ((uint32_t)pkt[5] << 16) | ((uint32_t)pkt[6] << 8) | pkt[7];
-
-    size_t hdr = 12u + (size_t)cc * 4u;
-    if (hdr > len) return NULL;
-    if (ext) {
-        if (hdr + 4u > len) return NULL;
-        uint16_t ext_words = (uint16_t)(((uint16_t)pkt[hdr + 2] << 8) | pkt[hdr + 3]);
-        hdr += 4u + (size_t)ext_words * 4u;
-        if (hdr > len) return NULL;
-    }
-    size_t end = len;
-    if (pad) {
-        uint8_t pad_len = pkt[len - 1];
-        if (pad_len == 0 || pad_len > end - hdr) return NULL;
-        end -= pad_len;
-    }
-    *out_len = end - hdr;
-    return pkt + hdr;
-}
-
 static void RTC_API oxc_on_video_rtp(int id, const char *message, int size, void *ptr) {
     (void)id;
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
-    if (!c || !message || size <= 12 || oxc_stream_is_cancelled(c)) return;
-
-    size_t plen = 0;
-    bool marker = false;
-    uint16_t seq = 0;
-    uint32_t ts = 0;
-    const uint8_t *pay = oxc_strip_rtp((const uint8_t *)message, (size_t)size, &plen, &marker, &seq, &ts);
-    if (!pay || plen < 1) return;
-
-    pthread_mutex_lock(&c->video_mu);
-    if (c->have_rtp_seq) {
-        uint16_t expected = (uint16_t)(c->last_rtp_seq + 1u);
-        if (seq != expected) {
-            /* Packet loss or reordering: discard partial FU-A fragment and request IDR */
-            c->fu_active = false;
-            c->au_len = 0;
-            oxc_send_keyframe_request(c);
-        }
-    }
-    c->last_rtp_seq = seq;
-    c->have_rtp_seq = true;
-
-    if (c->have_rtp_ts && ts != c->last_rtp_ts && c->au_len > 0) {
-        oxc_decode_h264_au(c);
-    }
-    c->last_rtp_ts = ts;
-    c->have_rtp_ts = true;
-
-    uint8_t nal_type = pay[0] & 0x1Fu;
-    if (nal_type >= 1 && nal_type <= 23) {
-        /* Single NAL unit */
-        c->fu_active = false;
-        oxc_au_append_start_code(c);
-        oxc_au_append(c, pay, plen);
-    } else if (nal_type == 24) {
-        /* STAP-A aggregation */
-        c->fu_active = false;
-        size_t off = 1;
-        while (off + 2 <= plen) {
-            uint16_t nlen = (uint16_t)(((uint16_t)pay[off] << 8) | pay[off + 1]);
-            off += 2;
-            if (nlen == 0 || off + nlen > plen) break;
-            oxc_au_append_start_code(c);
-            oxc_au_append(c, pay + off, nlen);
-            off += nlen;
-        }
-    } else if (nal_type == 28 && plen >= 2) {
-        /* FU-A fragmentation */
-        uint8_t fu_ind = pay[0];
-        uint8_t fu_hdr = pay[1];
-        bool start = (fu_hdr & 0x80u) != 0;
-        bool end = (fu_hdr & 0x40u) != 0;
-        uint8_t orig_nal = (uint8_t)((fu_ind & 0xE0u) | (fu_hdr & 0x1Fu));
-        if (start) {
-            c->fu_active = true;
-            oxc_au_append_start_code(c);
-            oxc_au_append(c, &orig_nal, 1);
-            oxc_au_append(c, pay + 2, plen - 2);
-        } else if (c->fu_active) {
-            oxc_au_append(c, pay + 2, plen - 2);
-            if (end) c->fu_active = false;
-        }
-    }
-
-    if (marker && c->au_len > 0) {
-        oxc_decode_h264_au(c);
-    }
-    pthread_mutex_unlock(&c->video_mu);
+    if (!c || !message || size <= 0 || oxc_stream_is_cancelled(c)) return;
+    oxc_video_packet(c->video, (const uint8_t *)message, (size_t)size);
 }
 
 static void RTC_API oxc_on_audio_rtp(int id, const char *message, int size, void *ptr) {
     (void)id;
     OxcStreamCtx *c = (OxcStreamCtx *)ptr;
-    if (!c || !message || size <= 12 || oxc_stream_is_cancelled(c)) return;
+    if (!c || !message || size <= 0 || oxc_stream_is_cancelled(c)) return;
+    oxc_audio_packet(c->audio, (const uint8_t *)message, (size_t)size);
+}
 
-    size_t plen = 0;
-    const uint8_t *pay = oxc_strip_rtp((const uint8_t *)message, (size_t)size, &plen, NULL, NULL, NULL);
-    if (!pay || plen == 0) return;
-
-    pthread_mutex_lock(&c->audio_mu);
-    if (c->opus && c->audio_ready) {
-        int16_t pcm[2880 * 2]; /* up to 60ms @ 48kHz stereo */
-        int frames = opus_decode(c->opus, pay, (opus_int32)plen, pcm, 2880, 0);
-        if (frames > 0) {
-            oxc_audio_write(&c->audio_out, pcm, frames);
-        }
+/* Runs on the session thread about ten times a second. */
+static void oxc_stream_publish_stats(OxcStreamCtx *c, double now) {
+    OxcVideoStats st;
+    oxc_video_stats(c->video, &st);
+    if (!c->first_frame_seen && st.frames_shown > 0) {
+        c->first_frame_seen = true;
+        oxc_diag_log("stream: first video frame %ux%u", st.src_w, st.src_h);
+        oxc_stream_set_state(c, OXC_ST_STREAMING, "Streaming", NULL);
     }
-    pthread_mutex_unlock(&c->audio_mu);
+    if (now - c->last_stats_ms >= 1000.0 && st.frames_shown > 0) {
+        c->last_stats_ms = now;
+        uint64_t lost = st.lost - c->prev_stats.lost;
+        uint64_t total = st.packets - c->prev_stats.packets + lost;
+        pthread_mutex_lock(&c->mu);
+        snprintf(c->stats_str, sizeof(c->stats_str), "%ux%u • %.0f FPS • %s • %.1f Mbps • %.1f ms • loss %.1f%%",
+                 st.src_w, st.src_h, st.fps, c->codec_str[0] ? c->codec_str : "H.264", st.mbps, st.decode_ms,
+                 total ? (double)lost * 100.0 / (double)total : 0.0);
+        pthread_mutex_unlock(&c->mu);
+        c->prev_stats = st;
+    }
+    if (now - c->last_stats_log_ms >= 15000.0 && st.frames_shown > 0) {
+        c->last_stats_log_ms = now;
+        oxc_diag_log("video: %ux%u fps=%.1f mbps=%.1f decode=%.1fms convert=%.1fms backlog=%u threads=%s "
+                     "packets=%llu recovered=%llu reordered=%llu lost=%llu dropped=%llu keyreq=%llu",
+                     st.src_w, st.src_h, st.fps, st.mbps, st.decode_ms, st.convert_ms, st.backlog,
+                     st.frame_threads ? "frame" : "slice",
+                     (unsigned long long)st.packets, (unsigned long long)st.recovered,
+                     (unsigned long long)st.reordered, (unsigned long long)st.lost,
+                     (unsigned long long)st.frames_dropped, (unsigned long long)st.keyframe_requests);
+    }
 }
 
 /* -------------------------------------------------------------------------
@@ -1457,6 +1119,9 @@ static void oxc_stream_cleanup_resources(OxcStreamCtx *c) {
     }
     oxc_session_track_clear();
 
+    /* The pipeline threads talk to the control channel and the track, so stop them first. */
+    oxc_video_stop(c->video);
+
     if (c->dc_chat > 0) { rtcDeleteDataChannel(c->dc_chat); c->dc_chat = 0; }
     if (c->dc_control > 0) { rtcDeleteDataChannel(c->dc_control); c->dc_control = 0; }
     if (c->dc_input > 0) { rtcDeleteDataChannel(c->dc_input); c->dc_input = 0; }
@@ -1469,26 +1134,8 @@ static void oxc_stream_cleanup_resources(OxcStreamCtx *c) {
         c->pc = 0;
     }
 
-    pthread_mutex_lock(&c->audio_mu);
-    if (c->audio_ready) {
-        oxc_audio_close(&c->audio_out);
-        c->audio_ready = false;
-    }
-    if (c->opus) {
-        opus_decoder_destroy(c->opus);
-        c->opus = NULL;
-    }
-    pthread_mutex_unlock(&c->audio_mu);
-
-    pthread_mutex_lock(&c->video_mu);
-    if (c->sws) { sws_freeContext(c->sws); c->sws = NULL; }
-    if (c->av_frame) { av_frame_free(&c->av_frame); }
-    if (c->av_pkt) { av_packet_free(&c->av_pkt); }
-    if (c->av_ctx) { avcodec_free_context(&c->av_ctx); }
-    free(c->au_buf);
-    c->au_buf = NULL;
-    c->au_len = c->au_cap = 0;
-    pthread_mutex_unlock(&c->video_mu);
+    oxc_audio_stop(c->audio);
+    c->audio = NULL;
 
     atomic_store(&c->active, false);
 }
@@ -1772,38 +1419,24 @@ static void *oxc_stream_worker(void *arg) {
         return NULL;
     }
 
-    /* 4. Initialize FFmpeg H.264 decoder & Opus audio decoder */
+    /* 4. Start the video and audio pipelines */
     oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Initializing H.264 & Opus decoders...", NULL);
-    pthread_mutex_lock(&c->video_mu);
-    c->av_codec = avcodec_find_decoder(AV_CODEC_ID_H264);
-    if (c->av_codec) {
-        c->av_ctx = avcodec_alloc_context3(c->av_codec);
-        if (c->av_ctx) {
-            c->av_ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
-            c->av_ctx->flags2 |= AV_CODEC_FLAG2_FAST;
-            c->av_ctx->thread_count = 2;
-            c->av_ctx->thread_type = FF_THREAD_SLICE;
-            if (avcodec_open2(c->av_ctx, c->av_codec, NULL) < 0) {
-                avcodec_free_context(&c->av_ctx);
-            }
-        }
-        c->av_frame = av_frame_alloc();
-        c->av_pkt = av_packet_alloc();
-    }
-    pthread_mutex_unlock(&c->video_mu);
-
-    if (!c->av_ctx || !c->av_frame || !c->av_pkt) {
+    OxcVideoHooks hooks = {
+        .user = c,
+        .send_rtcp = oxc_hook_rtcp,
+        .request_keyframe = oxc_hook_keyframe,
+        .frame_ready = oxc_hook_frame_ready,
+    };
+    OxcVideo *video = oxc_video_start(&hooks, c->req_fps, c->req_bitrate_kbps);
+    if (!video) {
         oxc_stream_set_state(c, OXC_ST_ERROR, "Video decoder error", "Failed to initialize H.264 decoder.");
         oxc_stream_cleanup_resources(c);
         return NULL;
     }
-
-    pthread_mutex_lock(&c->audio_mu);
-    int opus_err = 0;
-    c->opus = opus_decoder_create(48000, 2, &opus_err);
-    oxc_audio_open(&c->audio_out);
-    c->audio_ready = (c->audio_out.pa_handle != NULL || c->audio_out.alsa_handle != NULL);
-    pthread_mutex_unlock(&c->audio_mu);
+    pthread_mutex_lock(&g_stream_mu);
+    c->video = video;
+    pthread_mutex_unlock(&g_stream_mu);
+    c->audio = oxc_audio_start();
 
     /* 5. Create libdatachannel WebRTC PeerConnection, Tracks, and 4 DataChannels */
     oxc_stream_set_state(c, OXC_ST_NEGOTIATING, "Creating WebRTC offer...", NULL);
@@ -1860,7 +1493,8 @@ static void *oxc_stream_worker(void *arg) {
     }
     if (c->tr_video > 0) {
         rtcSetUserPointer(c->tr_video, c);
-        rtcChainRtcpReceivingSession(c->tr_video);
+        /* No media handler: the pipeline reads sender reports and writes its own
+           receiver reports, NACK, PLI and REMB (a handler would swallow them). */
         rtcSetMessageCallback(c->tr_video, oxc_on_video_rtp);
     }
 
@@ -2155,6 +1789,7 @@ static void *oxc_stream_worker(void *arg) {
         if (st == OXC_ST_ERROR || st == OXC_ST_ENDED) break;
 
         double now = oxc_now_ms();
+        oxc_stream_publish_stats(c, now);
         if (now - last_ka >= 50000.0) {
             last_ka = now;
             OxcBuf kar;
@@ -2189,11 +1824,8 @@ uint64_t oxc_stream_stop(void) {
         nanosleep(&ts, NULL);
     }
     if (!atomic_load(&old->active)) {
-        free(old->rgba_buf);
+        oxc_video_free(old->video);
         pthread_mutex_destroy(&old->mu);
-        pthread_mutex_destroy(&old->video_mu);
-        pthread_mutex_destroy(&old->frame_mu);
-        pthread_mutex_destroy(&old->audio_mu);
         pthread_mutex_destroy(&old->input_mu);
         free(old);
     }
@@ -2214,9 +1846,6 @@ uint64_t oxc_stream_start(
     OxcStreamCtx *c = (OxcStreamCtx *)calloc(1, sizeof(OxcStreamCtx));
     if (!c) return 0u;
     pthread_mutex_init(&c->mu, NULL);
-    pthread_mutex_init(&c->video_mu, NULL);
-    pthread_mutex_init(&c->frame_mu, NULL);
-    pthread_mutex_init(&c->audio_mu, NULL);
     pthread_mutex_init(&c->input_mu, NULL);
 
     memcpy(c->title_id, title_id, (size_t)tid_len);
@@ -2323,39 +1952,35 @@ uint64_t oxc_stream_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     return n;
 }
 
-uint64_t oxc_stream_frame_seq(void) {
-    pthread_mutex_lock(&g_stream_mu);
-    OxcStreamCtx *c = g_stream;
-    uint64_t seq = 0;
-    if (c) {
-        pthread_mutex_lock(&c->frame_mu);
-        seq = c->frame_seq;
-        pthread_mutex_unlock(&c->frame_mu);
-    }
-    pthread_mutex_unlock(&g_stream_mu);
-    return seq;
-}
+/* Exported by the Blood Linux host shell. */
+extern uint64_t blood_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h);
 
-uint64_t oxc_stream_take_frame(uint8_t *dst, uint64_t dst_cap, uint64_t *dims_out, uint64_t dims_cap) {
-    if (!dst || !dims_out || dims_cap < 2) return 0u;
+/*
+ * Uploads the newest picture straight from the pipeline into `image` (0 = new texture).
+ * dims: [0]=width [1]=height [2]=sequence; pass the last sequence in dims[2] to skip repeats.
+ * Returns the texture id, or 0 when there was nothing new or no texture slot was free.
+ */
+uint64_t oxc_stream_upload_frame(uint64_t host, uint64_t image, uint64_t *dims, uint64_t dims_cap) {
+    if (!dims || dims_cap < 3) return 0u;
+    uint64_t id = 0;
     pthread_mutex_lock(&g_stream_mu);
     OxcStreamCtx *c = g_stream;
-    uint64_t seq = 0;
-    if (c) {
-        pthread_mutex_lock(&c->frame_mu);
-        if (c->rgba_buf && c->frame_w > 0 && c->frame_h > 0) {
-            uint64_t need = (uint64_t)c->frame_w * (uint64_t)c->frame_h * 4u;
-            if (need <= dst_cap) {
-                memcpy(dst, c->rgba_buf, (size_t)need);
-                dims_out[0] = (uint64_t)c->frame_w;
-                dims_out[1] = (uint64_t)c->frame_h;
-                seq = c->frame_seq;
-            }
+    if (c && c->video) {
+        atomic_store(&c->ui_wake_pending, false);
+        uint32_t w = 0, h = 0;
+        uint64_t seq = 0;
+        const uint8_t *rgba = oxc_video_acquire(c->video, &w, &h, &seq);
+        if (rgba && seq > dims[2]) {
+            id = blood_ui_image(host, image, rgba, (uint64_t)w * h * 4u, w, h);
+            dims[0] = w;
+            dims[1] = h;
+            if (id) dims[2] = seq;
+        } else {
+            dims[0] = dims[1] = 0;
         }
-        pthread_mutex_unlock(&c->frame_mu);
     }
     pthread_mutex_unlock(&g_stream_mu);
-    return seq;
+    return id;
 }
 
 uint64_t oxc_stream_set_key_button(uint64_t bit, uint64_t pressed) {
@@ -2411,7 +2036,7 @@ uint64_t oxc_stream_send_guide(void) {
 uint64_t oxc_stream_request_keyframe(void) {
     pthread_mutex_lock(&g_stream_mu);
     OxcStreamCtx *c = g_stream;
-    if (c) oxc_send_keyframe_request(c);
+    if (c) oxc_hook_keyframe(c);
     pthread_mutex_unlock(&g_stream_mu);
     return 1u;
 }
