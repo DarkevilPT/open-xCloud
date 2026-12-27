@@ -14,7 +14,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * One published build. Android release metadata is read from GitHub's public Atom feed so update
  * checks do not consume the shared unauthenticated REST API rate limit. APKs are accepted only
- * when their exact channel-specific asset and a SHA-256 sidecar are available.
+ * when their exact channel-specific asset exists; a SHA-256 sidecar is used when present, and
+ * the downloaded package is still verified by its Android signature and version metadata.
  */
 data class AppRelease(
     val tag: String,
@@ -70,8 +71,8 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
         for (candidate in ordered.take(MAX_RELEASE_CANDIDATES)) {
             val assetName = expectedApkAssetName(candidate.version, candidate.prerelease)
             val apkUrl = releaseAssetUrl(candidate.tag, assetName)
-            val digest = fetchSha256("$apkUrl.sha256") ?: continue
-            val size = apkSize(apkUrl)
+            val size = apkSize(apkUrl) ?: continue
+            val digest = fetchSha256("$apkUrl.sha256")
             return AppRelease(
                 tag = candidate.tag,
                 version = candidate.version,
@@ -96,7 +97,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
         }
     }
 
-    private fun apkSize(url: String): Long {
+    private fun apkSize(url: String): Long? {
         val request = Request.Builder()
             .url(url)
             .head()
@@ -104,12 +105,12 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use 0L
+                if (!response.isSuccessful) return@use null
                 response.header("Content-Length")?.toLongOrNull()
                     ?: response.body?.contentLength()?.takeIf { it > 0 }
                     ?: 0L
             }
-        }.getOrDefault(0L)
+        }.getOrNull()
     }
 
     private companion object {

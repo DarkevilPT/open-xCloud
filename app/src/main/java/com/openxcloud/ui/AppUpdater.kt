@@ -106,23 +106,21 @@ object AppUpdater {
             throw IllegalStateException("size ${file.length()} != published ${release.apkSize}")
         }
         val expected = release.sha256
-        if (expected.isNullOrBlank()) {
-            file.delete()
-            throw IllegalStateException("release has no SHA-256 digest")
-        }
-        val actual = MessageDigest.getInstance("SHA-256")
-            .let { digest -> file.inputStream().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    digest.update(buffer, 0, read)
-                }
-                digest.digest().joinToString("") { "%02x".format(it) }
-            } }
-        if (!actual.equals(expected, ignoreCase = true)) {
-            file.delete()
-            throw IllegalStateException("checksum mismatch")
+        if (!expected.isNullOrBlank()) {
+            val actual = MessageDigest.getInstance("SHA-256")
+                .let { digest -> file.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                    digest.digest().joinToString("") { "%02x".format(it) }
+                } }
+            if (!actual.equals(expected, ignoreCase = true)) {
+                file.delete()
+                throw IllegalStateException("checksum mismatch")
+            }
         }
         val archive = file.inputStream().use { input ->
             java.util.zip.ZipInputStream(input).use { zip ->

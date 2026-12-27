@@ -1,5 +1,11 @@
 package com.openxcloud.api
 
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -168,6 +174,49 @@ class UpdateTest {
     fun emptyReleaseFeedProducesNoChannels() {
         val feed = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>"""
         assertTrue(parseReleaseFeed(feed).isEmpty())
+    }
+
+    @Test
+    fun releaseWithoutSha256SidecarIsStillDiscoverable() = runBlocking {
+        val feed = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.24</id>
+                <title>open-xCloud 0.15.24</title>
+                <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.24"/>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val url = request.url.toString()
+            when {
+                url == "https://github.com/DarkevilPT/open-xCloud/releases.atom" ->
+                    Response.Builder()
+                        .request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                        .body(feed.toResponseBody("application/atom+xml".toMediaType()))
+                        .build()
+                url == "https://github.com/DarkevilPT/open-xCloud/releases/download/v0.15.24/open-xCloud-0.15.24.apk" ->
+                    Response.Builder()
+                        .request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                        .header("Content-Length", "12345")
+                        .body(ByteArray(0).toResponseBody())
+                        .build()
+                else ->
+                    Response.Builder()
+                        .request(request).protocol(Protocol.HTTP_1_1).code(404).message("Not Found")
+                        .body("".toResponseBody())
+                        .build()
+            }
+        }.build()
+
+        val releases = UpdateClient(client).releases()
+
+        assertEquals(listOf("v0.15.24"), releases.map { it.tag })
+        assertFalse(releases.single().prerelease)
+        assertEquals(12345L, releases.single().apkSize)
+        assertNull(releases.single().sha256)
     }
 
     @Test
