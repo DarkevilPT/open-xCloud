@@ -26,7 +26,10 @@
 #include <png.h>
 #include <jpeglib.h>
 
-#if __has_include(<wayland-client-core.h>)
+#if __has_include(<wayland-client.h>)
+#define OXC_HAS_WAYLAND 1
+#include <wayland-client.h>
+#elif __has_include(<wayland-client-core.h>)
 #define OXC_HAS_WAYLAND 1
 #include <wayland-client-core.h>
 #else
@@ -39,6 +42,75 @@
 #else
 #define OXC_HAS_XCB 0
 #endif
+
+/* -------------------------------------------------------------------------
+ * Pointer / Touch Bridge for Linux On-Screen Long Press
+ *
+ * Bridges Linux X11/Wayland right-click long-press events (Button 3 / BTN_RIGHT,
+ * emitted by Android X11/Wayland containers such as DroidDeck on touch hold)
+ * and native Wayland wl_touch events into Blood UI's pointer path while
+ * streaming so on-screen ABXY and trigger holds always stay active.
+ * ------------------------------------------------------------------------- */
+
+static pthread_mutex_t g_ptr_mu = PTHREAD_MUTEX_INITIALIZER;
+static bool g_ptr_right_down = false;
+static uint64_t g_ptr_right_down_ms = 0u;
+static uint64_t g_ptr_right_pulse_ms = 0u;
+static uint64_t g_ptr_left_down_ms = 0u;
+
+static uint64_t oxc_mono_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+
+static void oxc_note_left_press(void) {
+    uint64_t now = oxc_mono_ms();
+    pthread_mutex_lock(&g_ptr_mu);
+    g_ptr_left_down_ms = now;
+    g_ptr_right_pulse_ms = 0u;
+    pthread_mutex_unlock(&g_ptr_mu);
+}
+
+static void oxc_note_right_press(void) {
+    uint64_t now = oxc_mono_ms();
+    pthread_mutex_lock(&g_ptr_mu);
+    g_ptr_right_down = true;
+    g_ptr_right_down_ms = now;
+    g_ptr_right_pulse_ms = 0u;
+    pthread_mutex_unlock(&g_ptr_mu);
+}
+
+static bool oxc_is_right_down(void) {
+    pthread_mutex_lock(&g_ptr_mu);
+    bool down = g_ptr_right_down;
+    pthread_mutex_unlock(&g_ptr_mu);
+    return down;
+}
+
+static void oxc_note_right_release(void) {
+    uint64_t now = oxc_mono_ms();
+    pthread_mutex_lock(&g_ptr_mu);
+    uint64_t elapsed = (now >= g_ptr_right_down_ms) ? (now - g_ptr_right_down_ms) : 0u;
+    g_ptr_right_down = false;
+    g_ptr_right_pulse_ms = (elapsed <= 180u) ? now : 0u;
+    pthread_mutex_unlock(&g_ptr_mu);
+}
+
+uint64_t oxc_stream_consume_hold_latch(void) {
+    uint64_t now = oxc_mono_ms();
+    uint64_t latched = 0u;
+    pthread_mutex_lock(&g_ptr_mu);
+    if (g_ptr_right_pulse_ms > 0u
+        && g_ptr_right_pulse_ms >= g_ptr_left_down_ms
+        && now >= g_ptr_right_pulse_ms
+        && (now - g_ptr_right_pulse_ms) <= 500u) {
+        latched = 1u;
+    }
+    g_ptr_right_pulse_ms = 0u;
+    pthread_mutex_unlock(&g_ptr_mu);
+    return latched;
+}
 
 /* -------------------------------------------------------------------------
  * Native Window Controls (Wayland xdg_toplevel + X11 EWMH / ICCCM)
@@ -54,6 +126,148 @@ static struct wl_proxy *g_wl_toplevel = NULL;
 #define OXC_XDG_TOPLEVEL_SET_MAXIMIZED   9u
 #define OXC_XDG_TOPLEVEL_UNSET_MAXIMIZED 10u
 #define OXC_XDG_TOPLEVEL_SET_MINIMIZED   13u
+
+#ifdef WL_POINTER_BUTTON_STATE_PRESSED
+static struct wl_proxy *g_wl_ptr_proxy = NULL;
+static const struct wl_pointer_listener *g_wl_ptr_real_impl = NULL;
+static struct wl_pointer_listener g_wl_ptr_wrapped_impl;
+static void *g_wl_ptr_data = NULL;
+
+static const struct wl_seat_listener *g_wl_seat_real_impl = NULL;
+static struct wl_seat_listener g_wl_seat_wrapped_impl;
+static struct wl_touch *g_wl_touch = NULL;
+static int32_t g_wl_touch_active_id = -1;
+
+static int oxc_wl_real_add_listener(struct wl_proxy *proxy, void (**implementation)(void), void *data) {
+    typedef int (*fn_t)(struct wl_proxy *, void (**)(void), void *);
+    static fn_t real_fn = NULL;
+    if (!real_fn) real_fn = (fn_t)dlsym(RTLD_NEXT, "wl_proxy_add_listener");
+    if (!real_fn) return -1;
+    return real_fn(proxy, implementation, data);
+}
+
+static void oxc_wl_ptr_button(
+    void *data, struct wl_pointer *pointer, uint32_t serial,
+    uint32_t time, uint32_t button, uint32_t state
+) {
+    const struct wl_pointer_listener *real = g_wl_ptr_real_impl;
+    if (!real || !real->button) return;
+    if (button == 0x111u) {
+        if (state == WL_POINTER_BUTTON_STATE_PRESSED && oxc_stream_is_active()) {
+            oxc_note_right_press();
+            real->button(data, pointer, serial, time, 0x110u, state);
+            return;
+        }
+        if (state == WL_POINTER_BUTTON_STATE_RELEASED && oxc_is_right_down()) {
+            oxc_note_right_release();
+            real->button(data, pointer, serial, time, 0x110u, state);
+            return;
+        }
+    } else if (button == 0x110u && state == WL_POINTER_BUTTON_STATE_PRESSED) {
+        oxc_note_left_press();
+    }
+    real->button(data, pointer, serial, time, button, state);
+}
+
+static void oxc_wl_touch_down(
+    void *data, struct wl_touch *touch, uint32_t serial, uint32_t time,
+    struct wl_surface *surface, int32_t id, wl_fixed_t x, wl_fixed_t y
+) {
+    (void)data; (void)touch;
+    if (!surface || g_wl_touch_active_id >= 0) return;
+    const struct wl_pointer_listener *real = g_wl_ptr_real_impl;
+    void *pdata = g_wl_ptr_data;
+    struct wl_pointer *ptr = (struct wl_pointer *)g_wl_ptr_proxy;
+    if (!real || !real->motion || !real->button || !pdata) return;
+    g_wl_touch_active_id = id;
+    oxc_note_left_press();
+    real->motion(pdata, ptr, time, x, y);
+    real->button(pdata, ptr, serial, time, 0x110u, WL_POINTER_BUTTON_STATE_PRESSED);
+}
+
+static void oxc_wl_touch_up(
+    void *data, struct wl_touch *touch, uint32_t serial, uint32_t time, int32_t id
+) {
+    (void)data; (void)touch;
+    if (id != g_wl_touch_active_id) return;
+    g_wl_touch_active_id = -1;
+    const struct wl_pointer_listener *real = g_wl_ptr_real_impl;
+    void *pdata = g_wl_ptr_data;
+    struct wl_pointer *ptr = (struct wl_pointer *)g_wl_ptr_proxy;
+    if (!real || !real->button || !pdata) return;
+    real->button(pdata, ptr, serial, time, 0x110u, WL_POINTER_BUTTON_STATE_RELEASED);
+}
+
+static void oxc_wl_touch_motion(
+    void *data, struct wl_touch *touch, uint32_t time, int32_t id, wl_fixed_t x, wl_fixed_t y
+) {
+    (void)data; (void)touch;
+    if (id != g_wl_touch_active_id) return;
+    const struct wl_pointer_listener *real = g_wl_ptr_real_impl;
+    void *pdata = g_wl_ptr_data;
+    struct wl_pointer *ptr = (struct wl_pointer *)g_wl_ptr_proxy;
+    if (!real || !real->motion || !pdata) return;
+    real->motion(pdata, ptr, time, x, y);
+}
+
+static void oxc_wl_touch_frame(void *data, struct wl_touch *touch) { (void)data; (void)touch; }
+
+static void oxc_wl_touch_cancel(void *data, struct wl_touch *touch) {
+    (void)data; (void)touch;
+    if (g_wl_touch_active_id < 0) return;
+    g_wl_touch_active_id = -1;
+    const struct wl_pointer_listener *real = g_wl_ptr_real_impl;
+    void *pdata = g_wl_ptr_data;
+    struct wl_pointer *ptr = (struct wl_pointer *)g_wl_ptr_proxy;
+    if (!real || !real->button || !pdata) return;
+    real->button(pdata, ptr, 0u, 0u, 0x110u, WL_POINTER_BUTTON_STATE_RELEASED);
+}
+
+#ifdef WL_TOUCH_SHAPE_SINCE_VERSION
+static void oxc_wl_touch_shape(void *data, struct wl_touch *touch, int32_t id, wl_fixed_t major, wl_fixed_t minor) {
+    (void)data; (void)touch; (void)id; (void)major; (void)minor;
+}
+#endif
+
+#ifdef WL_TOUCH_ORIENTATION_SINCE_VERSION
+static void oxc_wl_touch_orientation(void *data, struct wl_touch *touch, int32_t id, wl_fixed_t orientation) {
+    (void)data; (void)touch; (void)id; (void)orientation;
+}
+#endif
+
+static const struct wl_touch_listener g_wl_touch_l = {
+    .down = oxc_wl_touch_down,
+    .up = oxc_wl_touch_up,
+    .motion = oxc_wl_touch_motion,
+    .frame = oxc_wl_touch_frame,
+    .cancel = oxc_wl_touch_cancel,
+#ifdef WL_TOUCH_SHAPE_SINCE_VERSION
+    .shape = oxc_wl_touch_shape,
+#endif
+#ifdef WL_TOUCH_ORIENTATION_SINCE_VERSION
+    .orientation = oxc_wl_touch_orientation,
+#endif
+};
+
+static void oxc_wl_seat_caps(void *data, struct wl_seat *seat, uint32_t caps) {
+    const struct wl_seat_listener *real = g_wl_seat_real_impl;
+    if (real && real->capabilities) {
+        real->capabilities(data, seat, caps);
+    }
+    if ((caps & WL_SEAT_CAPABILITY_TOUCH) != 0u) {
+        if (!g_wl_touch) {
+            g_wl_touch = wl_seat_get_touch(seat);
+            if (g_wl_touch) {
+                oxc_wl_real_add_listener((struct wl_proxy *)g_wl_touch, (void (**)(void))&g_wl_touch_l, data);
+            }
+        }
+    } else if (g_wl_touch) {
+        wl_touch_destroy(g_wl_touch);
+        g_wl_touch = NULL;
+        g_wl_touch_active_id = -1;
+    }
+}
+#endif
 
 struct wl_display *wl_display_connect(const char *name) {
     typedef struct wl_display *(*fn_t)(const char *);
@@ -78,6 +292,17 @@ void wl_display_disconnect(struct wl_display *display) {
         g_wl_dpy = NULL;
         g_wl_toplevel = NULL;
         g_win_maximized = false;
+#ifdef WL_POINTER_BUTTON_STATE_PRESSED
+        if (g_wl_touch) {
+            wl_touch_destroy(g_wl_touch);
+            g_wl_touch = NULL;
+        }
+        g_wl_touch_active_id = -1;
+        g_wl_ptr_proxy = NULL;
+        g_wl_ptr_real_impl = NULL;
+        g_wl_ptr_data = NULL;
+        g_wl_seat_real_impl = NULL;
+#endif
     }
     pthread_mutex_unlock(&g_win_mu);
     if (real_fn) real_fn(display);
@@ -88,15 +313,57 @@ int wl_proxy_add_listener(struct wl_proxy *proxy, void (**implementation)(void),
     static fn_t real_fn = NULL;
     if (!real_fn) real_fn = (fn_t)dlsym(RTLD_NEXT, "wl_proxy_add_listener");
     if (!real_fn) return -1;
-    if (proxy) {
+    if (proxy && implementation) {
         const char *cls = wl_proxy_get_class(proxy);
         if (cls && strcmp(cls, "xdg_toplevel") == 0) {
             pthread_mutex_lock(&g_win_mu);
             g_wl_toplevel = proxy;
             pthread_mutex_unlock(&g_win_mu);
         }
+#ifdef WL_POINTER_BUTTON_STATE_PRESSED
+        else if (cls && strcmp(cls, "wl_pointer") == 0) {
+            g_wl_ptr_proxy = proxy;
+            g_wl_ptr_real_impl = (const struct wl_pointer_listener *)implementation;
+            g_wl_ptr_data = data;
+            g_wl_ptr_wrapped_impl = *g_wl_ptr_real_impl;
+            g_wl_ptr_wrapped_impl.button = oxc_wl_ptr_button;
+            return real_fn(proxy, (void (**)(void))&g_wl_ptr_wrapped_impl, data);
+        } else if (cls && strcmp(cls, "wl_seat") == 0) {
+            g_wl_seat_real_impl = (const struct wl_seat_listener *)implementation;
+            g_wl_seat_wrapped_impl = *g_wl_seat_real_impl;
+            g_wl_seat_wrapped_impl.capabilities = oxc_wl_seat_caps;
+            return real_fn(proxy, (void (**)(void))&g_wl_seat_wrapped_impl, data);
+        }
+#endif
     }
     return real_fn(proxy, implementation, data);
+}
+#endif
+
+#if OXC_HAS_XCB
+xcb_generic_event_t *xcb_poll_for_event(xcb_connection_t *c) {
+    typedef xcb_generic_event_t *(*fn_t)(xcb_connection_t *);
+    static fn_t real_fn = NULL;
+    if (!real_fn) real_fn = (fn_t)dlsym(RTLD_NEXT, "xcb_poll_for_event");
+    if (!real_fn) return NULL;
+    xcb_generic_event_t *ev = real_fn(c);
+    if (!ev) return NULL;
+    uint8_t type = ev->response_type & 0x7Fu;
+    if (type == XCB_BUTTON_PRESS || type == XCB_BUTTON_RELEASE) {
+        xcb_button_press_event_t *bp = (xcb_button_press_event_t *)ev;
+        if (bp->detail == 3) {
+            if (type == XCB_BUTTON_PRESS && oxc_stream_is_active()) {
+                oxc_note_right_press();
+                bp->detail = 1;
+            } else if (type == XCB_BUTTON_RELEASE && oxc_is_right_down()) {
+                oxc_note_right_release();
+                bp->detail = 1;
+            }
+        } else if (bp->detail == 1 && type == XCB_BUTTON_PRESS) {
+            oxc_note_left_press();
+        }
+    }
+    return ev;
 }
 #endif
 

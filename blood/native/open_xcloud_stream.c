@@ -403,6 +403,11 @@ typedef struct {
 static pthread_mutex_t g_stream_mu = PTHREAD_MUTEX_INITIALIZER;
 static OxcStreamCtx *g_stream = NULL;
 static uint64_t g_stream_seq_gen = 0;
+static _Atomic bool g_stream_running = false;
+
+bool oxc_stream_is_active(void) {
+    return atomic_load(&g_stream_running);
+}
 
 static void oxc_stream_set_state(OxcStreamCtx *c, int st, const char *msg, const char *err) {
     char old_msg[128];
@@ -2168,6 +2173,7 @@ static void *oxc_stream_worker(void *arg) {
  * ------------------------------------------------------------------------- */
 
 uint64_t oxc_stream_stop(void) {
+    atomic_store(&g_stream_running, false);
     pthread_mutex_lock(&g_stream_mu);
     OxcStreamCtx *old = g_stream;
     g_stream = NULL;
@@ -2242,6 +2248,7 @@ uint64_t oxc_stream_start(
     c->session_id = ++g_stream_seq_gen;
     g_stream = c;
     pthread_mutex_unlock(&g_stream_mu);
+    atomic_store(&g_stream_running, true);
 
     pthread_t th;
     if (pthread_create(&th, NULL, oxc_stream_worker, c) == 0) {

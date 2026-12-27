@@ -86,6 +86,8 @@ uint64_t oxc_diag_qr_fetch(
     uint64_t *dims_out
 );
 void oxc_stream_diag_snapshot(char *out, size_t cap);
+bool oxc_stream_is_active(void);
+uint64_t oxc_stream_consume_hold_latch(void);
 
 /* Entitlement persistence shared with live streamer */
 void oxc_entitlement_record(const char *product_id, const char *title_id, bool owned);

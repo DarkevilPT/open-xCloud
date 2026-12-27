@@ -78,6 +78,7 @@ pub extern service NativeHost {
     fn stream_set_key_button(bit: u64, pressed: u64) -> u64 = "oxc_stream_set_key_button";
     fn stream_set_key_axis(axis_id: u64, val: i64) -> u64 = "oxc_stream_set_key_axis";
     fn stream_send_guide() -> u64 = "oxc_stream_send_guide";
+    fn stream_consume_hold_latch() -> u64 = "oxc_stream_consume_hold_latch";
     fn stream_request_keyframe() -> u64 = "oxc_stream_request_keyframe";
 
     fn diag_init() -> u64 = "oxc_diag_init";

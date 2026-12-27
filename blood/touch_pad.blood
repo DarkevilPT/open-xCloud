@@ -171,6 +171,82 @@ pub fn pad_compute_dpad_mask(local_x: f32, local_y: f32, box_w: f32, box_h: f32)
     mask
 }
 
+/// Applies a press/release event to a discrete virtual button with support for
+/// both real-time holds (left button / native touch / right-button hold) and
+/// hold-latch toggles (short right-click long-press pulse from Android X11/Wayland containers).
+pub fn pad_apply_button_event(mut s: AppState, button: u64, pressed: bool, right_pulse: bool) -> bool {
+    let inv = 0xFFFFu64 ^ button
+    if pressed {
+        if (s.pad_latched_buttons & button) != 0u64 {
+            s.pad_latched_buttons = s.pad_latched_buttons & inv
+            s.pad_unlatching_buttons = s.pad_unlatching_buttons | button
+            s.pad_held_buttons = s.pad_held_buttons | button
+            true
+        } else {
+            s.pad_unlatching_buttons = s.pad_unlatching_buttons & inv
+            s.pad_held_buttons = s.pad_held_buttons | button
+            true
+        }
+    } else if (s.pad_unlatching_buttons & button) != 0u64 {
+        s.pad_unlatching_buttons = s.pad_unlatching_buttons & inv
+        s.pad_latched_buttons = s.pad_latched_buttons & inv
+        s.pad_held_buttons = s.pad_held_buttons & inv
+        false
+    } else if right_pulse {
+        s.pad_latched_buttons = s.pad_latched_buttons | button
+        s.pad_held_buttons = s.pad_held_buttons | button
+        true
+    } else {
+        s.pad_held_buttons = s.pad_held_buttons & inv
+        false
+    }
+}
+
+/// Applies a press/release event to LT/RT/LB/RB with the same real-time hold and hold-latch rules.
+pub fn pad_apply_trigger_event(mut s: AppState, which: u64, pressed: bool, right_pulse: bool) -> bool {
+    if which == 1u64 {
+        return pad_apply_button_event(mut s, XBTN_LB, pressed, right_pulse)
+    }
+    if which == 2u64 {
+        return pad_apply_button_event(mut s, XBTN_RB, pressed, right_pulse)
+    }
+    let is_lt = which == 0u64
+    let latched = if is_lt { s.pad_lt_latched } else { s.pad_rt_latched }
+    let unlatching = if is_lt { s.pad_lt_unlatching } else { s.pad_rt_unlatching }
+    let next_held = false
+    let next_latched = latched
+    let next_unlatching = unlatching
+    if pressed {
+        if latched {
+            next_latched = false
+            next_unlatching = true
+            next_held = true
+        } else {
+            next_unlatching = false
+            next_held = true
+        }
+    } else if unlatching {
+        next_unlatching = false
+        next_latched = false
+        next_held = false
+    } else if right_pulse {
+        next_latched = true
+        next_held = true
+    } else {
+        next_held = false
+    }
+    if is_lt {
+        s.pad_lt_held = next_held
+        s.pad_lt_latched = next_latched
+        s.pad_lt_unlatching = next_unlatching
+    } else {
+        s.pad_rt_held = next_held
+        s.pad_rt_latched = next_latched
+        s.pad_rt_unlatching = next_unlatching
+    }
+    next_held
+}
+
 priv fn pad_pt(x: f32, y: f32) -> ui.canvas.Pt {
     ui.canvas.Pt { x, y }
 }
@@ -279,6 +355,7 @@ priv fn draw_pad_trigger_ctl(
     w: f32,
     h: f32,
     pressed: bool,
+    latched: bool,
     style: PadStyle,
     op: f32,
 ) {
@@ -302,7 +379,9 @@ priv fn draw_pad_trigger_ctl(
     } else {
         ui.Color.from_rgb(0x05080Du32, (0.42 * op).min(1.0))
     }
-    let border_col = if pressed {
+    let border_col = if latched {
+        ui.Color.from_rgb(0xFFE46Bu32, (0.99 * op).min(1.0))
+    } else if pressed {
         if is_xbox { ui.Color.from_rgb(0x7BE33Au32, (0.98 * op).min(1.0)) }
         else { ui.Color.from_rgb(0xFFFFFFu32, (0.95 * op).min(1.0)) }
     } else if is_xbox {
@@ -325,7 +404,7 @@ priv fn draw_pad_trigger_ctl(
             vertical: true
             rim_alpha: if is_xbox { 0.24 * op } else { 0.10 * op }
         })
-        border_w: if pressed { 2.0 } else { 1.4 }
+        border_w: if latched { 2.8 } else if pressed { 2.0 } else { 1.4 }
         border: .Some(border_col)
         radius: rad
         corners: if is_trigger { .Rounded } else { .Capsule }
@@ -366,6 +445,7 @@ priv fn draw_pad_trigger_ctl(
     v.on_input { move ev =>
         match ev.kind {
             .Down { .. } => .Send(.PadTrigger { which, pressed: true })
+            .Move => if pressed { .Take } else { .Pass }
             .Up { .. } => .Send(.PadTrigger { which, pressed: false })
             .Cancel => .Send(.PadTrigger { which, pressed: false })
             _ => .Pass
@@ -380,6 +460,7 @@ priv fn draw_pad_abxy_button(
     button: u64,
     size: f32,
     pressed: bool,
+    latched: bool,
     style: PadStyle,
     op: f32,
 ) {
@@ -413,7 +494,9 @@ priv fn draw_pad_abxy_button(
         ui.Color.from_rgb(0x060A10u32, (0.42 * op).min(1.0))
     }
 
-    let border_col = if is_xbox {
+    let border_col = if latched {
+        ui.Color.from_rgb(0xFFE46Bu32, (0.99 * op).min(1.0))
+    } else if is_xbox {
         if pressed { ui.Color.from_rgb(0xFFFFFFu32, (0.98 * op).min(1.0)) }
         else { ui.Color.from_rgb(rim_rgb, (0.78 * op).min(1.0)) }
     } else if pressed {
@@ -429,11 +512,11 @@ priv fn draw_pad_abxy_button(
             vertical: true
             rim_alpha: if is_xbox { 0.32 * op } else { 0.12 * op }
         })
-        border_w: if pressed { 2.4 } else { 1.6 }
+        border_w: if latched { 3.2 } else if pressed { 2.4 } else { 1.6 }
         border: .Some(border_col)
         radius: 999.0
         corners: .Capsule
-        shadow_blur: if pressed { 16.0 } else if is_xbox { 10.0 } else { 6.0 }
+        shadow_blur: if latched { 20.0 } else if pressed { 16.0 } else if is_xbox { 10.0 } else { 6.0 }
         shadow_dy: 3.0
         shadow_alpha: (if pressed { 0.55 } else { 0.36 }) * op
     })
@@ -459,6 +542,7 @@ priv fn draw_pad_abxy_button(
     v.on_input { move ev =>
         match ev.kind {
             .Down { .. } => .Send(.PadButton { button, pressed: true })
+            .Move => if pressed { .Take } else { .Pass }
             .Up { .. } => .Send(.PadButton { button, pressed: false })
             .Cancel => .Send(.PadButton { button, pressed: false })
             _ => .Pass
@@ -474,6 +558,7 @@ priv fn draw_pad_abxy_cluster(
     vh: f32,
     top_safe: f32,
     held_mask: u64,
+    latched_mask: u64,
     style: PadStyle,
     op: f32,
 ) {
@@ -486,16 +571,16 @@ priv fn draw_pad_abxy_cluster(
 
     // Y (top), X (left), B (right), A (bottom) — authentic Xbox diamond
     place_pad_at(mut v, "pad_y", cx - btn * 0.5, cy - off - btn * 0.5) { mut v =>
-        draw_pad_abxy_button(mut v, "pad_y_btn", "Y", XBTN_Y, btn, (held_mask & XBTN_Y) != 0u64, style, op)
+        draw_pad_abxy_button(mut v, "pad_y_btn", "Y", XBTN_Y, btn, (held_mask & XBTN_Y) != 0u64, (latched_mask & XBTN_Y) != 0u64, style, op)
     }
     place_pad_at(mut v, "pad_x", cx - off - btn * 0.5, cy - btn * 0.5) { mut v =>
-        draw_pad_abxy_button(mut v, "pad_x_btn", "X", XBTN_X, btn, (held_mask & XBTN_X) != 0u64, style, op)
+        draw_pad_abxy_button(mut v, "pad_x_btn", "X", XBTN_X, btn, (held_mask & XBTN_X) != 0u64, (latched_mask & XBTN_X) != 0u64, style, op)
     }
     place_pad_at(mut v, "pad_b", cx + off - btn * 0.5, cy - btn * 0.5) { mut v =>
-        draw_pad_abxy_button(mut v, "pad_b_btn", "B", XBTN_B, btn, (held_mask & XBTN_B) != 0u64, style, op)
+        draw_pad_abxy_button(mut v, "pad_b_btn", "B", XBTN_B, btn, (held_mask & XBTN_B) != 0u64, (latched_mask & XBTN_B) != 0u64, style, op)
     }
     place_pad_at(mut v, "pad_a", cx - btn * 0.5, cy + off - btn * 0.5) { mut v =>
-        draw_pad_abxy_button(mut v, "pad_a_btn", "A", XBTN_A, btn, (held_mask & XBTN_A) != 0u64, style, op)
+        draw_pad_abxy_button(mut v, "pad_a_btn", "A", XBTN_A, btn, (held_mask & XBTN_A) != 0u64, (latched_mask & XBTN_A) != 0u64, style, op)
     }
 }
 
@@ -817,6 +902,7 @@ priv fn draw_pad_aux_button(
     button: u64,
     size: f32,
     pressed: bool,
+    latched: bool,
     style: PadStyle,
     op: f32,
 ) {
@@ -839,7 +925,9 @@ priv fn draw_pad_aux_button(
     } else {
         ui.Color.from_rgb(0x05080Du32, (0.42 * op).min(1.0))
     }
-    let border_col = if pressed {
+    let border_col = if latched {
+        ui.Color.from_rgb(0xFFE46Bu32, (0.99 * op).min(1.0))
+    } else if pressed {
         if is_xbox { ui.Color.from_rgb(0x88F54Cu32, (0.99 * op).min(1.0)) }
         else { ui.Color.from_rgb(0xFFFFFFu32, (0.96 * op).min(1.0)) }
     } else if is_xbox {
@@ -856,7 +944,7 @@ priv fn draw_pad_aux_button(
             vertical: true
             rim_alpha: if is_xbox { 0.24 * op } else { 0.10 * op }
         })
-        border_w: if is_guide && is_xbox { 2.0 } else if pressed { 2.0 } else { 1.4 }
+        border_w: if latched { 2.8 } else if is_guide && is_xbox { 2.0 } else if pressed { 2.0 } else { 1.4 }
         border: .Some(border_col)
         radius: 999.0
         corners: .Capsule
@@ -904,6 +992,7 @@ priv fn draw_pad_aux_button(
         v.on_input { move ev =>
             match ev.kind {
                 .Down { .. } => .Send(.PadButton { button, pressed: true })
+                .Move => if pressed { .Take } else { .Pass }
                 .Up { .. } => .Send(.PadButton { button, pressed: false })
                 .Cancel => .Send(.PadButton { button, pressed: false })
                 _ => .Pass
@@ -945,19 +1034,19 @@ pub fn draw_touch_gamepad(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32,
         // Triggers & Shoulders
         let (ltx, lty) = pad_place_center(layout.lt, lt_w, lt_h, vw, vh, top_safe)
         place_pad_at(mut v, "pad_lt", ltx, lty) { mut v =>
-            draw_pad_trigger_ctl(mut v, "pad_lt_c", "LT", 0u64, lt_w, lt_h, s.pad_lt_held, style, op)
+            draw_pad_trigger_ctl(mut v, "pad_lt_c", "LT", 0u64, lt_w, lt_h, s.pad_lt_held, s.pad_lt_latched, style, op)
         }
         let (lbx, lby) = pad_place_center(layout.lb, lb_w, lb_h, vw, vh, top_safe)
         place_pad_at(mut v, "pad_lb", lbx, lby) { mut v =>
-            draw_pad_trigger_ctl(mut v, "pad_lb_c", "LB", 1u64, lb_w, lb_h, (s.pad_held_buttons & XBTN_LB) != 0u64, style, op)
+            draw_pad_trigger_ctl(mut v, "pad_lb_c", "LB", 1u64, lb_w, lb_h, (s.pad_held_buttons & XBTN_LB) != 0u64, (s.pad_latched_buttons & XBTN_LB) != 0u64, style, op)
         }
         let (rbx, rby) = pad_place_center(layout.rb, rb_w, rb_h, vw, vh, top_safe)
         place_pad_at(mut v, "pad_rb", rbx, rby) { mut v =>
-            draw_pad_trigger_ctl(mut v, "pad_rb_c", "RB", 2u64, rb_w, rb_h, (s.pad_held_buttons & XBTN_RB) != 0u64, style, op)
+            draw_pad_trigger_ctl(mut v, "pad_rb_c", "RB", 2u64, rb_w, rb_h, (s.pad_held_buttons & XBTN_RB) != 0u64, (s.pad_latched_buttons & XBTN_RB) != 0u64, style, op)
         }
         let (rtx, rty) = pad_place_center(layout.rt, rt_w, rt_h, vw, vh, top_safe)
         place_pad_at(mut v, "pad_rt", rtx, rty) { mut v =>
-            draw_pad_trigger_ctl(mut v, "pad_rt_c", "RT", 3u64, rt_w, rt_h, s.pad_rt_held, style, op)
+            draw_pad_trigger_ctl(mut v, "pad_rt_c", "RT", 3u64, rt_w, rt_h, s.pad_rt_held, s.pad_rt_latched, style, op)
         }
 
         // 8-way Cross D-Pad
@@ -967,7 +1056,7 @@ pub fn draw_touch_gamepad(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32,
         }
 
         // ABXY Face Cluster
-        draw_pad_abxy_cluster(mut v, layout.abxy, base_u, vw, vh, top_safe, s.pad_held_buttons, style, op)
+        draw_pad_abxy_cluster(mut v, layout.abxy, base_u, vw, vh, top_safe, s.pad_held_buttons, s.pad_latched_buttons, style, op)
 
         // Analog Thumbsticks
         let (lsx, lsy) = pad_place_center(layout.lstick, ls_outer, ls_outer, vw, vh, top_safe)
@@ -982,25 +1071,25 @@ pub fn draw_touch_gamepad(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32,
         // LS / RS Thumb Click Buttons
         let (l3x, l3y) = pad_place_center(layout.ls, l3_s, l3_s, vw, vh, top_safe)
         place_pad_at(mut v, "pad_l3", l3x, l3y) { mut v =>
-            draw_pad_aux_button(mut v, "pad_l3_c", "LS", 0u64, XBTN_LTHUMB, l3_s, (s.pad_held_buttons & XBTN_LTHUMB) != 0u64, style, op)
+            draw_pad_aux_button(mut v, "pad_l3_c", "LS", 0u64, XBTN_LTHUMB, l3_s, (s.pad_held_buttons & XBTN_LTHUMB) != 0u64, (s.pad_latched_buttons & XBTN_LTHUMB) != 0u64, style, op)
         }
         let (r3x, r3y) = pad_place_center(layout.rs, r3_s, r3_s, vw, vh, top_safe)
         place_pad_at(mut v, "pad_r3", r3x, r3y) { mut v =>
-            draw_pad_aux_button(mut v, "pad_r3_c", "RS", 0u64, XBTN_RTHUMB, r3_s, (s.pad_held_buttons & XBTN_RTHUMB) != 0u64, style, op)
+            draw_pad_aux_button(mut v, "pad_r3_c", "RS", 0u64, XBTN_RTHUMB, r3_s, (s.pad_held_buttons & XBTN_RTHUMB) != 0u64, (s.pad_latched_buttons & XBTN_RTHUMB) != 0u64, style, op)
         }
 
         // Center System Cluster: View · Guide · Menu
         let (vwx, vwy) = pad_place_center(layout.view, vw_s, vw_s, vw, vh, top_safe)
         place_pad_at(mut v, "pad_view", vwx, vwy) { mut v =>
-            draw_pad_aux_button(mut v, "pad_view_c", "", 1u64, XBTN_VIEW, vw_s, (s.pad_held_buttons & XBTN_VIEW) != 0u64, style, op)
+            draw_pad_aux_button(mut v, "pad_view_c", "", 1u64, XBTN_VIEW, vw_s, (s.pad_held_buttons & XBTN_VIEW) != 0u64, (s.pad_latched_buttons & XBTN_VIEW) != 0u64, style, op)
         }
         let (gdx, gdy) = pad_place_center(layout.guide, gd_s, gd_s, vw, vh, top_safe)
         place_pad_at(mut v, "pad_guide", gdx, gdy) { mut v =>
-            draw_pad_aux_button(mut v, "pad_guide_c", "G", 3u64, 0u64, gd_s, false, style, op)
+            draw_pad_aux_button(mut v, "pad_guide_c", "G", 3u64, 0u64, gd_s, false, false, style, op)
         }
         let (mnx, mny) = pad_place_center(layout.menu, mn_s, mn_s, vw, vh, top_safe)
         place_pad_at(mut v, "pad_menu", mnx, mny) { mut v =>
-            draw_pad_aux_button(mut v, "pad_menu_c", "", 2u64, XBTN_MENU, mn_s, (s.pad_held_buttons & XBTN_MENU) != 0u64, style, op)
+            draw_pad_aux_button(mut v, "pad_menu_c", "", 2u64, XBTN_MENU, mn_s, (s.pad_held_buttons & XBTN_MENU) != 0u64, (s.pad_latched_buttons & XBTN_MENU) != 0u64, style, op)
         }
     }
 }
@@ -1416,4 +1505,42 @@ test "touch gamepad holds A button across pointer moves until finger lifts" {
         assert(probe.a_up_count == 1u64)
         assert((probe.state.pad_held_buttons & XBTN_A) == 0u64)
     }
+}
+
+test "ABXY and triggers support real-time hold and right-click long-press hold latch" {
+    let s = AppState {}
+
+    // 1. Normal quick tap on A: down -> active, up -> released, not latched
+    assert(pad_apply_button_event(mut s, XBTN_A, true, false))
+    assert((s.pad_held_buttons & XBTN_A) != 0u64)
+    assert((s.pad_latched_buttons & XBTN_A) == 0u64)
+    assert(!pad_apply_button_event(mut s, XBTN_A, false, false))
+    assert((s.pad_held_buttons & XBTN_A) == 0u64)
+    assert((s.pad_latched_buttons & XBTN_A) == 0u64)
+
+    // 2. DroidDeck default long-press (short right-click pulse): stays active & latched after Up
+    assert(pad_apply_button_event(mut s, XBTN_A, true, false))
+    assert(pad_apply_button_event(mut s, XBTN_A, false, true))
+    assert((s.pad_held_buttons & XBTN_A) != 0u64)
+    assert((s.pad_latched_buttons & XBTN_A) != 0u64)
+
+    // 3. Tapping A again cleanly releases the hold latch
+    assert(pad_apply_button_event(mut s, XBTN_A, true, false))
+    assert(!pad_apply_button_event(mut s, XBTN_A, false, false))
+    assert((s.pad_held_buttons & XBTN_A) == 0u64)
+    assert((s.pad_latched_buttons & XBTN_A) == 0u64)
+
+    // 4. Latching LT while tapping A enables LT+A combos
+    assert(pad_apply_trigger_event(mut s, 0u64, true, false))
+    assert(pad_apply_trigger_event(mut s, 0u64, false, true))
+    assert(s.pad_lt_held)
+    assert(s.pad_lt_latched)
+    assert(pad_apply_button_event(mut s, XBTN_A, true, false))
+    assert(s.pad_lt_held && (s.pad_held_buttons & XBTN_A) != 0u64)
+    assert(!pad_apply_button_event(mut s, XBTN_A, false, false))
+    assert(s.pad_lt_held && s.pad_lt_latched)
+    // Tap LT to release LT
+    assert(pad_apply_trigger_event(mut s, 0u64, true, false))
+    assert(!pad_apply_trigger_event(mut s, 0u64, false, false))
+    assert(!s.pad_lt_held && !s.pad_lt_latched)
 }

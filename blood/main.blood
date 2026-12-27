@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.22"
+pub const APP_VERSION: str = "0.15.23"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -147,10 +147,16 @@ pub struct AppState {
     diag_qr_h: u64 = 0u64
     pad_drawer_open: bool = false
     pad_held_buttons: u64 = 0u64
+    pad_latched_buttons: u64 = 0u64
+    pad_unlatching_buttons: u64 = 0u64
     pad_dpad_mask: u64 = 0u64
     pad_dpad_held: bool = false
     pad_lt_held: bool = false
     pad_rt_held: bool = false
+    pad_lt_latched: bool = false
+    pad_rt_latched: bool = false
+    pad_lt_unlatching: bool = false
+    pad_rt_unlatching: bool = false
     pad_lstick_held: bool = false
     pad_rstick_held: bool = false
     pad_lstick_thumb: bool = false
@@ -2126,10 +2132,16 @@ fn handle_stream_key(key: ui.KeyIn, pressed: bool) needs { NativeHost } {
 
 fn clear_virtual_pad_state(mut s: AppState) {
     s.pad_held_buttons = 0u64
+    s.pad_latched_buttons = 0u64
+    s.pad_unlatching_buttons = 0u64
     s.pad_dpad_mask = 0u64
     s.pad_dpad_held = false
     s.pad_lt_held = false
     s.pad_rt_held = false
+    s.pad_lt_latched = false
+    s.pad_rt_latched = false
+    s.pad_lt_unlatching = false
+    s.pad_rt_unlatching = false
     s.pad_lstick_held = false
     s.pad_rstick_held = false
     s.pad_lstick_thumb = false
@@ -2466,12 +2478,9 @@ pub fn main() -> u8 {
                     move cmds
                 }
                 .PadButton { button, pressed } => {
-                    let _ = NativeHost.stream_set_key_button(button, if pressed { 1u64 } else { 0u64 })
-                    if pressed {
-                        s.pad_held_buttons = s.pad_held_buttons | button
-                    } else {
-                        s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ button)
-                    }
+                    let right_pulse = !pressed && NativeHost.stream_consume_hold_latch() != 0u64
+                    let active = pad_apply_button_event(mut s, button, pressed, right_pulse)
+                    let _ = NativeHost.stream_set_key_button(button, if active { 1u64 } else { 0u64 })
                     move cmds
                 }
                 .PadDpad { mask, active } => {
@@ -2554,18 +2563,14 @@ pub fn main() -> u8 {
                     move cmds
                 }
                 .PadTrigger { which, pressed } => {
+                    let right_pulse = !pressed && NativeHost.stream_consume_hold_latch() != 0u64
+                    let active = pad_apply_trigger_event(mut s, which, pressed, right_pulse)
                     if which == 0u64 || which == 3u64 {
                         let axis = if which == 0u64 { 4u64 } else { 5u64 }
-                        let _ = NativeHost.stream_set_key_axis(axis, if pressed { 65535 } else { 0 })
-                        if which == 0u64 { s.pad_lt_held = pressed } else { s.pad_rt_held = pressed }
+                        let _ = NativeHost.stream_set_key_axis(axis, if active { 65535 } else { 0 })
                     } else {
                         let btn = if which == 1u64 { XBTN_LB } else { XBTN_RB }
-                        let _ = NativeHost.stream_set_key_button(btn, if pressed { 1u64 } else { 0u64 })
-                        if pressed {
-                            s.pad_held_buttons = s.pad_held_buttons | btn
-                        } else {
-                            s.pad_held_buttons = s.pad_held_buttons & (0xFFFFu64 ^ btn)
-                        }
+                        let _ = NativeHost.stream_set_key_button(btn, if active { 1u64 } else { 0u64 })
                     }
                     move cmds
                 }
