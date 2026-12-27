@@ -961,6 +961,7 @@ static void *oxc_input_and_evdev_thread(void *arg) {
     OxcStreamCtx *c = (OxcStreamCtx *)arg;
     struct input_absinfo abs_info[ABS_MAX];
     int pad_fd = -1;
+    bool positional_faces = false;
     double last_scan = 0.0;
     double last_tx = 0.0;
 
@@ -969,6 +970,7 @@ static void *oxc_input_and_evdev_thread(void *arg) {
         if (pad_fd < 0 && now - last_scan >= 2000.0) {
             last_scan = now;
             pad_fd = oxc_open_first_gamepad(abs_info);
+            positional_faces = pad_fd >= 0 && oxc_evdev_positional_faces(pad_fd);
         }
 
         bool changed = false;
@@ -994,8 +996,8 @@ static void *oxc_input_and_evdev_thread(void *arg) {
                             switch (ev.code) {
                                 case BTN_SOUTH:  bit = OXC_BTN_A; break;
                                 case BTN_EAST:   bit = OXC_BTN_B; break;
-                                case BTN_WEST:   bit = OXC_BTN_X; break;
-                                case BTN_NORTH:  bit = OXC_BTN_Y; break;
+                                case BTN_WEST:   bit = positional_faces ? OXC_BTN_X : OXC_BTN_Y; break;
+                                case BTN_NORTH:  bit = positional_faces ? OXC_BTN_Y : OXC_BTN_X; break;
                                 case BTN_TL:     bit = OXC_BTN_LEFT_SHOULDER; break;
                                 case BTN_TR:     bit = OXC_BTN_RIGHT_SHOULDER; break;
                                 case BTN_SELECT: bit = OXC_BTN_VIEW; break;

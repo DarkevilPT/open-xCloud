@@ -35,6 +35,7 @@ pub struct Palette {
     neon_bloom: ui.Color
     corner_extra: f32
     is_glass: bool
+    focus: ui.Id = ui.Id.none()
 }
 
 pub fn theme_name(mode: ThemeMode) -> str {

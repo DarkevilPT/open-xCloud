@@ -3,8 +3,9 @@
  *
  * Reads standard evdev gamepads (Xbox, DualShock/DualSense, 8BitDo, generic
  * controllers) on a dedicated thread and injects synthetic keyboard events
- * into the Blood UI window host. The app controls the navigation context so
- * dashboard, search, overlays and in-stream playback keep distinct mappings.
+ * into the Blood UI window host. Buttons are posted as private-use key codes
+ * that only blood/nav.blood understands, so they never type into text fields.
+ * While live video plays the app pauses this bridge and the stream owns the pad.
  */
 
 #include "open_xcloud_internal.h"
@@ -31,8 +32,11 @@ extern uint64_t blood_ui_post_event(
     int64_t b
 );
 
+#define OXC_NAV_MAX_PADS 4
+
 typedef struct {
     int fd;
+    char name[32];
     int x_min;
     int x_max;
     int y_min;
@@ -42,20 +46,15 @@ typedef struct {
     int hat_x;
     int hat_y;
     uint32_t buttons;
+    uint32_t tapped;
+    bool positional_faces;
 } OxcNavPad;
 
 #define OXC_NAV_EV_KEY      7u
-#define OXC_NAV_MOD_SHIFT   2u
-#define OXC_NAV_KEY_TAB     9
-#define OXC_NAV_KEY_ENTER   13
-#define OXC_NAV_KEY_ESCAPE  27
-#define OXC_NAV_KEY_UP      63232
-#define OXC_NAV_KEY_DOWN    63233
-#define OXC_NAV_KEY_LEFT    63234
-#define OXC_NAV_KEY_RIGHT   63235
+/* Same order as open_xcloud.nav_key_of; OXC_GP_* bit n maps to code base + n. */
+#define OXC_NAV_KEY_BASE    0xE100
+#define OXC_NAV_KEY_COUNT   12u
 
-#define OXC_CTX_OVERLAY     1u
-#define OXC_CTX_SEARCH      2u
 #define OXC_CTX_STREAM      4u
 
 #define OXC_GP_UP           (1u << 0)
@@ -76,6 +75,14 @@ typedef struct {
 static _Atomic uint64_t g_nav_context = 0u;
 static _Atomic int g_nav_started = 0;
 static pthread_t g_nav_thread;
+
+/* Sony and Nintendo drivers report face buttons by position. Xbox-style and generic
+ * pads report BTN_X (alias of BTN_NORTH) for X and BTN_Y (alias of BTN_WEST) for Y. */
+bool oxc_evdev_positional_faces(int fd) {
+    struct input_id id;
+    if (ioctl(fd, EVIOCGID, &id) < 0) return false;
+    return id.vendor == 0x054cu || id.vendor == 0x057eu;
+}
 
 static double oxc_nav_mono_ms(void) {
     struct timespec ts;
@@ -109,12 +116,12 @@ static bool oxc_nav_is_gamepad(int fd) {
         || oxc_nav_has_bit(keybits, BTN_JOYSTICK);
 }
 
-static uint32_t oxc_nav_key_bit(unsigned short code) {
+static uint32_t oxc_nav_key_bit(const OxcNavPad *pad, unsigned short code) {
     switch (code) {
         case BTN_SOUTH:      return OXC_GP_A;
         case BTN_EAST:       return OXC_GP_B;
-        case BTN_WEST:       return OXC_GP_X;
-        case BTN_NORTH:      return OXC_GP_Y;
+        case BTN_WEST:       return pad->positional_faces ? OXC_GP_X : OXC_GP_Y;
+        case BTN_NORTH:      return pad->positional_faces ? OXC_GP_Y : OXC_GP_X;
         case BTN_TL:         return OXC_GP_LB;
         case BTN_TR:         return OXC_GP_RB;
         case BTN_START:      return OXC_GP_START;
@@ -131,69 +138,76 @@ static void oxc_nav_read_initial_state(OxcNavPad *pad) {
     unsigned char keybits[(KEY_MAX / 8u) + 1u];
     memset(keybits, 0, sizeof(keybits));
     if (ioctl(pad->fd, EVIOCGKEY(sizeof(keybits)), keybits) >= 0) {
-        if (oxc_nav_has_bit(keybits, BTN_SOUTH)) pad->buttons |= OXC_GP_A;
-        if (oxc_nav_has_bit(keybits, BTN_EAST)) pad->buttons |= OXC_GP_B;
-        if (oxc_nav_has_bit(keybits, BTN_WEST)) pad->buttons |= OXC_GP_X;
-        if (oxc_nav_has_bit(keybits, BTN_NORTH)) pad->buttons |= OXC_GP_Y;
-        if (oxc_nav_has_bit(keybits, BTN_TL)) pad->buttons |= OXC_GP_LB;
-        if (oxc_nav_has_bit(keybits, BTN_TR)) pad->buttons |= OXC_GP_RB;
-        if (oxc_nav_has_bit(keybits, BTN_START)) pad->buttons |= OXC_GP_START;
-        if (oxc_nav_has_bit(keybits, BTN_SELECT)) pad->buttons |= OXC_GP_BACK;
-        if (oxc_nav_has_bit(keybits, BTN_DPAD_UP)) pad->buttons |= OXC_GP_UP;
-        if (oxc_nav_has_bit(keybits, BTN_DPAD_DOWN)) pad->buttons |= OXC_GP_DOWN;
-        if (oxc_nav_has_bit(keybits, BTN_DPAD_LEFT)) pad->buttons |= OXC_GP_LEFT;
-        if (oxc_nav_has_bit(keybits, BTN_DPAD_RIGHT)) pad->buttons |= OXC_GP_RIGHT;
+        for (unsigned code = BTN_SOUTH; code <= BTN_DPAD_RIGHT; code++) {
+            if (oxc_nav_has_bit(keybits, code)) pad->buttons |= oxc_nav_key_bit(pad, (unsigned short)code);
+        }
     }
     struct input_absinfo ai;
     if (ioctl(pad->fd, EVIOCGABS(ABS_HAT0X), &ai) == 0) pad->hat_x = ai.value;
     if (ioctl(pad->fd, EVIOCGABS(ABS_HAT0Y), &ai) == 0) pad->hat_y = ai.value;
 }
 
-static int oxc_nav_open_pad(OxcNavPad *pad) {
-    DIR *dir = opendir("/dev/input");
-    if (!dir) return -1;
-    int found = -1;
-    struct dirent *ent;
-    while ((ent = readdir(dir)) != NULL) {
-        if (strncmp(ent->d_name, "event", 5u) != 0) continue;
-        char path[300];
-        snprintf(path, sizeof(path), "/dev/input/%s", ent->d_name);
-        int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd < 0) continue;
-        if (oxc_nav_is_gamepad(fd)) {
-            found = fd;
-            break;
-        }
+static bool oxc_nav_open_pad(OxcNavPad *pad, const char *name) {
+    char path[64];
+    snprintf(path, sizeof(path), "/dev/input/%s", name);
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return false;
+    if (!oxc_nav_is_gamepad(fd)) {
         close(fd);
+        return false;
     }
-    closedir(dir);
-    if (found < 0) return -1;
 
     memset(pad, 0, sizeof(*pad));
-    pad->fd = found;
+    pad->fd = fd;
+    pad->positional_faces = oxc_evdev_positional_faces(fd);
+    snprintf(pad->name, sizeof(pad->name), "%s", name);
     pad->x_min = -32768;
     pad->x_max = 32767;
     pad->y_min = -32768;
     pad->y_max = 32767;
     struct input_absinfo ai;
-    if (ioctl(found, EVIOCGABS(ABS_X), &ai) == 0) {
+    if (ioctl(fd, EVIOCGABS(ABS_X), &ai) == 0) {
         pad->x_min = ai.minimum;
         pad->x_max = ai.maximum;
         pad->abs_x = ai.value;
     }
-    if (ioctl(found, EVIOCGABS(ABS_Y), &ai) == 0) {
+    if (ioctl(fd, EVIOCGABS(ABS_Y), &ai) == 0) {
         pad->y_min = ai.minimum;
         pad->y_max = ai.maximum;
         pad->abs_y = ai.value;
     }
     oxc_nav_read_initial_state(pad);
-    return 0;
+    return true;
+}
+
+static bool oxc_nav_scan_pads(OxcNavPad *pads) {
+    DIR *dir = opendir("/dev/input");
+    if (!dir) return false;
+    bool added = false;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strncmp(ent->d_name, "event", 5u) != 0 || strlen(ent->d_name) >= sizeof(pads[0].name)) continue;
+        int slot = -1;
+        bool known = false;
+        for (int i = 0; i < OXC_NAV_MAX_PADS; i++) {
+            if (pads[i].fd < 0) {
+                if (slot < 0) slot = i;
+            } else if (strcmp(pads[i].name, ent->d_name) == 0) {
+                known = true;
+            }
+        }
+        if (slot < 0) break;
+        if (!known && oxc_nav_open_pad(&pads[slot], ent->d_name)) added = true;
+    }
+    closedir(dir);
+    return added;
 }
 
 static void oxc_nav_close_pad(OxcNavPad *pad) {
     if (pad->fd >= 0) close(pad->fd);
     pad->fd = -1;
     pad->buttons = 0u;
+    pad->tapped = 0u;
     pad->hat_x = 0;
     pad->hat_y = 0;
     pad->abs_x = 0;
@@ -202,8 +216,9 @@ static void oxc_nav_close_pad(OxcNavPad *pad) {
 
 static void oxc_nav_handle_event(OxcNavPad *pad, const struct input_event *ev) {
     if (ev->type == EV_KEY) {
-        uint32_t bit = oxc_nav_key_bit(ev->code);
+        uint32_t bit = oxc_nav_key_bit(pad, ev->code);
         if (bit != 0u) {
+            if (ev->value == 1) pad->tapped |= bit;
             if (ev->value) pad->buttons |= bit;
             else pad->buttons &= ~bit;
         }
@@ -248,158 +263,96 @@ static uint32_t oxc_nav_pick_direction(uint32_t state) {
     return 0u;
 }
 
-static void oxc_nav_post_key(uint64_t host, int32_t key, uint32_t mods) {
-    if (host == 0u) return;
-    (void)blood_ui_post_event(host, OXC_NAV_EV_KEY, (uint64_t)mods, (int64_t)key, 0);
+static void oxc_nav_post_bits(uint64_t host, uint32_t bits) {
+    for (uint32_t i = 0u; i < OXC_NAV_KEY_COUNT; i++) {
+        if ((bits & (1u << i)) == 0u) continue;
+        (void)blood_ui_post_event(host, OXC_NAV_EV_KEY, 0u, (int64_t)(OXC_NAV_KEY_BASE + (int)i), 0);
+    }
 }
 
-static void oxc_nav_emit_direction(uint64_t host, uint32_t dir, bool focus_mode) {
-    if (focus_mode) {
-        bool reverse = dir == OXC_GP_UP || dir == OXC_GP_LEFT;
-        oxc_nav_post_key(host, OXC_NAV_KEY_TAB, reverse ? OXC_NAV_MOD_SHIFT : 0u);
-        return;
+static uint32_t oxc_nav_combined_state(const OxcNavPad *pads) {
+    uint32_t state = 0u;
+    for (int i = 0; i < OXC_NAV_MAX_PADS; i++) {
+        if (pads[i].fd >= 0) state |= oxc_nav_pad_state(&pads[i]);
     }
-    int32_t key = OXC_NAV_KEY_DOWN;
-    if (dir == OXC_GP_UP) key = OXC_NAV_KEY_UP;
-    else if (dir == OXC_GP_LEFT) key = OXC_NAV_KEY_LEFT;
-    else if (dir == OXC_GP_RIGHT) key = OXC_NAV_KEY_RIGHT;
-    oxc_nav_post_key(host, key, 0u);
+    return state;
 }
 
-static void oxc_nav_emit_pressed(uint64_t host, uint32_t pressed, bool focus_mode) {
-    if ((pressed & OXC_GP_A) != 0u) {
-        oxc_nav_post_key(host, OXC_NAV_KEY_ENTER, 0u);
+static bool oxc_nav_drain_pad(OxcNavPad *pad) {
+    struct input_event ev;
+    ssize_t n;
+    while ((n = read(pad->fd, &ev, sizeof(ev))) == (ssize_t)sizeof(ev)) {
+        if (ev.type != EV_SYN) oxc_nav_handle_event(pad, &ev);
     }
-    if ((pressed & OXC_GP_B) != 0u && focus_mode) {
-        oxc_nav_post_key(host, OXC_NAV_KEY_ESCAPE, 0u);
-    }
-    if (focus_mode) {
-        if ((pressed & OXC_GP_LB) != 0u) {
-            oxc_nav_post_key(host, OXC_NAV_KEY_TAB, OXC_NAV_MOD_SHIFT);
-        }
-        if ((pressed & OXC_GP_RB) != 0u) {
-            oxc_nav_post_key(host, OXC_NAV_KEY_TAB, 0u);
-        }
-        if ((pressed & OXC_GP_START) != 0u) {
-            oxc_nav_post_key(host, OXC_NAV_KEY_ESCAPE, 0u);
-        }
-        if ((pressed & OXC_GP_BACK) != 0u) {
-            oxc_nav_post_key(host, OXC_NAV_KEY_ESCAPE, 0u);
-        }
-        return;
-    }
-
-    if ((pressed & OXC_GP_X) != 0u) {
-        oxc_nav_post_key(host, 'x', 0u);
-    }
-    if ((pressed & OXC_GP_Y) != 0u) {
-        oxc_nav_post_key(host, 'y', 0u);
-    }
-    if ((pressed & OXC_GP_LB) != 0u) {
-        oxc_nav_post_key(host, '[', 0u);
-    }
-    if ((pressed & OXC_GP_RB) != 0u) {
-        oxc_nav_post_key(host, ']', 0u);
-    }
-    if ((pressed & OXC_GP_START) != 0u) {
-        oxc_nav_post_key(host, 'm', 0u);
-    }
-    if ((pressed & OXC_GP_BACK) != 0u) {
-        oxc_nav_post_key(host, 'g', 0u);
-    }
+    return !(n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR);
 }
 
 static void *oxc_nav_thread(void *arg) {
     uint64_t host = (uint64_t)(uintptr_t)arg;
-    OxcNavPad pad;
-    memset(&pad, 0, sizeof(pad));
-    pad.fd = -1;
+    OxcNavPad pads[OXC_NAV_MAX_PADS];
+    memset(pads, 0, sizeof(pads));
+    for (int i = 0; i < OXC_NAV_MAX_PADS; i++) pads[i].fd = -1;
 
-    double last_scan_ms = 0.0;
+    double next_scan_ms = 0.0;
     double next_repeat_ms = 0.0;
-    uint32_t prev_state = 0u;
+    uint32_t prev_buttons = 0u;
     uint32_t hold_dir = 0u;
-    bool had_focus = false;
 
     while (true) {
-        uint64_t ctx = atomic_load(&g_nav_context);
-        if ((ctx & OXC_CTX_STREAM) != 0u) {
-            oxc_nav_close_pad(&pad);
-            prev_state = 0u;
-            hold_dir = 0u;
-            had_focus = false;
+        if ((atomic_load(&g_nav_context) & OXC_CTX_STREAM) != 0u) {
+            for (int i = 0; i < OXC_NAV_MAX_PADS; i++) oxc_nav_close_pad(&pads[i]);
+            next_scan_ms = 0.0;
             oxc_nav_sleep_ms(120);
             continue;
         }
-        bool focus_mode = (ctx & (OXC_CTX_OVERLAY | OXC_CTX_SEARCH)) != 0u;
-        if (focus_mode != had_focus) {
-            had_focus = focus_mode;
-            hold_dir = 0u;
-        }
 
         double now_ms = oxc_nav_mono_ms();
-        if (pad.fd < 0) {
-            if (now_ms - last_scan_ms >= 1000.0) {
-                last_scan_ms = now_ms;
-                if (oxc_nav_open_pad(&pad) == 0) {
-                    prev_state = 0u;
-                    hold_dir = 0u;
-                }
-            }
-            if (pad.fd < 0) {
-                oxc_nav_sleep_ms(80);
-                continue;
+        if (now_ms >= next_scan_ms) {
+            next_scan_ms = now_ms + 1500.0;
+            if (oxc_nav_scan_pads(pads)) {
+                /* Whatever is already held when a pad appears is not a new press. */
+                uint32_t held = oxc_nav_combined_state(pads);
+                prev_buttons = held & ~OXC_GP_DIRS;
+                hold_dir = oxc_nav_pick_direction(held);
+                next_repeat_ms = now_ms + 380.0;
             }
         }
 
-        struct pollfd pfd;
-        pfd.fd = pad.fd;
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-        int ready = poll(&pfd, 1, 40);
-        if (ready > 0) {
-            if ((pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
-                oxc_nav_close_pad(&pad);
-                prev_state = 0u;
-                hold_dir = 0u;
-                continue;
-            }
-            if ((pfd.revents & POLLIN) != 0) {
-                struct input_event ev;
-                ssize_t n;
-                while ((n = read(pad.fd, &ev, sizeof(ev))) == (ssize_t)sizeof(ev)) {
-                    if (ev.type != EV_SYN) oxc_nav_handle_event(&pad, &ev);
-                }
-                if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-                    oxc_nav_close_pad(&pad);
-                    prev_state = 0u;
-                    hold_dir = 0u;
-                    continue;
-                }
-            }
+        struct pollfd pfds[OXC_NAV_MAX_PADS];
+        for (int i = 0; i < OXC_NAV_MAX_PADS; i++) {
+            pfds[i].fd = pads[i].fd;
+            pfds[i].events = POLLIN;
+            pfds[i].revents = 0;
+        }
+        int ready = poll(pfds, OXC_NAV_MAX_PADS, hold_dir != 0u ? 15 : 120);
+        for (int i = 0; ready > 0 && i < OXC_NAV_MAX_PADS; i++) {
+            if (pfds[i].fd < 0 || pfds[i].revents == 0) continue;
+            if ((pfds[i].revents & POLLIN) == 0 || !oxc_nav_drain_pad(&pads[i])) oxc_nav_close_pad(&pads[i]);
         }
 
         now_ms = oxc_nav_mono_ms();
-        uint32_t state = oxc_nav_pad_state(&pad);
-        uint32_t dir = oxc_nav_pick_direction(state & OXC_GP_DIRS);
-        if (dir != 0u) {
-            if (dir != hold_dir) {
-                oxc_nav_emit_direction(host, dir, focus_mode);
-                hold_dir = dir;
-                next_repeat_ms = now_ms + 380.0;
-            } else if (now_ms >= next_repeat_ms) {
-                oxc_nav_emit_direction(host, dir, focus_mode);
-                next_repeat_ms = now_ms + 115.0;
-            }
-        } else {
+        uint32_t state = oxc_nav_combined_state(pads);
+        uint32_t tapped = 0u;
+        for (int i = 0; i < OXC_NAV_MAX_PADS; i++) {
+            tapped |= pads[i].tapped;
+            pads[i].tapped = 0u;
+        }
+        uint32_t dir = oxc_nav_pick_direction(state);
+        if (dir == 0u) {
+            oxc_nav_post_bits(host, oxc_nav_pick_direction(tapped));
             hold_dir = 0u;
+        } else if (dir != hold_dir) {
+            oxc_nav_post_bits(host, dir);
+            hold_dir = dir;
+            next_repeat_ms = now_ms + 380.0;
+        } else if (now_ms >= next_repeat_ms) {
+            oxc_nav_post_bits(host, dir);
+            next_repeat_ms = now_ms + 115.0;
         }
 
-        uint32_t pressed = state & ~prev_state;
-        if (pressed != 0u) {
-            oxc_nav_emit_pressed(host, pressed, focus_mode);
-        }
-        prev_state = state;
+        uint32_t buttons = state & ~OXC_GP_DIRS;
+        oxc_nav_post_bits(host, (buttons & ~prev_buttons) | (tapped & ~OXC_GP_DIRS));
+        prev_buttons = buttons;
     }
     return NULL;
 }

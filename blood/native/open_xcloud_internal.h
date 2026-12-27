@@ -95,5 +95,6 @@ void oxc_entitlement_record(const char *product_id, const char *title_id, bool o
 /* Linux desktop gamepad navigation bridge (dashboard / overlays) */
 uint64_t oxc_gamepad_start(uint64_t host);
 uint64_t oxc_gamepad_set_context(uint64_t mode);
+bool oxc_evdev_positional_faces(int fd);
 
 #endif

@@ -1,0 +1,728 @@
+namespace open_xcloud
+
+// Spatial focus navigation shared by gamepads (evdev bridge) and the keyboard.
+// Focus lives in the Blood scene; the game grid keeps its own selection in AppState.
+
+@derive(Copy, Eq)
+pub enum NavKey { Up, Down, Left, Right, Accept, Cancel, X, Y, Lb, Rb, Start, Back, Escape }
+
+pub const NAV_PAD_CODE_BASE: i32 = 0xE100
+
+pub enum NavOut {
+    Pass
+    Done
+    Send { msg: Msg }
+    Activate { id: ui.Id }
+}
+
+pub struct NavState {
+    active: bool = false
+    want: ui.Id = ui.Id.none()
+    want_tries: u64 = 0u64
+    last_focus: ui.Id = ui.Id.none()
+    saved_focus: ui.Id = ui.Id.none()
+    overlay: Overlay = Overlay.None
+    search_open: bool = false
+    selected_idx: u64 = 0u64
+    selected_tab: LibraryTab = LibraryTab.All
+    games_len: u64 = 0u64
+    cols: u64 = 0u64
+}
+
+pub fn grid_columns(vw: f32) -> u64 {
+    if vw >= 1340.0 { 5u64 } else if vw >= 940.0 { 4u64 } else { 3u64 }
+}
+
+pub fn stream_card_visible(s: AppState) -> bool {
+    s.stream_active && (s.stream_image.is_none() || stream_card_ended(s))
+}
+
+fn stream_card_ended(s: AppState) -> bool {
+    s.stream_status == 5u64 || s.stream_status == 6u64
+}
+
+fn nav_content_id() -> ui.Id { ui.Id.root().child("root").child("content") }
+fn nav_grid_scroll_id() -> ui.Id { nav_content_id().child("cover_scroll") }
+fn nav_card_id(idx: u64) -> ui.Id { nav_grid_scroll_id().child("cover_grid").index(idx) }
+fn nav_search_id() -> ui.Id { nav_content_id().child("search_row").child("search_input") }
+fn nav_game_play_id() -> ui.Id {
+    ui.Id.root().child("root").child("game_modal").child("modal_card").child("gm_acts").child("gm_play")
+}
+fn nav_stream_card_id() -> ui.Id { ui.Id.root().child("stream_root").child("stream_center").child("stream_card") }
+
+/// Decodes a host key press into a navigation key: `(key, from_gamepad)`.
+pub fn nav_key_of(ev: ui.engine.HostEvent) -> Option<(NavKey, bool)> {
+    if ev.kind != ui.engine.EV_KEY { return .None }
+    let pad = ev.a - NAV_PAD_CODE_BASE
+    if pad >= 0 && pad < 12 {
+        let key: NavKey = match pad {
+            0 => .Up
+            1 => .Down
+            2 => .Left
+            3 => .Right
+            4 => .Accept
+            5 => .Cancel
+            6 => .X
+            7 => .Y
+            8 => .Lb
+            9 => .Rb
+            10 => .Start
+            _ => .Back
+        }
+        return .Some((key, true))
+    }
+    if ev.mods != 0u32 { return .None }
+    if ev.a == ui.engine.HOST_KEY_UP { return .Some((.Up, false)) }
+    if ev.a == ui.engine.HOST_KEY_DOWN { return .Some((.Down, false)) }
+    if ev.a == ui.engine.HOST_KEY_LEFT { return .Some((.Left, false)) }
+    if ev.a == ui.engine.HOST_KEY_RIGHT { return .Some((.Right, false)) }
+    if ev.a == 13 { return .Some((.Accept, false)) }
+    if ev.a == 27 { return .Some((.Escape, false)) }
+    .None
+}
+
+/// Half-open node range that currently receives navigation, or `None` when a live stream owns input.
+fn nav_scope(w: ui.Scene<Msg>, s: AppState) -> Option<(u64, u64)> {
+    let n = w.slab.v.decl.len()
+    if n == 0u64 || w.slab.shown.presented.len() < n { return .None }
+    if s.stream_active {
+        if !stream_card_visible(s) { return .None }
+        let .Some(ix) = w.slab.v.decl.find(nav_stream_card_id()) else { return .None }
+        return .Some((ix.to_u64(), w.slab.v.decl.end[ix.to_u64()].to_u64()))
+    }
+    let from: u64 = 0u64
+    for i in 0..n {
+        let own = w.slab.v.decl.styles[w.slab.v.decl.style[i].to_u64()]
+        if own.overlay && own.blocks_input { from = i }
+    }
+    .Some((from, w.slab.v.decl.end[from].to_u64()))
+}
+
+fn nav_scroll_parent(w: ui.Scene<Msg>, node: u64) -> Option<u64> {
+    let cur = w.slab.v.decl.parent[node]
+    loop {
+        if cur == ui.NO_NODE { return .None }
+        if w.slab.v.decl.kind[cur.to_u64()] is ui.engine.Kind.Scroll { return .Some(cur.to_u64()) }
+        cur = w.slab.v.decl.parent[cur.to_u64()]
+    }
+}
+
+fn nav_is_field(w: ui.Scene<Msg>, id: ui.Id) -> bool {
+    for i in 0..w.slab.v.fields.len() {
+        if w.slab.v.fields[i].id == id { return true }
+    }
+    false
+}
+
+fn nav_grid_node(w: ui.Scene<Msg>) -> Option<u64> {
+    let .Some(ix) = w.slab.v.decl.find(nav_grid_scroll_id()) else { return .None }
+    .Some(ix.to_u64())
+}
+
+/// A button, clickable container or text field, excluding game cards (the grid navigates those).
+fn nav_is_target(w: ui.Scene<Msg>, node: u64, grid: Option<u64>) -> bool {
+    if w.slab.shown.id[node] != w.slab.v.decl.id[node] { return false }
+    let r = w.slab.shown.presented[node]
+    if !(r.w > 0.0 && r.h > 0.0) || !(w.slab.shown.alpha[node] > 0.0) { return false }
+    if grid is .Some(g) {
+        if node >= g && node < w.slab.v.decl.end[g].to_u64() { return false }
+    }
+    if w.slab.v.decl.msg[node] is .Some(_) { return true }
+    if w.slab.v.decl.kind[node] is ui.engine.Kind.Button { return true }
+    nav_is_field(w, w.slab.v.decl.id[node])
+}
+
+fn nav_target_in(w: ui.Scene<Msg>, id: ui.Id, from: u64, to: u64) -> Option<u64> {
+    if id.is_none() { return .None }
+    let .Some(ix) = w.slab.v.decl.find(id) else { return .None }
+    let i = ix.to_u64()
+    if i < from || i >= to || !nav_is_target(w, i, nav_grid_node(w)) { return .None }
+    .Some(i)
+}
+
+/// First control of the scope's body: anything but the modal header's Close button when possible.
+fn nav_default_target(w: ui.Scene<Msg>, from: u64, to: u64) -> ui.Id {
+    let grid = nav_grid_node(w)
+    let first = ui.Id.none()
+    for i in from..to {
+        if !nav_is_target(w, i, grid) { continue }
+        let id = w.slab.v.decl.id[i]
+        if first.is_none() { first = id } else { return if nav_is_header_close(w, first) { id } else { first } }
+    }
+    first
+}
+
+fn nav_is_header_close(w: ui.Scene<Msg>, id: ui.Id) -> bool {
+    let .Some(ix) = w.slab.v.decl.find(id) else { return false }
+    let parent = w.slab.v.decl.parent[ix.to_u64()]
+    if parent == ui.NO_NODE { return false }
+    w.slab.v.decl.id[parent.to_u64()].child("m_close") == id
+}
+
+fn nav_gap(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
+    if b0 > a1 { b0 - a1 } else if a0 > b1 { a0 - b1 } else { 0.0 }
+}
+
+fn nav_is_ahead(dir: NavKey, from: ui.Rect, to: ui.Rect) -> bool {
+    let fx = from.x + from.w * 0.5
+    let fy = from.y + from.h * 0.5
+    let tx = to.x + to.w * 0.5
+    let ty = to.y + to.h * 0.5
+    let shared = from.bottom().min(to.bottom()) - from.y.max(to.y)
+    let same_row = shared > from.h.min(to.h) * 0.3
+    match dir {
+        .Up => ty < fy - 4.0 && !same_row
+        .Down => ty > fy + 4.0 && !same_row
+        .Left => tx < fx - 1.0 && same_row
+        .Right => tx > fx + 1.0 && same_row
+        _ => false
+    }
+}
+
+/// Vertical moves take the nearest row and then its closest control; horizontal moves stay on the row.
+fn nav_better(dir: NavKey, from: ui.Rect, best: ui.Rect, cand: ui.Rect) -> bool {
+    let fx = from.x + from.w * 0.5
+    let side_best = nav_gap(from.x, from.right(), best.x, best.right()) + (best.x + best.w * 0.5 - fx).abs() * 0.01
+    let side_cand = nav_gap(from.x, from.right(), cand.x, cand.right()) + (cand.x + cand.w * 0.5 - fx).abs() * 0.01
+    if dir == .Left || dir == .Right { return side_cand < side_best }
+    let shared = best.bottom().min(cand.bottom()) - best.y.max(cand.y)
+    if shared > best.h.min(cand.h) * 0.3 { return side_cand < side_best }
+    if dir == .Down { cand.y < best.y } else { cand.bottom() > best.bottom() }
+}
+
+/// Finds the next target from `origin`. Controls in the origin's own scroll area win even while
+/// clipped (they are scrolled into view); other areas are entered through what is visible.
+fn nav_find(w: ui.Scene<Msg>, dir: NavKey, origin: ui.Rect, cur: ui.Id, area: Option<u64>, from: u64, to: u64) -> Option<u64> {
+    let grid = nav_grid_node(w)
+    for pass in 0..2u64 {
+        if pass == 0u64 && area is .None { continue }
+        let best: Option<u64> = .None
+        for i in from..to {
+            let is_grid = grid == .Some(i)
+            if !is_grid && !nav_is_target(w, i, grid) { continue }
+            if w.slab.v.decl.id[i] == cur { continue }
+            let home = nav_scroll_parent(w, i)
+            let inside = area is .Some(_) && home == area
+            if (pass == 0u64) != inside { continue }
+            let r = w.slab.shown.presented[i]
+            if pass == 1u64 && home is .Some(h) {
+                let c = w.slab.shown.presented[h]
+                let mid = r.y + r.h * 0.5
+                if mid < c.y || mid > c.bottom() { continue }
+            }
+            if !nav_is_ahead(dir, origin, r) { continue }
+            let take = match best {
+                .None => true
+                .Some(b) => nav_better(dir, origin, w.slab.shown.presented[b], r)
+            }
+            if take { best = .Some(i) }
+        }
+        if best is .Some(_) { return best }
+    }
+    .None
+}
+
+fn nav_scroll_area(mut w: ui.Scene<Msg>, area: u64, dy: f32) -> bool {
+    let id = w.slab.v.decl.id[area]
+    let .Some(range) = w.scroll_range_for(id.bits) else { return false }
+    if !w.eph.scroll_by(id, dy, range.most, w.now_ns) { return false }
+    w.scroll_moved = true
+    w.invalidate()
+    true
+}
+
+/// Scrolls the nearest scroll area just enough to show `id` with some context around it.
+fn nav_reveal(mut w: ui.Scene<Msg>, id: ui.Id) -> bool {
+    let .Some(ix) = w.slab.v.decl.find(id) else { return false }
+    let i = ix.to_u64()
+    if i >= w.slab.shown.presented.len() || w.slab.shown.id[i] != id { return false }
+    let .Some(area) = nav_scroll_parent(w, i) else { return false }
+    let is_grid = nav_grid_node(w) == .Some(area)
+    let above: f32 = if is_grid { 4.0 } else { 52.0 }
+    let below: f32 = if is_grid { 4.0 } else { 28.0 }
+    let r = w.slab.shown.presented[i]
+    let c = w.slab.shown.presented[area]
+    let dy: f32 = 0.0
+    if r.bottom() + below > c.bottom() { dy = r.bottom() + below - c.bottom() }
+    if r.y - above - dy < c.y { dy = r.y - above - c.y }
+    if dy.abs() < 0.5 { return false }
+    nav_scroll_area(mut w, area, dy)
+}
+
+/// Scroll area in scope that holds no controls (such as the diagnostics log).
+fn nav_passive_area(w: ui.Scene<Msg>, from: u64, to: u64) -> Option<u64> {
+    let grid = nav_grid_node(w)
+    for i in from..to {
+        if !(w.slab.v.decl.kind[i] is ui.engine.Kind.Scroll) || grid == .Some(i) { continue }
+        let has_target = false
+        for k in i..w.slab.v.decl.end[i].to_u64() {
+            if nav_is_target(w, k, grid) { has_target = true; break }
+        }
+        if !has_target { return .Some(i) }
+    }
+    .None
+}
+
+fn nav_grid_move(s: AppState, dir: NavKey, cols: u64) -> Option<u64> {
+    let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+    if vis.is_empty() { return .None }
+    let pos: u64 = 0u64
+    for i in 0..vis.len() {
+        if vis[i] == s.selected_idx { pos = i; break }
+    }
+    let last = vis.len() - 1u64
+    match dir {
+        .Left => if pos > 0u64 { .Some(vis[pos - 1u64]) } else { .None }
+        .Right => if pos < last { .Some(vis[pos + 1u64]) } else { .None }
+        .Up => if pos >= cols { .Some(vis[pos - cols]) } else { .None }
+        .Down => if pos + cols <= last {
+            .Some(vis[pos + cols])
+        } else if pos / cols < last / cols {
+            .Some(vis[last])
+        } else { .None }
+        _ => .None
+    }
+}
+
+fn nav_want(mut nav: NavState, id: ui.Id) {
+    nav.want = id
+    nav.want_tries = 0u64
+}
+
+fn nav_to_grid(mut nav: NavState, mut w: ui.Scene<Msg>, s: AppState) {
+    nav_want(mut nav, ui.Id.none())
+    nav_set_focus(mut w, ui.Id.none())
+    let _ = nav_reveal(mut w, nav_card_id(s.selected_idx))
+}
+
+fn nav_set_focus(mut w: ui.Scene<Msg>, id: ui.Id) {
+    let unused = 0u8
+    w.input_with(mut unused, ui.Input.Focus { id }, { _, mut v => () }) { mut _, move msg, move cmds => move cmds }
+}
+
+fn nav_move(mut nav: NavState, mut w: ui.Scene<Msg>, s: AppState, dir: NavKey, from: u64, to: u64) -> NavOut {
+    let grid = nav_grid_node(w)
+    let dashboard = s.overlay == .None && !s.stream_active
+    let held = if nav.want.is_none() { w.focused() } else { nav.want }
+    let cur = nav_target_in(w, held, from, to)
+    let origin = ui.Rect.zero()
+    let area: Option<u64> = .None
+    let cur_id = ui.Id.none()
+
+    if cur is .Some(c) {
+        cur_id = held
+        origin = w.slab.shown.presented[c]
+        area = nav_scroll_parent(w, c)
+    } else if dashboard && grid is .Some(g) {
+        if nav_grid_move(s, dir, grid_columns(w.vp().w)) is .Some(next) {
+            nav_set_focus(mut w, ui.Id.none())
+            return .Send { msg: .SelectGame { idx: next } }
+        }
+        if dir == .Left || dir == .Right { return .Done }
+        origin = w.slab.shown.presented[g]
+        if w.rect_of(nav_card_id(s.selected_idx)) is .Some(card) {
+            origin = ui.Rect.new(card.x, origin.y, card.w, origin.h)
+        }
+    } else {
+        nav_want(mut nav, nav_default_target(w, from, to))
+        return .Done
+    }
+
+    let passive = nav_passive_area(w, from, to)
+    if dir == .Up && passive is .Some(p) {
+        if nav_scroll_area(mut w, p, -120.0) { return .Done }
+    }
+    match nav_find(w, dir, origin, cur_id, area, from, to) {
+        .Some(next) => {
+            if grid == .Some(next) { nav_to_grid(mut nav, mut w, s) }
+            else { nav_want(mut nav, w.slab.v.decl.id[next]) }
+        }
+        .None => {
+            if dir == .Down && passive is .Some(p) { let _ = nav_scroll_area(mut w, p, 120.0) }
+        }
+    }
+    .Done
+}
+
+/// Handles one navigation key. `Pass` means the key still belongs to the normal input route.
+pub fn nav_press(mut nav: NavState, mut w: ui.Scene<Msg>, s: AppState, key: NavKey, from_pad: bool) -> NavOut {
+    let .Some((from, to)) = nav_scope(w, s) else { return if from_pad { .Done } else { .Pass } }
+    let dashboard = s.overlay == .None && !s.stream_active
+    let in_field = nav_is_field(w, w.focused())
+    if !from_pad && in_field && (key == .Left || key == .Right) { return .Pass }
+    if key == .Escape {
+        // Modal backdrops isolate window-wide shortcuts, so overlays are dismissed here.
+        if s.stream_active || (dashboard && !s.search_open) { return .Pass }
+        if !dashboard { return .Send { msg: .CloseOverlay } }
+        nav_to_grid(mut nav, mut w, s)
+        return .Send { msg: .ClearSearch }
+    }
+    nav.active = true
+
+    match key {
+        .Up | .Down | .Left | .Right => nav_move(mut nav, mut w, s, key, from, to)
+        .Accept => {
+            let held = if nav.want.is_none() { w.focused() } else { nav.want }
+            if nav_target_in(w, held, from, to) is .Some(_) {
+                if nav_is_field(w, held) { nav_to_grid(mut nav, mut w, s); return .Done }
+                return .Activate { id: held }
+            }
+            if dashboard {
+                if nav_grid_node(w) is .Some(_) { return .Send { msg: .LaunchSelected } }
+            }
+            nav_want(mut nav, nav_default_target(w, from, to))
+            .Done
+        }
+        .Cancel => {
+            if s.stream_active {
+                return if stream_card_ended(s) { .Send { msg: .StopStream } } else { .Done }
+            }
+            if !dashboard { return .Send { msg: .CloseOverlay } }
+            if s.search_open {
+                nav_to_grid(mut nav, mut w, s)
+                return .Send { msg: .ClearSearch }
+            }
+            if nav_target_in(w, w.focused(), from, to) is .Some(_) {
+                nav_to_grid(mut nav, mut w, s)
+                return .Done
+            }
+            if nav_grid_node(w) is .Some(_) { return .Send { msg: .OpenGameDetails { idx: current_selected_game(s) } } }
+            .Done
+        }
+        .Lb | .Rb => {
+            if dashboard { return .Send { msg: .CycleTab { delta: if key == .Lb { -1 } else { 1 } } } }
+            for _ in 0..4u64 {
+                let _ = nav_move(mut nav, mut w, s, if key == .Lb { .Up } else { .Down }, from, to)
+            }
+            .Done
+        }
+        .Escape => .Pass
+        .X => if dashboard { .Send { msg: .ToggleSearch } } else { .Done }
+        .Y => if dashboard { .Send { msg: .OpenOverlay { overlay: .Settings } } } else { .Done }
+        .Start => {
+            if s.stream_active { return .Done }
+            if dashboard { .Send { msg: .OpenOverlay { overlay: .AppMenu } } } else { .Send { msg: .CloseOverlay } }
+        }
+        .Back => {
+            if s.stream_active { return .Done }
+            if !dashboard { return .Send { msg: .CloseOverlay } }
+            if nav_grid_node(w) is .Some(_) { return .Send { msg: .OpenGameDetails { idx: current_selected_game(s) } } }
+            .Done
+        }
+    }
+}
+
+/// Runs after every scene step: follows the selection, settles pending focus and restores it across
+/// overlays. Returns true when the scene must step again before waiting for input.
+pub fn nav_after_step(mut nav: NavState, mut w: ui.Scene<Msg>, mut s: AppState) -> bool {
+    let .Some((from, to)) = nav_scope(w, s) else {
+        nav.want = ui.Id.none()
+        nav.last_focus = ui.Id.none()
+        if s.nav_focus.is_none() { return false }
+        s.nav_focus = ui.Id.none()
+        w.invalidate()
+        return true
+    }
+    let dashboard = s.overlay == .None && !s.stream_active
+
+    if nav.overlay != s.overlay {
+        if nav.overlay == .None { nav.saved_focus = nav.last_focus }
+        nav.overlay = s.overlay
+        if nav.active {
+            nav_want(mut nav, match s.overlay {
+                .None => nav.saved_focus
+                .GameDetails => nav_game_play_id()
+                _ => nav_default_target(w, from, to)
+            })
+        }
+    }
+    if nav.search_open != s.search_open {
+        nav.search_open = s.search_open
+        if s.search_open { nav_want(mut nav, nav_search_id()) }
+    }
+
+    let again = false
+    if dashboard {
+        let cols = grid_columns(w.vp().w)
+        if nav.selected_idx != s.selected_idx || nav.selected_tab != s.tab || nav.games_len != s.games.len() || nav.cols != cols {
+            nav.selected_idx = s.selected_idx
+            nav.selected_tab = s.tab
+            nav.games_len = s.games.len()
+            nav.cols = cols
+            if nav_reveal(mut w, nav_card_id(s.selected_idx)) { again = true }
+        }
+    }
+
+    if nav.want.is_none() && nav.active && (s.overlay != .None || (s.stream_active && stream_card_ended(s))) {
+        if nav_target_in(w, w.focused(), from, to) is .None {
+            nav_want(mut nav, nav_default_target(w, from, to))
+        }
+    }
+
+    if !nav.want.is_none() {
+        let id = nav.want
+        if nav_target_in(w, id, from, to) is .None {
+            nav.want = ui.Id.none()
+        } else if nav_reveal(mut w, id) {
+            again = true
+        } else if w.control(id) is .Some(_) {
+            nav_set_focus(mut w, id)
+            nav.want = ui.Id.none()
+            again = true
+        } else if nav.want_tries < 4u64 {
+            nav.want_tries = nav.want_tries + 1u64
+            w.invalidate()
+            again = true
+        } else {
+            nav.want = ui.Id.none()
+        }
+    }
+
+    nav.last_focus = w.focused()
+    let lit = if nav.active && nav_target_in(w, nav.last_focus, from, to) is .Some(_) { nav.last_focus } else { ui.Id.none() }
+    if s.nav_focus != lit {
+        s.nav_focus = lit
+        w.invalidate()
+        again = true
+    }
+    again
+}
+
+// -------------------------------------------------------------------------
+// Headless scene tests
+// -------------------------------------------------------------------------
+
+struct NavRig { s: AppState, nav: NavState, launched: u64 = 0u64, stopped: u64 = 0u64 }
+
+priv fn nav_rig(move s: AppState) -> NavRig {
+    let _ = reduce_pure(mut s, .SelectTab { tab: .All })
+    NavRig { s: move s, nav: NavState {} }
+}
+
+/// Position of the selected game in the shelf as shown.
+priv fn nav_rig_pos(r: NavRig) -> u64 {
+    let vis = filter_indices(r.s.games.view_of(), r.s.tab, r.s.search_query)
+    for i in 0..vis.len() { if vis[i] == r.s.selected_idx { return i } }
+    vis.len()
+}
+
+priv fn nav_rig_draw(r: NavRig, mut v: ui.View<Msg>) { draw_app(r.s, mut v) }
+
+priv fn nav_rig_on(mut r: NavRig, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .LaunchSelected => { r.launched = r.launched + 1u64 }
+        .StopStream => { r.stopped = r.stopped + 1u64 }
+        other => { let _ = reduce_pure(mut r.s, move other) }
+    }
+    move cmds
+}
+
+priv fn nav_rig_settle(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut r: NavRig) needs { ui.WindowHost } {
+    let rounds: u64 = 0u64
+    loop {
+        let _ = w.step_with(r, mut sh, ui.OutlineText {}, nav_rig_draw)
+        rounds = rounds + 1u64
+        assert(rounds < 8u64)
+        if !nav_after_step(mut r.nav, mut w, mut r.s) { break }
+    }
+}
+
+priv fn nav_rig_key(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut r: NavRig, key: NavKey) needs { ui.WindowHost } {
+    match nav_press(mut r.nav, mut w, r.s, key, true) {
+        .Send { msg } => {
+            w.later.push(ui.engine.Later<Msg> { due_ns: 0u64, msg: move msg })
+            w.input_with(mut r, ui.Input.Tick { now_ns: w.now_ns }, nav_rig_draw, nav_rig_on)
+        }
+        .Activate { id } => { w.input_with(mut r, ui.Input.Activate { id }, nav_rig_draw, nav_rig_on) }
+        _ => ()
+    }
+    nav_rig_settle(mut sh, mut w, mut r)
+}
+
+priv fn nav_rig_visible(w: ui.Scene<Msg>, id: ui.Id) -> bool {
+    let .Some(ix) = w.slab.v.decl.find(id) else { return false }
+    let .Some(area) = nav_scroll_parent(w, ix.to_u64()) else { return true }
+    let r = w.slab.shown.presented[ix.to_u64()]
+    let c = w.slab.shown.presented[area]
+    r.y >= c.y - 0.5 && r.bottom() <= c.bottom() + 0.5
+}
+
+priv fn nav_rig_games(n: u64) -> Vec<GameEntry> {
+    let base = default_catalog()
+    let out: Vec<GameEntry> = []
+    for i in 0..n { out.push(base[i % base.len()].clone()) }
+    move out
+}
+
+test "gamepad moves through the game grid and the grid scrolls with the selection" {
+    provide { ui.WindowHost } {
+        let r = nav_rig(AppState { games: nav_rig_games(40u64) })
+        let w = ui.Scene.open<Msg>(256, 1280.0, 760.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        nav_rig_settle(mut sh, mut w, mut r)
+        let top = w.rect_of(nav_card_id(0u64)) ?? ui.Rect.zero()
+        assert(top.w > 0.0)
+
+        for row in 1..10u64 {
+            nav_rig_key(mut sh, mut w, mut r, .Down)
+            assert(nav_rig_pos(r) == row * 4u64)
+            assert(nav_rig_visible(w, nav_card_id(r.s.selected_idx)))
+        }
+        assert(w.scroll_of(nav_grid_scroll_id()) > 400.0)
+        nav_rig_key(mut sh, mut w, mut r, .Right)
+        assert(nav_rig_pos(r) == 37u64)
+
+        // Past the last row the bottom bar takes focus, and Up returns to the same card.
+        nav_rig_key(mut sh, mut w, mut r, .Down)
+        assert(!r.s.nav_focus.is_none())
+        assert(r.s.nav_focus == w.focused())
+        nav_rig_key(mut sh, mut w, mut r, .Up)
+        assert(r.s.nav_focus.is_none())
+        assert(nav_rig_pos(r) == 37u64)
+
+        for _ in 0..9u64 { nav_rig_key(mut sh, mut w, mut r, .Up) }
+        assert(nav_rig_pos(r) == 1u64)
+        assert(nav_rig_visible(w, nav_card_id(r.s.selected_idx)))
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.launched == 1u64)
+    }
+}
+
+test "gamepad reaches the hero and top bar buttons and presses them" {
+    provide { ui.WindowHost } {
+        let r = nav_rig(AppState { games: nav_rig_games(20u64) })
+        let w = ui.Scene.open<Msg>(256, 1280.0, 760.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        nav_rig_settle(mut sh, mut w, mut r)
+
+        nav_rig_key(mut sh, mut w, mut r, .Up)
+        let actions = nav_content_id().child("hero").child("hero_actions")
+        assert(w.focused() == actions.child("hero_play"))
+        assert(w.focus_visible())
+        nav_rig_key(mut sh, mut w, mut r, .Right)
+        assert(w.focused() == actions.child("hero_fav"))
+        nav_rig_key(mut sh, mut w, mut r, .Right)
+        assert(w.focused() == actions.child("hero_details"))
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.s.overlay == .GameDetails)
+        assert(w.focused() == nav_game_play_id())
+        nav_rig_key(mut sh, mut w, mut r, .Cancel)
+        assert(r.s.overlay == .None)
+        assert(w.focused() == actions.child("hero_details"))
+
+        nav_rig_key(mut sh, mut w, mut r, .Up)
+        let bar = nav_content_id().child("topbar")
+        let tries: u64 = 0u64
+        while w.focused() != bar.child("action_btns").child("btn_settings") && tries < 12u64 {
+            nav_rig_key(mut sh, mut w, mut r, .Right)
+            tries = tries + 1u64
+            if tries == 6u64 { for _ in 0..12u64 { nav_rig_key(mut sh, mut w, mut r, .Left) } }
+        }
+        assert(w.focused() == bar.child("action_btns").child("btn_settings"))
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.s.overlay == .Settings)
+        nav_rig_key(mut sh, mut w, mut r, .Escape)
+        assert(r.s.overlay == .None)
+        nav_rig_key(mut sh, mut w, mut r, .Cancel)
+        assert(w.focused().is_none())
+        nav_rig_key(mut sh, mut w, mut r, .Cancel)
+        assert(r.s.overlay == .GameDetails)
+    }
+}
+
+test "settings rows scroll into view and every option is reachable by gamepad" {
+    provide { ui.WindowHost } {
+        let r = nav_rig(AppState { games: default_catalog() })
+        let w = ui.Scene.open<Msg>(256, 1280.0, 760.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        nav_rig_settle(mut sh, mut w, mut r)
+        nav_rig_key(mut sh, mut w, mut r, .Y)
+        assert(r.s.overlay == .Settings)
+
+        let card = ui.Id.root().child("root").child("settings_modal").child("modal_card")
+        let scroll = card.child("settings_scroll")
+        let body = scroll.child("settings_body")
+        assert(w.focused() == body.child("theme_row").child("th_classic"))
+
+        let stream_rows = body.child("stream_rows")
+        let pad_rows = body.child("pad_rows")
+        let expected = [
+            stream_rows.child("sr_region").child("val"), stream_rows.child("sr_res").child("val"),
+            stream_rows.child("sr_fps").child("val"), stream_rows.child("sr_fit").child("val"),
+            stream_rows.child("sr_stats").child("val"), pad_rows.child("sr_touch").child("val"),
+            pad_rows.child("sr_pad_style").child("val"), pad_rows.child("sr_pad_preset").child("val"),
+            pad_rows.child("sr_pad_op").child("val"), pad_rows.child("sr_pad_sc").child("val"),
+            body.child("diag_row").child("btn_diag"),
+            body.child("upd_card").child("upd_btns").child("btn_check_upd"),
+        ]
+        for i in 0..expected.len() {
+            nav_rig_key(mut sh, mut w, mut r, .Down)
+            assert(w.focused() == expected[i])
+            assert(nav_rig_visible(w, expected[i]))
+        }
+        assert(w.scroll_of(scroll) > 100.0)
+        nav_rig_key(mut sh, mut w, mut r, .Left)
+        assert(w.focused() == body.child("upd_card").child("upd_btns").child("ch_btns").child("ch_stable"))
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.s.settings.channel == .Stable)
+
+        for _ in 0..12u64 { nav_rig_key(mut sh, mut w, mut r, .Up) }
+        assert(w.scroll_of(scroll) < 1.0)
+        nav_rig_key(mut sh, mut w, mut r, .Up)
+        assert(w.focused() == card.child("modal_hdr").child("m_close"))
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.s.overlay == .None)
+    }
+}
+
+test "diagnostics log scrolls and the ended stream card is reachable by gamepad" {
+    provide { ui.WindowHost } {
+        let log = ""
+        for i in 0..200u64 { log = "${log}line ${i}\n" }
+        let r = nav_rig(AppState { games: default_catalog(), overlay: .Diagnostics, diag_text: log })
+        let w = ui.Scene.open<Msg>(256, 1280.0, 760.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        nav_rig_settle(mut sh, mut w, mut r)
+        let area = ui.Id.root().child("root").child("diag_modal").child("modal_card").child("diag_scroll")
+        for _ in 0..4u64 { nav_rig_key(mut sh, mut w, mut r, .Down) }
+        assert(w.scroll_of(area) > 200.0)
+        for _ in 0..4u64 { nav_rig_key(mut sh, mut w, mut r, .Up) }
+        assert(w.scroll_of(area) < 1.0)
+        nav_rig_key(mut sh, mut w, mut r, .Cancel)
+
+        r.s.stream_active = true
+        r.s.stream_status = 5u64
+        w.invalidate()
+        nav_rig_settle(mut sh, mut w, mut r)
+        assert(w.focused() == nav_stream_card_id().child("sc_btns").child("sc_retry"))
+        nav_rig_key(mut sh, mut w, mut r, .Right)
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(r.stopped == 1u64)
+
+        // Live video owns the gamepad again.
+        r.s.stream_status = 4u64
+        r.s.stream_image = ui.ImageId { raw: 1u32 }
+        w.invalidate()
+        nav_rig_settle(mut sh, mut w, mut r)
+        assert(gamepad_context(r.s) == 4u64)
+        assert(nav_press(mut r.nav, mut w, r.s, .Down, false) is .Pass)
+    }
+}
+
+test "search takes focus, Down leaves it for the results and B closes it" {
+    provide { ui.WindowHost } {
+        let r = nav_rig(AppState { games: nav_rig_games(20u64) })
+        let w = ui.Scene.open<Msg>(256, 1280.0, 760.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        nav_rig_settle(mut sh, mut w, mut r)
+        nav_rig_key(mut sh, mut w, mut r, .X)
+        assert(r.s.search_open)
+        assert(w.focused() == nav_search_id())
+        nav_rig_key(mut sh, mut w, mut r, .Accept)
+        assert(w.focused().is_none())
+        nav_rig_key(mut sh, mut w, mut r, .Down)
+        assert(nav_rig_pos(r) == 4u64)
+        nav_rig_key(mut sh, mut w, mut r, .Cancel)
+        assert(!r.s.search_open)
+    }
+}
