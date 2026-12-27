@@ -94,5 +94,4 @@ jobs:
           ASSET: ${{ steps.signing.outputs.asset }}
         run: |
           cp "$APK" "$ASSET"
-          sha256sum "$ASSET" > "$ASSET.sha256"
-          gh release upload "$RELEASE_TAG" "$ASSET" "$ASSET.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

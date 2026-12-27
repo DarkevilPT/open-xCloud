@@ -101,8 +101,6 @@ jobs:
           name: open-xcloud-linux-arm64
           path: |
             blood/target/linux-arm64/open-xCloud-linux-arm64.AppImage
-            blood/target/linux-arm64/open-xCloud-linux-arm64.tar.gz
-            blood/target/linux-arm64/SHA256SUMS
           if-no-files-found: error
 
   publish:

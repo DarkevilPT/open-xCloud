@@ -1185,6 +1185,9 @@ priv struct PadHitProbe {
     seen_view: bool = false
     seen_guide: bool = false
     seen_menu: bool = false
+    a_down_count: u64 = 0u64
+    a_up_count: u64 = 0u64
+    release_keys_count: u64 = 0u64
 }
 
 priv fn pad_probe_draw(s: PadHitProbe, mut v: ui.View<Msg>) {
@@ -1195,28 +1198,58 @@ priv fn pad_probe_on(mut s: PadHitProbe, move msg: Msg, move cmds: ui.Cmds<Msg>)
     match move msg {
         .PadTrigger { which, pressed } => {
             if pressed {
-                if which == 0u64 { s.seen_lt = true }
+                if which == 0u64 { s.seen_lt = true; s.state.pad_lt_held = true }
                 else if which == 1u64 { s.seen_lb = true }
                 else if which == 2u64 { s.seen_rb = true }
-                else if which == 3u64 { s.seen_rt = true }
+                else if which == 3u64 { s.seen_rt = true; s.state.pad_rt_held = true }
+            } else {
+                if which == 0u64 { s.state.pad_lt_held = false }
+                else if which == 3u64 { s.state.pad_rt_held = false }
             }
         }
-        .PadDpad { active, .. } => { if active { s.seen_dpad = true } }
+        .PadDpad { mask, active } => {
+            if active { s.seen_dpad = true }
+            s.state.pad_dpad_mask = if active { mask } else { 0u64 }
+        }
         .PadStickDown { stick, .. } => {
             if stick == 0u64 { s.seen_lstick = true } else { s.seen_rstick = true }
         }
         .PadButton { button, pressed } => {
             if pressed {
-                if button == XBTN_A { s.seen_a = true }
-                else if button == XBTN_Y { s.seen_y = true }
+                s.state.pad_held_buttons = s.state.pad_held_buttons | button
+            } else {
+                s.state.pad_held_buttons = s.state.pad_held_buttons & (0xFFFFu64 ^ button)
+            }
+            if button == XBTN_A {
+                if pressed {
+                    s.seen_a = true
+                    s.a_down_count = s.a_down_count + 1u64
+                } else {
+                    s.a_up_count = s.a_up_count + 1u64
+                }
+            } else if pressed {
+                if button == XBTN_Y { s.seen_y = true }
                 else if button == XBTN_VIEW { s.seen_view = true }
                 else if button == XBTN_MENU { s.seen_menu = true }
             }
         }
         .StreamSendGuide => { s.seen_guide = true }
+        .StreamReleaseKeys => {
+            s.release_keys_count = s.release_keys_count + 1u64
+            s.state.pad_held_buttons = 0u64
+            s.state.pad_dpad_mask = 0u64
+        }
         _ => ()
     }
     move cmds
+}
+
+priv fn pad_probe_event(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut probe: PadHitProbe, kind: u32, x: f32, y: f32, t_ns: u64) needs { ui.WindowHost } {
+    let a = (x * 16.0).to_i32()
+    let b = (y * 16.0).to_i32()
+    let ev = ui.engine.HostEvent { kind, mods: 0u32, a, b, t_ns }
+    assert(sh.route_event_with(ev, mut w, mut probe, pad_probe_draw, pad_probe_on))
+    let _ = w.step_with(probe, mut sh, ui.OutlineText {}, pad_probe_draw)
 }
 
 priv fn pad_probe_click(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut probe: PadHitProbe, x: f32, y: f32, t_ns: u64) needs { ui.WindowHost } {
@@ -1320,5 +1353,67 @@ test "touch gamepad stack hit-testing reaches every control without later siblin
         assert(probe.seen_menu)
         assert(probe.seen_a)
         assert(probe.seen_y)
+    }
+}
+
+test "touch gamepad holds A button across pointer moves until finger lifts" {
+    provide { ui.WindowHost } {
+        let vw: f32 = 1280.0
+        let vh: f32 = 760.0
+        let top_safe: f32 = 68.0
+        let base_u: f32 = 760.0
+        let layout = pad_layout_for_preset(.Standard)
+        let probe = PadHitProbe {
+            state: AppState {
+                games: default_catalog()
+                stream_active: true
+                stream_title: "Forza Horizon 5"
+                stream_status: 4u64
+                stream_image: ui.ImageId { raw: 1u32 }
+                stream_frame_w: 1280u64
+                stream_frame_h: 720u64
+                stream_hud_visible: true
+                settings: AppSettings {
+                    touch_controls: true
+                    pad_style: .Xbox
+                    pad_preset: .Standard
+                    pad_opacity: 75u64
+                    pad_scale: 100u64
+                }
+            }
+        }
+        let w = ui.Scene.open<Msg>(256, vw, vh)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        let _ = w.step_with(probe, mut sh, ui.OutlineText {}, pad_probe_draw)
+
+        let btn = (base_u * 0.088 * layout.abxy.size).max(42.0)
+        let off = base_u * 0.086 * layout.abxy.size
+        let box_side = btn + off * 2.0
+        let (ab_x, ab_y) = pad_place_center(layout.abxy, box_side, box_side, vw, vh, top_safe)
+        let ax = ab_x + box_side * 0.5
+        let ay = ab_y + box_side * 0.5 + off
+
+        // Click the video background first so the stream item holds keyboard focus
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_DOWN, vw * 0.5, vh * 0.45, 2_000u64)
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_UP, vw * 0.5, vh * 0.45, 3_000u64)
+
+        // Press and hold A
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_DOWN, ax, ay, 10_000u64)
+        assert(probe.a_down_count == 1u64)
+        assert(probe.a_up_count == 0u64)
+        assert((probe.state.pad_held_buttons & XBTN_A) != 0u64)
+        assert(probe.release_keys_count == 0u64)
+
+        // Small pointer drift and long hold must NOT release A
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_MOVE, ax + 2.0, ay - 2.0, 20_000u64)
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_MOVE, ax - 3.0, ay + 4.0, 30_000u64)
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_MOVE, ax + 60.0, ay - 60.0, 40_000u64)
+        assert(probe.a_up_count == 0u64)
+        assert((probe.state.pad_held_buttons & XBTN_A) != 0u64)
+
+        // Releasing finger finally releases A
+        pad_probe_event(mut sh, mut w, mut probe, ui.engine.EV_UP, ax + 60.0, ay - 60.0, 50_000u64)
+        assert(probe.a_up_count == 1u64)
+        assert((probe.state.pad_held_buttons & XBTN_A) == 0u64)
     }
 }

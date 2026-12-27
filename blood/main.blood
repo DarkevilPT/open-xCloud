@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.20"
+pub const APP_VERSION: str = "0.15.21"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -1424,7 +1424,6 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
                 .Key { key, repeat } => if repeat { .Take } else { .Send(.StreamKey { key, pressed: true }) }
                 .KeyUp { key } => .Send(.StreamKey { key, pressed: false })
                 .Text { text } => .Send(.StreamText { text: move text })
-                .Blur => .Send(.StreamReleaseKeys)
                 _ => .Pass
             }
         }

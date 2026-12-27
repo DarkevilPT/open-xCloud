@@ -34,23 +34,5 @@ ARCH="$APPIMAGE_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_TOOL" --no-appstream
   "$APPDIR" "$APPIMAGE"
 chmod 755 "$APPIMAGE"
 
-# Also package a portable tar.gz bundle with the binary, bundled libs, and icon
-rm -rf "$STAGE"
-mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/share/open-xcloud"
-install -m 755 "$APPDIR/usr/bin/open-xcloud" "$STAGE/bin/open-xcloud"
-cp -a "$APPDIR/usr/lib/." "$STAGE/lib/"
-install -m 644 "$LOGO_SRC" "$STAGE/share/open-xcloud/ic_logo.png"
-install -m 644 "$APPDIR/usr/share/open-xcloud/README.md" "$STAGE/share/open-xcloud/README.md"
-cat > "$STAGE/open-xcloud" <<'WRAP'
-#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$HERE/bin/open-xcloud" "$@"
-WRAP
-chmod 755 "$STAGE/open-xcloud"
-
-tar -C "$OUT" -czf "$TARBALL" "open-xCloud-linux-$APP_ARCH"
-rm -rf "$STAGE"
-
-(cd "$OUT" && sha256sum "open-xCloud-linux-$APP_ARCH.AppImage" "open-xCloud-linux-$APP_ARCH.tar.gz") > "$OUT/SHA256SUMS"
+(cd "$OUT" && sha256sum "open-xCloud-linux-$APP_ARCH.AppImage") > "$OUT/SHA256SUMS"
 cat "$OUT/SHA256SUMS"
