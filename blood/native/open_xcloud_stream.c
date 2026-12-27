@@ -1049,11 +1049,10 @@ static void *oxc_input_and_evdev_thread(void *arg) {
         }
         pthread_mutex_unlock(&c->input_mu);
 
-        if (changed || dirty || (now - last_tx >= 500.0)) {
-            if (c->input_started) {
-                oxc_transmit_gamepad_now(c);
-                last_tx = now;
-            }
+        /* Report at 60 Hz even while a button is held: the service can drop a stale hold. */
+        if (c->input_started && (changed || dirty || (now - last_tx >= 16.0))) {
+            oxc_transmit_gamepad_now(c);
+            last_tx = now;
         }
     }
 

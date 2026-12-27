@@ -42,7 +42,7 @@ class ControlAndMessageChannels(
     companion object {
         private const val TAG = "XCloudChannels"
         private const val CONTROL_ACCESS_KEY = "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E"
-        private const val KEEPALIVE_INTERVAL_MS = 500L
+        private const val REPORT_INTERVAL_MS = 16L
     }
 
     private var messageChannel: DataChannel? = null
@@ -339,13 +339,13 @@ class ControlAndMessageChannels(
             }
         }
 
-        // 3. Low-overhead keepalive only when idle
+        // 3. Continuous 60 Hz report while a frame is active so the service never times out a held button.
         keepaliveFuture = scheduler.scheduleAtFixedRate({
             val idleMs = SystemClock.elapsedRealtime() - lastSendElapsedMs
-            if (idleMs >= KEEPALIVE_INTERVAL_MS) {
+            if (idleMs >= REPORT_INTERVAL_MS) {
                 transmitFrame(inputHandler.snapshot())
             }
-        }, KEEPALIVE_INTERVAL_MS, KEEPALIVE_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        }, REPORT_INTERVAL_MS, REPORT_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
     private fun transmitFrame(frame: GamepadFrame) {
