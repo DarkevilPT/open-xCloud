@@ -33,6 +33,8 @@ pub const XBTN_RTHUMB: u64 = 32768u64
 pub extern service NativeHost {
     fn window_minimize() -> u64 = "oxc_window_minimize";
     fn window_toggle_maximize() -> u64 = "oxc_window_toggle_maximize";
+    fn gamepad_start(host: u64) -> u64 = "oxc_gamepad_start";
+    fn gamepad_set_context(mode: u64) -> u64 = "oxc_gamepad_set_context";
     fn config_dir(mut out: [u8]) -> u64 = "oxc_config_dir";
     fn find_logo_path(mut out: [u8]) -> u64 = "oxc_find_logo_path";
     fn open_url(url: [u8]) -> u64 = "oxc_open_url";

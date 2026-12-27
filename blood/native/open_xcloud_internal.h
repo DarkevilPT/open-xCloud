@@ -92,4 +92,8 @@ uint64_t oxc_stream_consume_hold_latch(void);
 /* Entitlement persistence shared with live streamer */
 void oxc_entitlement_record(const char *product_id, const char *title_id, bool owned);
 
+/* Linux desktop gamepad navigation bridge (dashboard / overlays) */
+uint64_t oxc_gamepad_start(uint64_t host);
+uint64_t oxc_gamepad_set_context(uint64_t mode);
+
 #endif

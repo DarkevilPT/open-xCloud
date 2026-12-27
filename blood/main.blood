@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.23"
+pub const APP_VERSION: str = "0.15.24"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -34,6 +34,7 @@ pub enum UpdateCheckState {
 
 pub enum Msg {
     SelectTab { tab: LibraryTab }
+    CycleTab { delta: i64 }
     SelectGame { idx: u64 }
     OpenGameDetails { idx: u64 }
     LaunchSelected
@@ -182,6 +183,29 @@ fn radius(base: f32, p: Palette) -> f32 {
 fn current_selected_game(s: AppState) -> u64 {
     if s.games.is_empty() { return 0u64 }
     if s.selected_idx < s.games.len() { s.selected_idx } else { 0u64 }
+}
+
+fn next_library_tab(tab: LibraryTab, delta: i64) -> LibraryTab {
+    if delta < 0 {
+        match tab {
+            .All => .Favorites
+            .MyLibrary => .All
+            .Favorites => .MyLibrary
+        }
+    } else {
+        match tab {
+            .All => .MyLibrary
+            .MyLibrary => .Favorites
+            .Favorites => .All
+        }
+    }
+}
+
+fn gamepad_context(s: AppState) -> u64 {
+    let mode = (if s.overlay != .None { 1u64 } else { 0u64 })
+        | (if s.search_open { 2u64 } else { 0u64 })
+        | (if s.stream_active { 4u64 } else { 0u64 })
+    mode
 }
 
 fn launch_url_for(g: GameEntry) -> str {
@@ -1638,6 +1662,10 @@ pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
         v.key(ui.KeyIn.Char { ch: 120u32 }, ui.Mods {}, .ToggleSearch)
         v.key(ui.KeyIn.Char { ch: 121u32 }, ui.Mods {}, .OpenOverlay { overlay: .Settings })
         v.key(ui.KeyIn.Char { ch: 102u32 }, ui.Mods {}, .ToggleFavorite { idx: current_selected_game(s) })
+        v.key(ui.KeyIn.Char { ch: 91u32 }, ui.Mods {}, .CycleTab { delta: -1 })
+        v.key(ui.KeyIn.Char { ch: 93u32 }, ui.Mods {}, .CycleTab { delta: 1 })
+        v.key(ui.KeyIn.Char { ch: 109u32 }, ui.Mods {}, .OpenOverlay { overlay: .AppMenu })
+        v.key(ui.KeyIn.Char { ch: 103u32 }, ui.Mods {}, .OpenGameDetails { idx: current_selected_game(s) })
     }
 
     v.stack("root", ui.Box { w: .Fill, h: .Fill, style: root_st }) { mut v =>
@@ -1670,6 +1698,11 @@ pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
             .Diagnostics => draw_diagnostics_overlay(s, mut v, p)
         }
     }
+}
+
+fn draw_app_nav(s: AppState, mut v: ui.View<Msg>) needs { NativeHost } {
+    let _ = NativeHost.gamepad_set_context(gamepad_context(s))
+    draw_app(s, mut v)
 }
 
 // -------------------------------------------------------------------------
@@ -1957,6 +1990,13 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
 pub fn reduce_pure(mut s: AppState, move msg: Msg) -> bool {
     match move msg {
         .SelectTab { tab } => {
+            s.tab = tab
+            let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
+            if !vis.is_empty() { s.selected_idx = vis[0] }
+            false
+        }
+        .CycleTab { delta } => {
+            let tab = next_library_tab(s.tab, delta)
             s.tab = tab
             let vis = filter_indices(s.games.view_of(), s.tab, s.search_query)
             if !vis.is_empty() { s.selected_idx = vis[0] }
@@ -2293,6 +2333,7 @@ pub fn main() -> u8 {
         }
 
         init_assets(mut sh, mut state)
+        let _ = NativeHost.gamepad_start(state.host_handle)
         let demo_preset = arg_value("--demo-pad-preset")
         if demo_preset == "compact" { state.settings.pad_preset = .Compact }
         else if demo_preset == "fps" { state.settings.pad_preset = .Fps }
@@ -2342,7 +2383,7 @@ pub fn main() -> u8 {
         init_cmds.after(std.time.millis(250), .Tick)
         ui.dispatch_commit(mut scene, move init_cmds)
 
-        sh.run_with(mut scene, mut state, 16u64, draw_app) { mut s, move msg, move cmds =>
+        sh.run_with(mut scene, mut state, 16u64, draw_app_nav) { mut s, move msg, move cmds =>
             match move msg {
                 .Tick => {
                     sync_live_workers(mut s)
@@ -2597,6 +2638,13 @@ pub fn main() -> u8 {
                     cmds.after(std.time.millis(150), .Tick)
                     move cmds
                 }
+                .CycleTab { delta } => {
+                    let tab = next_library_tab(s.tab, delta)
+                    let _ = reduce_pure(mut s, .SelectTab { tab })
+                    prioritize_visible_covers(s)
+                    cmds.after(std.time.millis(150), .Tick)
+                    move cmds
+                }
                 .SearchChanged { query } => {
                     let _ = reduce_pure(mut s, .SearchChanged { query: move query })
                     prioritize_visible_covers(s)
@@ -2814,6 +2862,18 @@ test "settings serialize and parse round-trip across all options" {
     let raw = serialize_settings(orig)
     let back = parse_settings(raw)
     assert(back == orig)
+}
+
+test "gamepad tab cycling wraps through library tabs" {
+    let s = AppState { games: default_catalog() }
+    let _ = reduce_pure(mut s, .CycleTab { delta: 1 })
+    assert(s.tab == .MyLibrary)
+    let _ = reduce_pure(mut s, .CycleTab { delta: 1 })
+    assert(s.tab == .Favorites)
+    let _ = reduce_pure(mut s, .CycleTab { delta: 1 })
+    assert(s.tab == .All)
+    let _ = reduce_pure(mut s, .CycleTab { delta: -1 })
+    assert(s.tab == .Favorites)
 }
 
 test "pure reducer switches themes, toggles favorites, and moves selection" {
