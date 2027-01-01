@@ -5,7 +5,7 @@ pub enum ThemeMode {
     Classic
     Glass
     MaterialYou
-    OpenGamepadUi
+    Neon
 }
 
 @derive(Copy)
@@ -36,7 +36,7 @@ pub struct Palette {
     neon_bloom: ui.Color
     corner_extra: f32
     is_glass: bool
-    is_ogui: bool = false
+    is_neon: bool = false
     focus: ui.Id = ui.Id.none()
 }
 
@@ -45,7 +45,7 @@ pub fn theme_name(mode: ThemeMode) -> str {
         .Classic => "Classic"
         .Glass => "Liquid Glass"
         .MaterialYou => "Material You"
-        .OpenGamepadUi => "OpenGamepadUI"
+        .Neon => "Neon Theme"
     }
 }
 
@@ -135,7 +135,7 @@ pub fn palette_for(mode: ThemeMode) -> Palette {
             corner_extra: 6.0
             is_glass: false
         }
-        .OpenGamepadUi => Palette {
+        .Neon => Palette {
             bg_top: ui.Color.from_rgb(0x15161Bu32, 1.0)
             bg_mid: ui.Color.from_rgb(0x181A22u32, 1.0)
             bg_bot: ui.Color.from_rgb(0x131419u32, 1.0)
@@ -162,7 +162,7 @@ pub fn palette_for(mode: ThemeMode) -> Palette {
             neon_bloom: ui.Color.from_rgb(0xBD93F9u32, 0.72)
             corner_extra: -2.0
             is_glass: false
-            is_ogui: true
+            is_neon: true
         }
     }
 }

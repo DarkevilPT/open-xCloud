@@ -255,7 +255,7 @@ pub fn serialize_settings(s: AppSettings) -> str {
         .Classic => "classic"
         .Glass => "glass"
         .MaterialYou => "material"
-        .OpenGamepadUi => "opengamepadui"
+        .Neon => "neon"
     }
     let reg = region_code(s.server_region)
     let res = match s.resolution { .P1080 => "1080p", .P720 => "720p" }
@@ -297,7 +297,7 @@ pub fn parse_settings(raw: str) -> AppSettings {
         let line = lines[i].trim()
         if line == "theme=glass" { s.theme = .Glass }
         else if line == "theme=material" { s.theme = .MaterialYou }
-        else if line == "theme=opengamepadui" { s.theme = .OpenGamepadUi }
+        else if line == "theme=neon" || line == "theme=opengamepadui" { s.theme = .Neon }
         else if line == "theme=classic" { s.theme = .Classic }
         else if line == "region=uks" { s.server_region = .UkSouth }
         else if line == "region=eus" { s.server_region = .EastUs }

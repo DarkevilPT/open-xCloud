@@ -3801,3 +3801,10 @@ uint64_t oxc_update_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     pthread_mutex_unlock(&g_upd_mu);
     return (uint64_t)n;
 }
+
+uint64_t oxc_is_december(void) {
+    time_t now = time(NULL);
+    struct tm lt;
+    if (!localtime_r(&now, &lt)) return 0u;
+    return lt.tm_mon == 11 ? 1u : 0u;
+}

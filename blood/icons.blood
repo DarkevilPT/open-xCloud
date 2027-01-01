@@ -171,10 +171,10 @@ pub fn draw_icon_close<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Co
     }
 }
 
-/// Android StarfieldView deep space backdrop + Liquid Glass aurora ribbons + OpenGamepadUI matte console wash.
+/// Android StarfieldView deep space backdrop + Liquid Glass aurora ribbons + Neon Theme matte console wash.
 pub fn draw_starfield<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette) {
-    if p.is_ogui {
-        v.canvas_static("ogui_backdrop", ui.Size { w, h }) { mut c =>
+    if p.is_neon {
+        v.canvas_static("neon_backdrop", ui.Size { w, h }) { mut c =>
             let purple = ui.Color.from_rgb(0xBD93F9u32, 0.075)
             let pink = ui.Color.from_rgb(0xFF79C6u32, 0.055)
             let cyan = ui.Color.from_rgb(0x8BE9FDu32, 0.03)
@@ -220,7 +220,7 @@ pub fn draw_starfield<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette) {
 /// Android NeonFrame double-ring glow overlay with animated orbiting specular sweep!
 pub fn draw_neon_ring<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, p: Palette) {
     v.canvas(key, ui.Size { w, h }) { mut c, _t =>
-        let r = if p.is_ogui { 10.0 } else { 14.0 }
+        let r = if p.is_neon { 10.0 } else { 14.0 }
         let pad = 3.0
         let x0 = pad
         let y0 = pad
@@ -279,6 +279,122 @@ pub fn draw_neon_ring<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, p: Pal
         }
         c.line(pt(x0 + r, y0), pt(x1 - r, y0), top_pulse)
         c.line(pt(x1 - r, y1), pt(x0 + r, y1), bot_pulse)
+    }
+}
+
+/// Seasonal animated overlay over the library (click-through, sits beneath modal overlays):
+/// gentle snowfall in December, and falling + twinkling stars during the rest of the year.
+pub fn draw_seasonal_sky<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette, is_december: bool) {
+    v.canvas("seasonal_sky", ui.Size { w, h }) { mut c, _t =>
+        let seed: u64 = 42197u64
+        if is_december {
+            for i in 0..64u64 {
+                seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+                let rx = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+                seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+                let rs = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+                let x0 = (rx * w.to_f64()).to_f32()
+                let sway = ((rs - 0.5) * 64.0).to_f32()
+                let period_ns = 8_200_000_000u64 + ((i * 733u64 + (rs * 1000.0).to_u64()) % 11_000u64) * 1_000_000u64
+                let alpha: f32 = if (i % 3u64) == 0u64 { 0.68 } else if (i % 2u64) == 0u64 { 0.46 } else { 0.30 }
+                let width: f32 = if (i % 4u64) == 0u64 { 3.6 } else if (i % 2u64) == 0u64 { 2.6 } else { 1.8 }
+                let st = ui.canvas.StrokeStyle {
+                    width
+                    ink: ui.Color.from_rgb(0xFFFFFFu32, alpha)
+                    s0: 0.0
+                    s1: 0.004
+                    tail_feather_px: 1.5
+                    caps: ui.CAP_ROUND
+                    drift: ui.canvas.Drift.Slide { period_ns }
+                }
+                c.line(pt(x0, -18.0), pt(x0 + sway, h + 18.0), st)
+            }
+            return
+        }
+
+        // Outside December: 48 drifting/falling star motes with soft glowing trails
+        for i in 0..48u64 {
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let rx = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let rs = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            let x0 = (rx * w.to_f64()).to_f32()
+            let drift_x = ((rs - 0.5) * 76.0).to_f32()
+            let y_pad = (rs * 180.0).to_f32()
+            let period_ns = 7_500_000_000u64 + ((i * 887u64 + (rs * 997.0).to_u64()) % 11_500u64) * 1_000_000u64
+            let alpha: f32 = if (i % 5u64) == 0u64 { 0.78 } else if (i % 2u64) == 0u64 { 0.52 } else { 0.34 }
+            let width: f32 = if (i % 5u64) == 0u64 { 3.1 } else if (i % 2u64) == 0u64 { 2.2 } else { 1.6 }
+            let tint = if p.is_neon {
+                if (i % 5u64) == 0u64 { ui.Color.from_rgb(0xFF79C6u32, alpha) }
+                else if (i % 5u64) == 1u64 { ui.Color.from_rgb(0xBD93F9u32, alpha) }
+                else if (i % 5u64) == 2u64 { ui.Color.from_rgb(0x8BE9FDu32, alpha) }
+                else { ui.Color.from_rgb(0xF8F8F2u32, alpha) }
+            } else {
+                if (i % 6u64) == 0u64 { ui.Color.from_rgb(0xCDE6FFu32, alpha) }
+                else if (i % 9u64) == 0u64 { ui.Color.from_rgb(0xFFF3C4u32, alpha) }
+                else { ui.Color.from_rgb(0xFFFFFFu32, alpha) }
+            }
+            let st = ui.canvas.StrokeStyle {
+                width
+                ink: tint
+                s0: 0.0
+                s1: 0.012
+                tail_feather_px: 8.0
+                caps: ui.CAP_ROUND
+                drift: ui.canvas.Drift.Slide { period_ns }
+            }
+            c.line(pt(x0, -24.0 - y_pad), pt(x0 + drift_x, h + 24.0 + (180.0 - y_pad)), st)
+        }
+
+        // 16 twinkling 4-point sparkle stars (2 crossed strokes each = 32 strokes)
+        for i in 0..16u64 {
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let rx = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            seed = (seed * 1103515245u64 + 12345u64) % 2147483648u64
+            let ry = ((seed >> 15) & 0xFFFFu64).to_f64() / 65535.0
+            let sx = (rx * w.to_f64()).to_f32()
+            let sy = (ry * h.to_f64()).to_f32()
+            let arm: f32 = if (i % 3u64) == 0u64 { 5.2 } else { 3.6 }
+            let period_ns = 2_200_000_000u64 + ((i * 541u64) % 2_600u64) * 1_000_000u64
+            let col = if p.is_neon {
+                if (i % 3u64) == 0u64 { ui.Color.from_rgb(0xFF79C6u32, 0.72) }
+                else if (i % 3u64) == 1u64 { ui.Color.from_rgb(0xBD93F9u32, 0.72) }
+                else { ui.Color.from_rgb(0xF8F8F2u32, 0.78) }
+            } else {
+                if (i % 3u64) == 0u64 { ui.Color.from_rgb(0xCDE6FFu32, 0.68) }
+                else { ui.Color.from_rgb(0xFFFFFFu32, 0.72) }
+            }
+            let sp = ui.canvas.StrokeStyle {
+                width: 1.4
+                ink: col
+                caps: ui.CAP_ROUND
+                drift: ui.canvas.Drift.Breathe { period_ns, low: 0.12 }
+            }
+            c.line(pt(sx - arm, sy), pt(sx + arm, sy), sp)
+            c.line(pt(sx, sy - arm), pt(sx, sy + arm), sp)
+        }
+
+        // 3 gentle diagonal shooting stars across the upper sky
+        for i in 0..3u64 {
+            let fi = i.to_f64().to_f32()
+            let x0 = w * (0.12 + fi * 0.28)
+            let y0 = h * (0.04 + fi * 0.08)
+            let col = if p.is_neon {
+                if i == 1u64 { ui.Color.from_rgb(0xFF79C6u32, 0.65) } else { ui.Color.from_rgb(0xBD93F9u32, 0.65) }
+            } else {
+                ui.Color.from_rgb(0xE8F4FFu32, 0.60)
+            }
+            let shoot = ui.canvas.StrokeStyle {
+                width: 2.0
+                ink: col
+                s0: 0.0
+                s1: 0.11
+                tail_feather_px: 38.0
+                caps: ui.CAP_ROUND
+                drift: ui.canvas.Drift.Slide { period_ns: 6_800_000_000u64 + i * 2_700_000_000u64 }
+            }
+            c.line(pt(x0, y0), pt(x0 + 260.0, y0 + 140.0), shoot)
+        }
     }
 }
 

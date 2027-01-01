@@ -114,7 +114,7 @@ class NeonFrame @JvmOverloads constructor(
         // Two smooth breathing swells per full specular orbit (0.74..1.0).
         val breath = 0.87f + 0.13f * sin(phase * 4.0 * PI).toFloat()
 
-        val ogui = Skin.openGamepadUi
+        val ogui = Skin.neon
         val bloomColor = if (ogui) 0xFFBD93F9.toInt() else 0xFFCDE6FF.toInt()
         val innerColor = if (ogui) 0xFFFF79C6.toInt() else 0xFFD6E9F8.toInt()
         val ringColor = if (ogui) 0xFFBD93F9.toInt() else 0xFFC6D6E8.toInt()

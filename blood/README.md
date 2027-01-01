@@ -7,7 +7,7 @@ Native Linux desktop client for **open-xCloud**, built with Blood (`pkg/ui`, nat
 - Horizontal Android-matched layout with Steam Big Picture hero focus strip
 - Live Xbox Cloud Gaming catalog and real CDN cover art caching (`~/.cache/open-xcloud/covers`)
 - Vector icons, Starfield night-sky backdrop, and NeonFrame double-ring selection glow
-- Four switchable themes: **Classic**, **Liquid Glass**, **Material You**, and **OpenGamepadUI**
+- Four switchable themes: **Classic**, **Liquid Glass**, **Material You**, and **Neon Theme**
 - Working classic **Minimize**, **Maximize**, and **Close** window controls on both Wayland (`xdg_toplevel`) and X11 (ICCCM/EWMH), plus native OS titlebar decorations
 - Microsoft OAuth2 device-code sign-in and manual GitHub Releases update checks using system `libcurl` / OpenSSL TLS
 

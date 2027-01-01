@@ -27,7 +27,7 @@ Sem WebView. Sem Chromium. Sem browser pelo meio — só WebRTC, um descodificad
 - 🎮 **Cloud gaming nativo** — serviços da Xbox por WebRTC, descodificados nativamente. Sem motor de browser.
 - 🕹️ **Feito para comando** — dashboard, definições, menus e o painel de sessão movem-se com gamepad, com foco visível e scroll automático.
 - 📚 **A tua biblioteca** — catálogo na nuvem, jogos Xbox que possuis, favoritos e pesquisa instantânea.
-- 🎨 **Quatro visuais** — Clássico, Vidro Líquido, Material You e OpenGamepadUI.
+- 🎨 **Quatro visuais** — Clássico, Vidro Líquido, Material You e Neon Theme.
 - 🌍 **29 idiomas** — português, inglês, espanhol, francês, alemão, 日本語, 한국어, العربية e mais.
 - 📱 **Qualquer ecrã** — telemóvel, tablet, TV e Linux, com ou sem controlos no ecrã.
 - 🔔 **Atualizações integradas** — instala a estável ou a beta nas Definições.

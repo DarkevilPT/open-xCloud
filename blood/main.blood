@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.27"
+pub const APP_VERSION: str = "0.15.28"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -138,6 +138,7 @@ pub struct AppState {
     update_tag: str = ""
     update_url: str = "https://github.com/DarkevilPT/open-xCloud/releases"
     maximized: bool = false
+    is_december: bool = false
     status_toast: str = ""
     diag_text: str = ""
     diag_upload_state: u64 = 0u64
@@ -287,10 +288,10 @@ fn draw_pill_button(
     let border_col = if primary { p.accent } else if active { p.accent } else { p.border }
     let bw: f32 = if active || primary { 1.5 } else { 1.0 }
 
-    let base_st = if p.is_ogui {
-        let ogui_bw: f32 = if primary { 0.0 } else { bw }
-        let ogui_blur: f32 = if primary || active { 10.0 } else { 4.0 }
-        let ogui_sa: f32 = if primary { 0.35 } else { 0.22 }
+    let base_st = if p.is_neon {
+        let neon_bw: f32 = if primary { 0.0 } else { bw }
+        let neon_blur: f32 = if primary || active { 10.0 } else { 4.0 }
+        let neon_sa: f32 = if primary { 0.35 } else { 0.22 }
         ui.Style {
             bg: if primary { .None } else { .Some(bg) }
             gradient: if primary {
@@ -303,15 +304,15 @@ fn draw_pill_button(
             } else { .None }
             hover_bg: .Some(hover)
             pressed_bg: .Some(p.pill_active)
-            border_w: ogui_bw
+            border_w: neon_bw
             border: if primary { .None } else { .Some(border_col) }
             color: .Some(fg)
             radius: 10.0
             corners: .Rounded
             pad: ui.Insets.xy(15.0, 8.0)
-            shadow_blur: ogui_blur
+            shadow_blur: neon_blur
             shadow_dy: 2.0
-            shadow_alpha: ogui_sa
+            shadow_alpha: neon_sa
             font: font_centered(12.5, ui.FACE_BOLD)
         }
     } else {
@@ -352,11 +353,11 @@ fn draw_circle_icon_btn(
         pressed_bg: .Some(p.pill_active)
         border_w: bw
         border: .Some(border_col)
-        corners: if p.is_ogui { .Rounded } else { .Circle }
-        radius: if p.is_ogui { 10.0 } else { 21.0 }
-        shadow_blur: if p.is_ogui { 8.0 } else { 0.0 }
-        shadow_dy: if p.is_ogui { 2.0 } else { 0.0 }
-        shadow_alpha: if p.is_ogui { 0.30 } else { 0.0 }
+        corners: if p.is_neon { .Rounded } else { .Circle }
+        radius: if p.is_neon { 10.0 } else { 21.0 }
+        shadow_blur: if p.is_neon { 8.0 } else { 0.0 }
+        shadow_dy: if p.is_neon { 2.0 } else { 0.0 }
+        shadow_alpha: if p.is_neon { 0.30 } else { 0.0 }
     }))
     v.row(key, ui.Box {
         w: .Fixed { pt: 42.0 }
@@ -444,7 +445,7 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         }
 
         // 2. Center horizontal tabs container (OpenGamepadUI floating dock with LB/RB keycaps)
-        let tabs_shell = v.style(if p.is_ogui {
+        let tabs_shell = v.style(if p.is_neon {
             ui.Style {
                 bg: .Some(p.surface_elevated)
                 border_w: 1.0
@@ -469,7 +470,7 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
         v.row("tabs_bar", ui.Box {
             w: .Fill
             h: .Fixed { pt: 44.0 }
-            gap: if p.is_ogui { 8.0 } else { 4.0 }
+            gap: if p.is_neon { 8.0 } else { 4.0 }
             align: .Center
             style: tabs_shell
         }) { mut v =>
@@ -482,8 +483,8 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
                 color: .Some(p.accent_dark)
                 font: font_centered(10.0, ui.FACE_BOLD)
             })
-            if p.is_ogui {
-                v.row("ogui_lb", ui.Box {
+            if p.is_neon {
+                v.row("neon_lb", ui.Box {
                     w: .Fixed { pt: 28.0 }
                     h: .Fixed { pt: 20.0 }
                     align: .Center
@@ -508,8 +509,8 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             draw_tab_pill(mut v, "tab_fav", fav_lbl, s.tab == .Favorites, p, .SelectTab { tab: .Favorites }) { mut v, ink =>
                 draw_icon_heart(mut v, "ic_tab_fav", 16.0, ink, s.tab == .Favorites)
             }
-            if p.is_ogui {
-                v.row("ogui_rb", ui.Box {
+            if p.is_neon {
+                v.row("neon_rb", ui.Box {
                     w: .Fixed { pt: 28.0 }
                     h: .Fixed { pt: 20.0 }
                     align: .Center
@@ -586,8 +587,8 @@ fn draw_tab_pill(
     move msg: Msg,
     draw_icon: |mut ui.View<Msg>, ui.Color| -> (),
 ) {
-    if p.is_ogui {
-        let ogui_st = v.style(focus_style(v, key, p, ui.Style {
+    if p.is_neon {
+        let neon_st = v.style(focus_style(v, key, p, ui.Style {
             bg: if active { .Some(ui.Color.with_alpha(p.pill_active, 0.55)) } else { .None }
             hover_bg: .Some(p.pill_hover)
             pressed_bg: .Some(p.pill_active)
@@ -616,7 +617,7 @@ fn draw_tab_pill(
             gap: 3.0
             align: .Center
             justify: .SpaceBetween
-            style: ogui_st
+            style: neon_st
         }) { mut v =>
             v.on_click(move msg)
             v.row("inner", ui.Box {
@@ -767,13 +768,13 @@ fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             vertical: false
             rim_alpha: 0.16
         })
-        border_w: if p.is_ogui { 1.75 } else { 1.25 }
-        border: .Some(ui.Color.with_alpha(p.accent, if p.is_ogui { 0.72 } else { 0.42 }))
-        radius: if p.is_ogui { 12.0 } else { radius(16.0, p) }
+        border_w: if p.is_neon { 1.75 } else { 1.25 }
+        border: .Some(ui.Color.with_alpha(p.accent, if p.is_neon { 0.72 } else { 0.42 }))
+        radius: if p.is_neon { 12.0 } else { radius(16.0, p) }
         pad: ui.Insets.xy(16.0, 12.0)
         shadow_blur: 18.0
         shadow_dy: 6.0
-        shadow_alpha: if p.is_ogui { 0.45 } else { 0.35 }
+        shadow_alpha: if p.is_neon { 0.45 } else { 0.35 }
     })
     let thumb_wrap = v.style(ui.Style {
         bg: .Some(p.surface)
@@ -852,7 +853,7 @@ fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
 
         // Steam Big Picture + Android pill CTAs
         v.row("hero_actions", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
-            let play_st = v.style(focus_style(v, "hero_play", p, if p.is_ogui {
+            let play_st = v.style(focus_style(v, "hero_play", p, if p.is_neon {
                 ui.Style {
                     gradient: .Some(ui.Gradient {
                         from: p.accent
@@ -967,21 +968,21 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
     let cover_norm = v.style(ui.Style {
         bg: .Some(p.surface_alt)
         border_w: 1.0
-        border: .Some(if p.is_ogui { ui.Color.with_alpha(p.border_subtle, 0.75) } else { ui.Color.from_rgb(0xB8CAE0u32, 0.22) })
+        border: .Some(if p.is_neon { ui.Color.with_alpha(p.border_subtle, 0.75) } else { ui.Color.from_rgb(0xB8CAE0u32, 0.22) })
         radius: radius(12.0, p)
-        shadow_blur: if p.is_ogui { 10.0 } else { 0.0 }
-        shadow_dy: if p.is_ogui { 4.0 } else { 0.0 }
-        shadow_alpha: if p.is_ogui { 0.45 } else { 0.0 }
+        shadow_blur: if p.is_neon { 10.0 } else { 0.0 }
+        shadow_dy: if p.is_neon { 4.0 } else { 0.0 }
+        shadow_alpha: if p.is_neon { 0.45 } else { 0.0 }
         clip_children: true
     })
     let cover_lit = v.style(ui.Style {
         bg: .Some(p.surface_alt)
-        border_w: if p.is_ogui { 2.0 } else { 1.4 }
-        border: .Some(ui.Color.with_alpha(p.neon_core, if p.is_ogui { 0.90 } else { 0.72 }))
+        border_w: if p.is_neon { 2.0 } else { 1.4 }
+        border: .Some(ui.Color.with_alpha(p.neon_core, if p.is_neon { 0.90 } else { 0.72 }))
         radius: radius(12.0, p)
-        shadow_blur: if p.is_ogui { 16.0 } else { 0.0 }
-        shadow_dy: if p.is_ogui { 6.0 } else { 0.0 }
-        shadow_alpha: if p.is_ogui { 0.58 } else { 0.0 }
+        shadow_blur: if p.is_neon { 16.0 } else { 0.0 }
+        shadow_dy: if p.is_neon { 6.0 } else { 0.0 }
+        shadow_alpha: if p.is_neon { 0.58 } else { 0.0 }
         clip_children: true
     })
     let cap_scrim = v.style(ui.Style {
@@ -1019,7 +1020,7 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
                 let is_selected = gidx == current_selected_game(s)
                 let wrap_st = v.style(ui.Style {
                     pad: ui.Insets.all(7.0)
-                    scale: if is_selected { if p.is_ogui { 1.03 } else { 1.015 } } else { 1.0 }
+                    scale: if is_selected { if p.is_neon { 1.03 } else { 1.015 } } else { 1.0 }
                 })
 
                 v.stack_ix(gidx, ui.Box {
@@ -1118,7 +1119,7 @@ fn draw_glyph_hint(
     p: Palette,
     move msg: Msg,
 ) {
-    let row_st = v.style(focus_style(v, key, p, if p.is_ogui {
+    let row_st = v.style(focus_style(v, key, p, if p.is_neon {
         ui.Style {
             bg: .Some(ui.Color.clear())
             hover_bg: .Some(p.pill_hover)
@@ -1139,7 +1140,7 @@ fn draw_glyph_hint(
             pad: ui.Insets { left: 5.0, top: 4.0, right: 11.0, bottom: 4.0, specified: true }
         }
     }))
-    let glyph_bg = if p.is_ogui {
+    let glyph_bg = if p.is_neon {
         if glyph == "A" { ui.Color.from_rgb(0x50FA7Bu32, 1.0) }
         else if glyph == "B" { ui.Color.from_rgb(0xFF5555u32, 1.0) }
         else if glyph == "X" { ui.Color.from_rgb(0x8BE9FDu32, 1.0) }
@@ -1156,7 +1157,7 @@ fn draw_glyph_hint(
         font: font_centered(10.5, ui.FACE_BOLD)
     })
     let lbl_st = v.style(ui.Style {
-        color: .Some(if p.is_ogui { p.text_primary } else { p.text_secondary })
+        color: .Some(if p.is_neon { p.text_primary } else { p.text_secondary })
         font: font_ui(11.5, ui.FACE_BOLD)
     })
 
@@ -1197,7 +1198,7 @@ fn draw_bottom_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     }
     let dot_st = v.style(ui.Style { bg: .Some(dot_col), corners: .Circle, radius: 4.0 })
 
-    let bar_st = if p.is_ogui {
+    let bar_st = if p.is_neon {
         v.style(ui.Style {
             bg: .Some(p.surface_elevated)
             border_w: 1.0
@@ -1214,7 +1215,7 @@ fn draw_bottom_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     }
     v.row("bottom_bar", ui.Box {
         w: .Fill
-        h: .Fixed { pt: if p.is_ogui { 44.0 } else { 38.0 } }
+        h: .Fixed { pt: if p.is_neon { 44.0 } else { 38.0 } }
         align: .Center
         justify: .SpaceBetween
         style: bar_st
@@ -1257,9 +1258,9 @@ fn draw_modal_frame(
     })
     let card_st = v.style(ui.Style {
         bg: .Some(p.surface_elevated)
-        border_w: if p.is_ogui { 2.0 } else { 1.5 }
-        border: .Some(if p.is_ogui { p.accent } else { p.border })
-        radius: if p.is_ogui { 12.0 } else { radius(20.0, p) }
+        border_w: if p.is_neon { 2.0 } else { 1.5 }
+        border: .Some(if p.is_neon { p.accent } else { p.border })
+        radius: if p.is_neon { 12.0 } else { radius(20.0, p) }
         pad: ui.Insets.all(22.0)
         shadow_blur: 28.0
         shadow_dy: 10.0
@@ -1292,7 +1293,7 @@ fn draw_modal_frame(
                 v.text("mt", title, title_st)
                 draw_pill_button(mut v, "m_close", "Close", false, false, p, .CloseOverlay)
             }
-            if p.is_ogui {
+            if p.is_neon {
                 let div_st = v.style(ui.Style {
                     gradient: .Some(ui.Gradient {
                         from: p.accent
@@ -1345,7 +1346,7 @@ fn draw_setting_row(
 
 fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     let sec_st = v.style(ui.Style {
-        color: .Some(if p.is_ogui { p.accent_secondary } else { p.accent })
+        color: .Some(if p.is_neon { p.accent_secondary } else { p.accent })
         font: font_ui(11.0, ui.FACE_BOLD)
     })
     let card_st = v.style(ui.Style {
@@ -1369,7 +1370,7 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
                     draw_pill_button(mut v, "th_classic", "Classic", s.settings.theme == .Classic, s.settings.theme == .Classic, p, .SetTheme { theme: .Classic })
                     draw_pill_button(mut v, "th_glass", "Liquid Glass", s.settings.theme == .Glass, s.settings.theme == .Glass, p, .SetTheme { theme: .Glass })
                     draw_pill_button(mut v, "th_mat", "Material You", s.settings.theme == .MaterialYou, s.settings.theme == .MaterialYou, p, .SetTheme { theme: .MaterialYou })
-                    draw_pill_button(mut v, "th_ogui", "OpenGamepadUI", s.settings.theme == .OpenGamepadUi, s.settings.theme == .OpenGamepadUi, p, .SetTheme { theme: .OpenGamepadUi })
+                    draw_pill_button(mut v, "th_neon", "Neon Theme", s.settings.theme == .Neon, s.settings.theme == .Neon, p, .SetTheme { theme: .Neon })
                 }
 
                 // Cloud Streaming
@@ -1618,10 +1619,10 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
         clip_children: true
     })
     let hud_bar_st = v.style(ui.Style {
-        bg: .Some(if p.is_ogui { ui.Color.with_alpha(p.surface_elevated, 0.92) } else { ui.Color.from_rgb(0x080E18u32, 0.86) })
-        border_w: if p.is_ogui { 1.5 } else { 1.0 }
-        border: .Some(ui.Color.with_alpha(p.accent, if p.is_ogui { 0.72 } else { 0.45 }))
-        radius: if p.is_ogui { 10.0 } else { 14.0 }
+        bg: .Some(if p.is_neon { ui.Color.with_alpha(p.surface_elevated, 0.92) } else { ui.Color.from_rgb(0x080E18u32, 0.86) })
+        border_w: if p.is_neon { 1.5 } else { 1.0 }
+        border: .Some(ui.Color.with_alpha(p.accent, if p.is_neon { 0.72 } else { 0.45 }))
+        radius: if p.is_neon { 10.0 } else { 14.0 }
         pad: ui.Insets.xy(14.0, 8.0)
     })
     let title_st = v.style(ui.Style {
@@ -1680,10 +1681,10 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
         // Layer 1: Connecting / Provisioning / Queue / Error Center Card (hidden once live video is playing)
         if stream_card_visible(s) {
             let card_st = v.style(ui.Style {
-                bg: .Some(if p.is_ogui { ui.Color.with_alpha(p.surface_elevated, 0.96) } else { ui.Color.from_rgb(0x0B1320u32, 0.94) })
-                border_w: if p.is_ogui { 2.0 } else { 1.5 }
+                bg: .Some(if p.is_neon { ui.Color.with_alpha(p.surface_elevated, 0.96) } else { ui.Color.from_rgb(0x0B1320u32, 0.94) })
+                border_w: if p.is_neon { 2.0 } else { 1.5 }
                 border: .Some(if s.stream_status == 5u64 { p.danger } else { p.accent })
-                radius: if p.is_ogui { 12.0 } else { 20.0 }
+                radius: if p.is_neon { 12.0 } else { 20.0 }
                 pad: ui.Insets.all(24.0)
                 shadow_blur: 28.0
                 shadow_dy: 10.0
@@ -1899,6 +1900,9 @@ pub fn draw_app(s: AppState, mut v: ui.View<Msg>) {
             draw_cover_grid(s, mut v, p, vw)
             draw_bottom_bar(s, mut v, p)
         }
+
+        // Layer 1.5: Seasonal animated sky (snow in December, falling & twinkling stars otherwise)
+        draw_seasonal_sky(mut v, vw, vh, p, s.is_december)
 
         // Layer 2: Active Modal Overlay
         match s.overlay {
@@ -2981,9 +2985,10 @@ pub fn main() -> u8 {
 
         // Optional CLI preview flags for automated visual verification
         let demo_theme = arg_value("--demo-theme")
+        state.is_december = NativeHost.is_december() != 0u64
         if demo_theme == "glass" { state.settings.theme = .Glass }
         else if demo_theme == "material" { state.settings.theme = .MaterialYou }
-        else if demo_theme == "opengamepadui" || demo_theme == "ogui" { state.settings.theme = .OpenGamepadUi }
+        else if demo_theme == "neon" || demo_theme == "opengamepadui" || demo_theme == "ogui" { state.settings.theme = .Neon }
         else if demo_theme == "classic" { state.settings.theme = .Classic }
 
         let demo_overlay = arg_value("--demo-overlay")
@@ -3186,14 +3191,15 @@ test "headless view draws all four themes and overlays cleanly" {
     v2.finish_build()
     assert(v2.node_count() > 30u64)
 
-    let ogui_cfg = AppSettings { theme: .OpenGamepadUi }
-    assert(parse_settings(serialize_settings(ogui_cfg)).theme == .OpenGamepadUi)
-    assert(theme_name(.OpenGamepadUi) == "OpenGamepadUI")
-    assert(palette_for(.OpenGamepadUi).is_ogui)
+    let neon_cfg = AppSettings { theme: .Neon }
+    assert(parse_settings(serialize_settings(neon_cfg)).theme == .Neon)
+    assert(parse_settings("theme=opengamepadui").theme == .Neon)
+    assert(theme_name(.Neon) == "Neon Theme")
+    assert(palette_for(.Neon).is_neon)
 
-    let dirty = reduce_pure(mut s, .SetTheme { theme: .OpenGamepadUi })
+    let dirty = reduce_pure(mut s, .SetTheme { theme: .Neon })
     assert(dirty)
-    assert(s.settings.theme == .OpenGamepadUi)
+    assert(s.settings.theme == .Neon)
 
     s.overlay = .None
     let v3 = ui.View.new<Msg>(256u64, 1280.0, 760.0)

@@ -40,6 +40,7 @@ pub extern service NativeHost {
     fn copy_clipboard(text: [u8]) -> u64 = "oxc_copy_clipboard";
     fn load_image_rgba(path: [u8], mut dst: [u8], target_w: u64, target_h: u64) -> u64 = "oxc_load_image_rgba";
     fn set_preferred_region(reg: [u8]) -> u64 = "oxc_set_preferred_region";
+    fn is_december() -> u64 = "oxc_is_december";
 
     fn catalog_start(market: [u8], lang: [u8]) -> u64 = "oxc_catalog_start";
     fn catalog_status() -> u64 = "oxc_catalog_status";

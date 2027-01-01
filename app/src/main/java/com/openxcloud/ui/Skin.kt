@@ -127,7 +127,7 @@ object Skin {
 
     val glass: Boolean get() = theme == AppTheme.GLASS
     val materialYou: Boolean get() = theme == AppTheme.MATERIAL_YOU
-    val openGamepadUi: Boolean get() = theme == AppTheme.OPEN_GAMEPAD_UI
+    val neon: Boolean get() = theme == AppTheme.NEON
 
     fun apply(theme: AppTheme, context: Context? = null) {
         this.theme = theme
@@ -138,14 +138,14 @@ object Skin {
         AppTheme.CLASSIC -> Color.parseColor(hex)
         AppTheme.GLASS -> Color.parseColor(films[hex.uppercase()] ?: hex)
         AppTheme.MATERIAL_YOU -> materialColor(hex)
-        AppTheme.OPEN_GAMEPAD_UI -> Color.parseColor(openGamepadUiColors[hex.uppercase()] ?: hex)
+        AppTheme.NEON -> Color.parseColor(neonColors[hex.uppercase()] ?: hex)
     }
 
     /** Corner radius adjustments per theme, in dp. */
     fun corner(radiusDp: Int): Int = when (theme) {
         AppTheme.GLASS -> radiusDp + 6
         AppTheme.MATERIAL_YOU -> radiusDp + 8
-        AppTheme.OPEN_GAMEPAD_UI -> radiusDp.coerceAtMost(12)
+        AppTheme.NEON -> radiusDp.coerceAtMost(12)
         AppTheme.CLASSIC -> radiusDp
     }
 
@@ -283,9 +283,9 @@ object Skin {
         "#8804070C" to "#88050A14",
     )
 
-    // OpenGamepadUI Card UI (Dracula slate): #15161B canvas, #1B1D25 inner cards, #282A36 floating
+    // Neon Theme (Dracula console slate): #15161B canvas, #1B1D25 inner cards, #282A36 floating
     // docks and modals, #44475A active fills, #BD93F9 primary purple, #FF79C6 pink highlights.
-    private val openGamepadUiColors: Map<String, String> = mapOf(
+    private val neonColors: Map<String, String> = mapOf(
         "#070B14" to "#15161B",
         "#080A16" to "#131419",
         "#0B1024" to "#181A22",

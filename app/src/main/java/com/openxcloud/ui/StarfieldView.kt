@@ -47,7 +47,7 @@ class StarfieldView @JvmOverloads constructor(
     /** Ambient colour fields under the canvas for Liquid Glass and OpenGamepadUI. */
     private fun buildGlows(w: Int, h: Int) {
         glows.clear()
-        if ((!Skin.glass && !Skin.openGamepadUi) || w <= 0 || h <= 0) return
+        if ((!Skin.glass && !Skin.neon) || w <= 0 || h <= 0) return
         fun add(cx: Float, cy: Float, radius: Float, colour: Int) {
             glows.add(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -60,7 +60,7 @@ class StarfieldView @JvmOverloads constructor(
                 },
             )
         }
-        if (Skin.openGamepadUi) {
+        if (Skin.neon) {
             add(w * 0.12f, h * 0.10f, w * 0.72f, Color.argb(24, 189, 147, 249))
             add(w * 0.88f, h * 0.86f, w * 0.74f, Color.argb(18, 255, 121, 198))
             return
@@ -72,7 +72,7 @@ class StarfieldView @JvmOverloads constructor(
 
     private fun buildStars(w: Int, h: Int) {
         stars.clear()
-        if (Skin.openGamepadUi) {
+        if (Skin.neon) {
             built = true
             return
         }

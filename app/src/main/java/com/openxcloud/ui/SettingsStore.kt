@@ -18,8 +18,8 @@ enum class AppTheme(val key: String, val labelKey: String) {
     GLASS("glass", "theme.glass"),
     /** Tonal surfaces and accents taken from the device wallpaper on Android 12+. */
     MATERIAL_YOU("material-you", "theme.materialYou"),
-    /** Console-first Dracula slate palette with purple/pink highlights inspired by OpenGamepadUI. */
-    OPEN_GAMEPAD_UI("open-gamepad-ui", "theme.openGamepadUi"),
+    /** Console-first Dracula slate palette with purple/pink neon highlights. */
+    NEON("neon", "theme.neon"),
 }
 
 /**
@@ -115,7 +115,11 @@ class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("openxcloud_settings", Context.MODE_PRIVATE)
 
     var theme: AppTheme
-        get() = AppTheme.entries.firstOrNull { it.key == prefs.getString("theme", null) } ?: AppTheme.CLASSIC
+        get() {
+            val saved = prefs.getString("theme", null)
+            if (saved == "open-gamepad-ui") return AppTheme.NEON
+            return AppTheme.entries.firstOrNull { it.key == saved } ?: AppTheme.CLASSIC
+        }
         set(value) = prefs.edit().putString("theme", value.key).apply()
 
     var quality: StreamQuality

@@ -481,7 +481,7 @@ class MainActivity : AppCompatActivity() {
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            if (Skin.openGamepadUi) {
+            if (Skin.neon) {
                 background = cardBackground(focused = false, fill = "#121A2B", strokeColor = "#1B2431", radiusDp = 12)
                 elevation = dp(6).toFloat()
                 setPadding(dp(14), dp(8), dp(10), dp(8))
@@ -553,6 +553,15 @@ class MainActivity : AppCompatActivity() {
             )
             root.addView(
                 SantaView(this),
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        } else {
+            // Outside December, gentle falling and twinkling stars drift across the shell.
+            root.addView(
+                FallingStarsView(this),
                 FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -673,7 +682,7 @@ class MainActivity : AppCompatActivity() {
             val tint = Skin.color(if (active || focused) "#FFFFFF" else "#8C97AC")
             view.setTextColor(tint)
             view.compoundDrawableTintList = ColorStateList.valueOf(tint)
-            view.background = if (Skin.openGamepadUi) {
+            view.background = if (Skin.neon) {
                 val r = dp(10).toFloat()
                 when {
                     active -> {
@@ -746,7 +755,7 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(Skin.color("#08120A"))
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        val glyphFill = if (Skin.openGamepadUi) {
+                        val glyphFill = if (Skin.neon) {
                             when (glyph) {
                                 "A" -> Color.parseColor("#50FA7B")
                                 "B" -> Color.parseColor("#FF5555")
