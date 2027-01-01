@@ -48,6 +48,8 @@ import com.openxcloud.api.AppRelease
 import com.openxcloud.api.CloudTitle
 import com.openxcloud.api.UpdateClient
 import com.openxcloud.api.XCloudApiClient
+import com.openxcloud.api.localizedChangelog
+import com.openxcloud.api.parseChangelogs
 import com.openxcloud.api.sameVersion
 import com.openxcloud.auth.AuthRepository
 import com.openxcloud.auth.DeviceCodeResponse
@@ -1191,44 +1193,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var pendingUpdateLine: String? = null
-    private var latestChangelogLine: String? = null
-    private var latestChangelogLoaded = false
+    private var latestReleaseTag: String? = null
+    private var latestReleaseFallback: String? = null
+    private var releaseChangelogs: Map<String, Map<String, String>> = emptyMap()
+    private var changelogCacheLoaded = false
 
-    /** The latest released version and its changelog, flattened to one ticker line. */
-    private fun latestReleaseLine(releases: List<AppRelease>): String? {
+    /** Picks the release whose changelog the ticker should walk, following the installed channel. */
+    private fun latestReleaseForTicker(releases: List<AppRelease>): AppRelease? {
         val comparator = Comparator<AppRelease> { left, right ->
             com.openxcloud.api.compareVersions(left.version, right.version)
         }
-        val latest = releases.filterNot { it.prerelease }.maxWithOrNull(comparator)
+        val installed = runCatching { AppUpdater.installedVersion(this) }.getOrDefault("")
+        val installedBeta = installed.contains('-')
+        val sameChannel = releases.filter { it.prerelease == installedBeta }.maxWithOrNull(comparator)
+        return sameChannel
+            ?: releases.filterNot { it.prerelease }.maxWithOrNull(comparator)
             ?: releases.maxWithOrNull(comparator)
-            ?: return null
-        val body = latest.changelog.takeIf { it.isNotBlank() }
-            ?: latest.notes.takeIf { it.isNotBlank() }
-            ?: return latest.tag
-        return latest.tag + " • " + body
     }
 
-    private fun applyLatestChangelog(releases: List<AppRelease>) {
-        val line = latestReleaseLine(releases) ?: return
-        latestChangelogLine = line
-        latestChangelogLoaded = true
+    private fun applyLatestRelease(releases: List<AppRelease>) {
+        val latest = latestReleaseForTicker(releases) ?: return
+        latestReleaseTag = latest.tag
+        latestReleaseFallback = latest.changelog.takeIf { it.isNotBlank() }
+            ?: latest.notes.takeIf { it.isNotBlank() }
+        changelogCacheLoaded = true
         getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
             .edit()
-            .putString("latest_release_changelog", line)
+            .putString("latest_release_tag", latestReleaseTag)
+            .putString("latest_release_fallback", latestReleaseFallback.orEmpty())
             .apply()
+    }
+
+    private fun applyChangelogs(raw: String) {
+        val parsed = parseChangelogs(raw)
+        if (parsed.isEmpty()) return
+        releaseChangelogs = parsed
+        changelogCacheLoaded = true
+        getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
+            .edit()
+            .putString("release_changelogs_json", raw)
+            .apply()
+    }
+
+    private fun currentChangelogLine(): String? {
+        val tag = latestReleaseTag?.takeIf { it.isNotBlank() } ?: return null
+        val localized = localizedChangelog(tag, settings.language.tag, releaseChangelogs)
+        val body = localized?.takeIf { it.isNotBlank() }
+            ?: latestReleaseFallback?.takeIf { it.isNotBlank() }
+            ?: return tag
+        return tag + " • " + body
     }
 
     /** The latest changelog, the standing line, plus the update alert when there is one to show. */
     private fun refreshTicker() {
         if (!::ticker.isInitialized) return
-        if (!latestChangelogLoaded) {
-            latestChangelogLoaded = true
-            latestChangelogLine = getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
-                .getString("latest_release_changelog", null)
-                ?.takeIf { it.isNotBlank() }
+        if (!changelogCacheLoaded) {
+            changelogCacheLoaded = true
+            val prefs = getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
+            latestReleaseTag = prefs.getString("latest_release_tag", null)?.takeIf { it.isNotBlank() }
+            latestReleaseFallback = prefs.getString("latest_release_fallback", null)?.takeIf { it.isNotBlank() }
+            val raw = prefs.getString("release_changelogs_json", null)
+            if (!raw.isNullOrBlank()) releaseChangelogs = parseChangelogs(raw)
         }
         val lines = mutableListOf<String>()
-        latestChangelogLine?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+        currentChangelogLine()?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
         lines.add(t("home.ticker"))
         pendingUpdateLine?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
         ticker.setLines(lines)
@@ -1245,7 +1273,9 @@ class MainActivity : AppCompatActivity() {
             val result = runCatching { updateClient.releases() }
             result.onSuccess { releases ->
                 updateReleases = releases
-                applyLatestChangelog(releases)
+                applyLatestRelease(releases)
+                val rawChangelogs = runCatching { updateClient.changelogsJson() }.getOrNull()
+                if (!rawChangelogs.isNullOrBlank()) applyChangelogs(rawChangelogs)
                 val installed = AppUpdater.installedVersion(this@MainActivity)
                 val newer = releases
                     .filter { com.openxcloud.api.isNewer(it.version, installed) }
@@ -1280,7 +1310,9 @@ class MainActivity : AppCompatActivity() {
             updateLoading = false
             result.onSuccess { releases ->
                 updateReleases = releases
-                applyLatestChangelog(releases)
+                applyLatestRelease(releases)
+                val rawChangelogs = runCatching { updateClient.changelogsJson() }.getOrNull()
+                if (!rawChangelogs.isNullOrBlank()) applyChangelogs(rawChangelogs)
                 refreshTicker()
                 updateStatus = if (releases.isEmpty()) t("update.empty") else ""
                 Diagnostics.event("update check ok releases=" + releases.size)

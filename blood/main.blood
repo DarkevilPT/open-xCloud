@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.28"
+pub const APP_VERSION: str = "0.15.29-beta.1"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -3080,7 +3080,7 @@ pub fn main() -> u8 {
         }
 
         init_assets(mut sh, mut state)
-        let _ = NativeHost.update_check(0u64)
+        let _ = NativeHost.update_check(if state.settings.channel == .Beta { 1u64 } else { 0u64 })
         let _ = NativeHost.gamepad_start(state.host_handle)
         let demo_preset = arg_value("--demo-pad-preset")
         if demo_preset == "compact" { state.settings.pad_preset = .Compact }

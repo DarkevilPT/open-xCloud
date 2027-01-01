@@ -266,6 +266,50 @@ class UpdateTest {
     }
 
     @Test
+    fun changelogsParseAndPickTheAppLanguageWithFallbacks() {
+        val json = """
+            {
+              "v0.15.29-beta.1": {
+                "en": "Ticker scrolls the changelog.",
+                "pt-BR": "A linha do ticker rola o changelog.",
+                "es-ES": "La línea del ticker muestra el changelog."
+              },
+              "v0.15.28": { "en": "Neon Theme." }
+            }
+        """.trimIndent()
+
+        val changelogs = parseChangelogs(json)
+
+        assertEquals("A linha do ticker rola o changelog.", localizedChangelog("v0.15.29-beta.1", "pt-BR", changelogs))
+        assertEquals("A linha do ticker rola o changelog.", localizedChangelog("0.15.29-beta.1", "pt-PT", changelogs))
+        assertEquals("La línea del ticker muestra el changelog.", localizedChangelog("v0.15.29-beta.1", "es-MX", changelogs))
+        assertEquals("Ticker scrolls the changelog.", localizedChangelog("v0.15.29-beta.1", "ja", changelogs))
+        assertNull(localizedChangelog("v0.15.27", "pt-BR", changelogs))
+        assertTrue(parseChangelogs("not json").isEmpty())
+    }
+
+    @Test
+    fun changelogsFetchHandlesMissingFileAndParsesPublishedTranslations() = runBlocking {
+        fun clientReturning(code: Int, body: String): OkHttpClient =
+            OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(code).message(if (code == 200) "OK" else "Not Found")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build()
+
+        assertNull(UpdateClient(clientReturning(404, "")).changelogsJson())
+
+        val json = """{"v0.15.29-beta.1":{"pt-BR":"A linha do ticker rola o changelog."}}"""
+        val raw = UpdateClient(clientReturning(200, json)).changelogsJson()
+        assertEquals(
+            "A linha do ticker rola o changelog.",
+            localizedChangelog("v0.15.29-beta.1", "pt-BR", parseChangelogs(raw.orEmpty())),
+        )
+    }
+
+    @Test
     fun sha256SidecarParserAcceptsStandardChecksumFilesAndRejectsInvalidValues() {
         val digest = "a".repeat(64)
         assertEquals(digest, parseSha256("$digest  open-xCloud.apk"))

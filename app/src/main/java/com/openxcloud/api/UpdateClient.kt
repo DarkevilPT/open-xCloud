@@ -4,6 +4,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.w3c.dom.Element
 import org.xml.sax.InputSource
 import java.io.StringReader
@@ -55,6 +56,19 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
             latestAvailable(candidates.filterNot { it.prerelease }),
             latestAvailable(candidates.filter { it.prerelease }),
         )
+    }
+
+    /** Raw localized ticker changelogs JSON, or null when the file cannot be fetched. */
+    suspend fun changelogsJson(): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(CHANGELOGS_URL)
+            .header("Accept", "application/json")
+            .header("User-Agent", "open-xCloud-Android")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            response.body?.string()?.takeIf { it.isNotBlank() }
+        }
     }
 
     /** The newest released build the tag says is stable. */
@@ -118,6 +132,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
 
     private companion object {
         const val RELEASES_FEED_URL = "https://github.com/DarkevilPT/open-xCloud/releases.atom"
+        const val CHANGELOGS_URL = "https://raw.githubusercontent.com/DarkevilPT/open-xCloud/main/changelogs.json"
         const val MAX_RELEASE_CANDIDATES = 5
     }
 }
@@ -236,6 +251,52 @@ private fun decodeHtmlEntities(input: String): String {
     }
     return text.replace("&amp;", "&")
 }
+
+/** Parses localized ticker changelogs: release tag -> language tag -> single-line text. */
+internal fun parseChangelogs(json: String): Map<String, Map<String, String>> {
+    if (json.isBlank()) return emptyMap()
+    val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyMap()
+    val result = linkedMapOf<String, Map<String, String>>()
+    val tags = root.keys()
+    while (tags.hasNext()) {
+        val tag = tags.next()
+        val entry = root.optJSONObject(tag) ?: continue
+        val lines = linkedMapOf<String, String>()
+        val languages = entry.keys()
+        while (languages.hasNext()) {
+            val language = languages.next()
+            val line = entry.optString(language, "").trim()
+            if (line.isNotEmpty()) lines[language] = line
+        }
+        if (lines.isNotEmpty()) result[tag] = lines
+    }
+    return result
+}
+
+/** Picks the changelog for [tag] in [languageTag], falling back to its base language and English. */
+internal fun localizedChangelog(
+    tag: String,
+    languageTag: String,
+    changelogs: Map<String, Map<String, String>>,
+): String? {
+    if (changelogs.isEmpty()) return null
+    val wanted = normalizeReleaseTag(tag)
+    val entry = changelogs[tag]
+        ?: changelogs.entries.firstOrNull {
+            normalizeReleaseTag(it.key).equals(wanted, ignoreCase = true)
+        }?.value
+        ?: return null
+    entry[languageTag]?.takeIf { it.isNotBlank() }?.let { return it }
+    val base = languageTag.substringBefore('-').substringBefore('_').lowercase()
+    entry[base]?.takeIf { it.isNotBlank() }?.let { return it }
+    entry.entries.firstOrNull { (key, value) ->
+        value.isNotBlank() && key.substringBefore('-').substringBefore('_').lowercase() == base
+    }?.let { return it.value }
+    return entry["en"]?.takeIf { it.isNotBlank() }
+}
+
+private fun normalizeReleaseTag(tag: String): String =
+    tag.trim().removePrefix("v").removePrefix("V")
 
 internal fun parseSha256(content: String): String? {
     val hash = content.trim().split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
