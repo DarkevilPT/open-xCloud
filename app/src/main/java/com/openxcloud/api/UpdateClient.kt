@@ -25,6 +25,7 @@ data class AppRelease(
     val apkSize: Long,
     val prerelease: Boolean,
     val sha256: String? = null,
+    val changelog: String = "",
 )
 
 internal data class ReleaseCandidate(
@@ -32,6 +33,7 @@ internal data class ReleaseCandidate(
     val version: String,
     val title: String,
     val prerelease: Boolean,
+    val changelog: String = "",
 )
 
 class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
@@ -81,6 +83,7 @@ class UpdateClient(private val client: OkHttpClient = OkHttpClient()) {
                 apkSize = size,
                 prerelease = candidate.prerelease,
                 sha256 = digest,
+                changelog = candidate.changelog,
             )
         }
         return null
@@ -154,11 +157,14 @@ internal fun parseReleaseFeed(xml: String): List<ReleaseCandidate> {
         val version = tag.removePrefix("v")
         val title = entry.getElementsByTagNameNS(ATOM_NAMESPACE, "title")
             .item(0)?.textContent.orEmpty().trim()
+        val content = entry.getElementsByTagNameNS(ATOM_NAMESPACE, "content")
+            .item(0)?.textContent.orEmpty()
         ReleaseCandidate(
             tag = tag,
             version = version,
             title = title,
             prerelease = '-' in version,
+            changelog = cleanReleaseChangelog(content),
         )
     }
 }
@@ -175,6 +181,61 @@ internal fun apkAssetPriority(name: String, version: String, prerelease: Boolean
 internal fun releaseAssetUrl(tag: String, assetName: String): String =
     "https://github.com/DarkevilPT/open-xCloud/releases/download/" +
         "${encodePathSegment(tag)}/${encodePathSegment(assetName)}"
+
+/**
+ * Flattens a GitHub release body (HTML from the Atom feed or Markdown from the REST API) into a
+ * single ticker line: headings and bullets joined by " • ", inline markup and entities removed,
+ * and the trailing Install section dropped.
+ */
+internal fun cleanReleaseChangelog(body: String, maxChars: Int = 360): String {
+    if (body.isBlank()) return ""
+    var text = body
+    Regex("(?is)<h[1-6][^>]*>[^<]*install[^<]*</h[1-6]>").find(text)?.let {
+        text = text.substring(0, it.range.first)
+    }
+    Regex("(?im)^\\s*#{1,6}\\s*[^\\n]*install[^\\n]*$").find(text)?.let {
+        text = text.substring(0, it.range.first)
+    }
+    text = Regex("\\[([^\\]]+)\\]\\([^)]*\\)").replace(text) { it.groupValues[1] }
+    text = text
+        .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s+"), " • ")
+        .replace(Regex("(?m)^\\s*[-*+]\\s+"), " • ")
+        .replace(Regex("(?i)</(?:li|p|h[1-6]|div|tr)>|<br\\s*/?>"), " • ")
+        .replace(Regex("<[^>]*>"), " ")
+        .replace("**", "")
+        .replace("__", "")
+        .replace("`", "")
+    text = decodeHtmlEntities(text)
+    text = text.replace(Regex("\\s+"), " ").trim()
+    text = text.replace(Regex("(?:•\\s*)+"), "• ").trim(' ', '•')
+    if (text.length <= maxChars) return text
+    var cut = text.take(maxChars)
+    val space = cut.lastIndexOf(' ')
+    if (space > maxChars / 2) cut = cut.substring(0, space)
+    return cut.trimEnd(' ', '•', ',', ';', ':') + "…"
+}
+
+private fun decodeHtmlEntities(input: String): String {
+    var text = input
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#39;", "'")
+        .replace("&mdash;", "—")
+        .replace("&ndash;", "–")
+        .replace("&hellip;", "…")
+    text = Regex("&#(\\d+);").replace(text) { match ->
+        match.groupValues[1].toIntOrNull()?.takeIf { it in 1..0x10FFFF }
+            ?.let { String(Character.toChars(it)) } ?: match.value
+    }
+    text = Regex("&#x([0-9a-fA-F]+);").replace(text) { match ->
+        match.groupValues[1].toIntOrNull(16)?.takeIf { it in 1..0x10FFFF }
+            ?.let { String(Character.toChars(it)) } ?: match.value
+    }
+    return text.replace("&amp;", "&")
+}
 
 internal fun parseSha256(content: String): String? {
     val hash = content.trim().split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()

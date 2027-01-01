@@ -374,6 +374,7 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
+        refreshTicker()
 
         // ---- search row (hidden until asked for)
         searchRow = LinearLayout(this).apply {
@@ -1190,13 +1191,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var pendingUpdateLine: String? = null
+    private var latestChangelogLine: String? = null
+    private var latestChangelogLoaded = false
 
-    /** The standing line, plus the update alert when there is one to show. */
+    /** The latest released version and its changelog, flattened to one ticker line. */
+    private fun latestReleaseLine(releases: List<AppRelease>): String? {
+        val comparator = Comparator<AppRelease> { left, right ->
+            com.openxcloud.api.compareVersions(left.version, right.version)
+        }
+        val latest = releases.filterNot { it.prerelease }.maxWithOrNull(comparator)
+            ?: releases.maxWithOrNull(comparator)
+            ?: return null
+        val body = latest.changelog.takeIf { it.isNotBlank() }
+            ?: latest.notes.takeIf { it.isNotBlank() }
+            ?: return latest.tag
+        return latest.tag + " • " + body
+    }
+
+    private fun applyLatestChangelog(releases: List<AppRelease>) {
+        val line = latestReleaseLine(releases) ?: return
+        latestChangelogLine = line
+        latestChangelogLoaded = true
+        getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
+            .edit()
+            .putString("latest_release_changelog", line)
+            .apply()
+    }
+
+    /** The latest changelog, the standing line, plus the update alert when there is one to show. */
     private fun refreshTicker() {
         if (!::ticker.isInitialized) return
-        val alert = pendingUpdateLine
-        if (alert.isNullOrBlank()) ticker.setLines(listOf(t("home.ticker")))
-        else ticker.setLines(listOf(t("home.ticker"), alert))
+        if (!latestChangelogLoaded) {
+            latestChangelogLoaded = true
+            latestChangelogLine = getSharedPreferences("openxcloud_settings", MODE_PRIVATE)
+                .getString("latest_release_changelog", null)
+                ?.takeIf { it.isNotBlank() }
+        }
+        val lines = mutableListOf<String>()
+        latestChangelogLine?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+        lines.add(t("home.ticker"))
+        pendingUpdateLine?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+        ticker.setLines(lines)
     }
 
     /**
@@ -1210,6 +1245,7 @@ class MainActivity : AppCompatActivity() {
             val result = runCatching { updateClient.releases() }
             result.onSuccess { releases ->
                 updateReleases = releases
+                applyLatestChangelog(releases)
                 val installed = AppUpdater.installedVersion(this@MainActivity)
                 val newer = releases
                     .filter { com.openxcloud.api.isNewer(it.version, installed) }
@@ -1228,7 +1264,8 @@ class MainActivity : AppCompatActivity() {
                         t("update.ticker").replace("%s", newer.tag)
                     }
                 }
-                refreshTicker()            }
+                refreshTicker()
+            }
         }
     }
 
@@ -1243,6 +1280,7 @@ class MainActivity : AppCompatActivity() {
             updateLoading = false
             result.onSuccess { releases ->
                 updateReleases = releases
+                applyLatestChangelog(releases)
                 refreshTicker()
                 updateStatus = if (releases.isEmpty()) t("update.empty") else ""
                 Diagnostics.event("update check ok releases=" + releases.size)

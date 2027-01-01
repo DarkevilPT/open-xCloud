@@ -3720,6 +3720,168 @@ static int g_upd_status = 0; /* 0=idle, 1=checking, 2=done, 3=error */
 static bool g_upd_beta = true;
 static char g_upd_tag[64] = "";
 static char g_upd_url[256] = "https://github.com/DarkevilPT/open-xCloud/releases";
+static char g_upd_changelog[384] = "";
+
+static bool oxc_upd_ci_contains(const char *hay, const char *needle) {
+    if (!needle || !*needle) return true;
+    size_t nl = strlen(needle);
+    for (const char *p = hay; *p; ++p) {
+        size_t i = 0;
+        while (i < nl && p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return true;
+    }
+    return false;
+}
+
+static size_t oxc_upd_utf8_floor(const char *s, size_t len) {
+    while (len > 0 && ((unsigned char)s[len] & 0xC0) == 0x80) len--;
+    return len;
+}
+
+static bool oxc_upd_is_emoji(unsigned cp) {
+    if (cp == 0xFE0F || cp == 0x200D || cp == 0x20E3) return true;
+    if (cp >= 0x1F000 && cp <= 0x1FAFF) return true;
+    if (cp >= 0x2600 && cp <= 0x27BF) return true;
+    if (cp >= 0xE0020 && cp <= 0xE007F) return true;
+    return false;
+}
+
+/* Flattens a GitHub release body into one ticker line: headings and bullets joined by " • ",
+ * inline markup removed, and the trailing Install section dropped. */
+static void oxc_md_to_ticker(const char *md, char *out, size_t cap) {
+    if (!out || cap == 0) return;
+    out[0] = '\0';
+    if (!md || !*md) return;
+    size_t limit = cap > 4 ? cap - 4 : 0;
+    size_t used = 0;
+    bool truncated = false;
+    const char *p = md;
+    while (*p) {
+        const char *nl = strchr(p, '\n');
+        const char *line_end = nl ? nl : p + strlen(p);
+        const char *a = p;
+        const char *b = line_end;
+        while (a < b && (*a == ' ' || *a == '\t' || *a == '\r')) a++;
+        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        if (a < b) {
+            char line[1024];
+            size_t ll = (size_t)(b - a);
+            if (ll >= sizeof(line)) ll = oxc_upd_utf8_floor(a, sizeof(line) - 1);
+            memcpy(line, a, ll);
+            line[ll] = '\0';
+            bool heading = line[0] == '#';
+            if (heading && oxc_upd_ci_contains(line, "install")) break;
+            char *q = line;
+            if (heading) {
+                while (*q == '#') q++;
+                while (*q == ' ' || *q == '\t') q++;
+            } else if ((q[0] == '-' || q[0] == '*' || q[0] == '+') && (q[1] == ' ' || q[1] == '\t')) {
+                q += 2;
+                while (*q == ' ' || *q == '\t') q++;
+            }
+            char clean[1024];
+            size_t cl = 0;
+            size_t ci = 0;
+            for (; q[ci] && cl + 1 < sizeof(clean); ) {
+                char c = q[ci];
+                if (c == '*' && q[ci + 1] == '*') { ci += 2; continue; }
+                if (c == '_' && q[ci + 1] == '_') { ci += 2; continue; }
+                if (c == '`') { ci++; continue; }
+                if (c == '[') {
+                    const char *close = strchr(q + ci + 1, ']');
+                    if (close && close[1] == '(') {
+                        const char *paren = strchr(close + 1, ')');
+                        if (paren) {
+                            size_t tlen = (size_t)(close - (q + ci + 1));
+                            if (cl + tlen < sizeof(clean)) {
+                                memcpy(clean + cl, q + ci + 1, tlen);
+                                cl += tlen;
+                            }
+                            ci = (size_t)(paren - q) + 1;
+                            continue;
+                        }
+                    }
+                }
+                unsigned char uc = (unsigned char)c;
+                if (uc >= 0x80) {
+                    size_t seq = 1;
+                    unsigned cp = uc;
+                    if ((uc & 0xE0) == 0xC0 && q[ci + 1]) {
+                        seq = 2;
+                        cp = ((unsigned)(uc & 0x1F) << 6) | ((unsigned char)q[ci + 1] & 0x3F);
+                    } else if ((uc & 0xF0) == 0xE0 && q[ci + 1] && q[ci + 2]) {
+                        seq = 3;
+                        cp = ((unsigned)(uc & 0x0F) << 12) | (((unsigned char)q[ci + 1] & 0x3F) << 6) |
+                             ((unsigned char)q[ci + 2] & 0x3F);
+                    } else if ((uc & 0xF8) == 0xF0 && q[ci + 1] && q[ci + 2] && q[ci + 3]) {
+                        seq = 4;
+                        cp = ((unsigned)(uc & 0x07) << 18) | (((unsigned char)q[ci + 1] & 0x3F) << 12) |
+                             (((unsigned char)q[ci + 2] & 0x3F) << 6) | ((unsigned char)q[ci + 3] & 0x3F);
+                    }
+                    if (oxc_upd_is_emoji(cp)) { ci += seq; continue; }
+                    if (cl + seq < sizeof(clean)) {
+                        memcpy(clean + cl, q + ci, seq);
+                        cl += seq;
+                    }
+                    ci += seq;
+                    continue;
+                }
+                clean[cl++] = c;
+                ci++;
+            }
+            if (q[ci] != '\0' && cl > 0) cl = oxc_upd_utf8_floor(clean, cl);
+            while (cl > 0 && (clean[cl - 1] == ' ' || clean[cl - 1] == '\t')) clean[--cl] = '\0';
+            clean[cl] = '\0';
+            char *cs = clean;
+            while (*cs == ' ' || *cs == '\t') cs++;
+            size_t csl = strlen(cs);
+            if (csl > 0) {
+                if (cs != clean) memmove(clean, cs, csl + 1);
+                cl = csl;
+            } else {
+                cl = 0;
+            }
+            if (cl > 0) {
+                const char *sep = used > 0 ? " \xE2\x80\xA2 " : "";
+                size_t seplen = strlen(sep);
+                if (used + seplen + cl > limit) {
+                    size_t avail = limit > used ? limit - used : 0;
+                    if (avail > seplen) {
+                        memcpy(out + used, sep, seplen);
+                        used += seplen;
+                        size_t take = limit - used;
+                        if (take > cl) take = cl;
+                        memcpy(out + used, clean, take);
+                        used += take;
+                    } else if (avail > 0) {
+                        memcpy(out + used, clean, avail);
+                        used += avail;
+                    }
+                    out[used] = '\0';
+                    truncated = true;
+                    break;
+                }
+                memcpy(out + used, sep, seplen);
+                used += seplen;
+                memcpy(out + used, clean, cl);
+                used += cl;
+                out[used] = '\0';
+            }
+        }
+        if (!nl) break;
+        p = nl + 1;
+    }
+    if (truncated) {
+        used = oxc_upd_utf8_floor(out, used);
+        if (used + 3 < cap) {
+            memcpy(out + used, "\xE2\x80\xA6", 3);
+            out[used + 3] = '\0';
+        } else {
+            out[used] = '\0';
+        }
+    }
+}
 
 static void *oxc_update_worker(void *arg) {
     (void)arg;
@@ -3741,21 +3903,30 @@ static void *oxc_update_worker(void *arg) {
 
     char tag[64] = "";
     char html_url[256] = "https://github.com/DarkevilPT/open-xCloud/releases";
+    char *raw_body = (char *)calloc(1, 16384);
+    char *changelog = (char *)calloc(1, sizeof(g_upd_changelog));
     const char *s = (const char *)resp.data;
     const char *e = s + resp.len;
     oxc_json_find_string_in_span(s, e, "tag_name", tag, sizeof(tag));
     oxc_json_find_string_in_span(s, e, "html_url", html_url, sizeof(html_url));
+    if (raw_body && changelog &&
+        oxc_json_find_string_in_span(s, e, "body", raw_body, 16384)) {
+        oxc_md_to_ticker(raw_body, changelog, sizeof(g_upd_changelog));
+    }
     free(resp.data);
 
     pthread_mutex_lock(&g_upd_mu);
     if (tag[0]) {
         snprintf(g_upd_tag, sizeof(g_upd_tag), "%s", tag);
         snprintf(g_upd_url, sizeof(g_upd_url), "%s", html_url);
+        snprintf(g_upd_changelog, sizeof(g_upd_changelog), "%s", changelog ? changelog : "");
         g_upd_status = 2;
     } else {
         g_upd_status = 3;
     }
     pthread_mutex_unlock(&g_upd_mu);
+    free(raw_body);
+    free(changelog);
     return NULL;
 }
 
@@ -3793,6 +3964,7 @@ uint64_t oxc_update_get_field(uint64_t field, uint8_t *out, uint64_t cap) {
     switch (field) {
         case 0: src = g_upd_tag; break;
         case 1: src = g_upd_url; break;
+        case 2: src = g_upd_changelog; break;
         default: src = ""; break;
     }
     size_t n = strlen(src);

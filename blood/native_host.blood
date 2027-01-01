@@ -225,9 +225,9 @@ pub fn start_cloud_stream(
 }
 
 pub fn read_update_field(field: u64) -> str needs { NativeHost } {
-    let b = Vec.filled<u8>(256u64, 0u8)
+    let b = Vec.filled<u8>(1024u64, 0u8)
     let n = {
-        let s = b.items.slice_mut(0u64, 256u64)
+        let s = b.items.slice_mut(0u64, 1024u64)
         NativeHost.update_get_field(field, mut s)
     }
     bytes_to_str(b, n)

@@ -220,6 +220,60 @@ class UpdateTest {
     }
 
     @Test
+    fun releaseFeedCarriesCleanSingleLineChangelogFromContent() {
+        val feed = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v0.15.28</id>
+                <title>open-xCloud 0.15.28</title>
+                <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.28"/>
+                <content type="html">&lt;h2&gt;✨ Neon Theme &amp;amp; falling stars&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Renamed theme:&lt;/strong&gt; &lt;code&gt;OpenGamepadUI&lt;/code&gt; is now &lt;strong&gt;Neon Theme&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;December snowfall:&lt;/strong&gt; switches back in December.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;📥 Install&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Android: &lt;code&gt;open-xCloud-0.15.28.apk&lt;/code&gt;&lt;/li&gt;
+&lt;/ul&gt;</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+
+        val releases = parseReleaseFeed(feed)
+
+        assertEquals(
+            "✨ Neon Theme & falling stars • Renamed theme: OpenGamepadUI is now Neon Theme. • December snowfall: switches back in December.",
+            releases.single().changelog,
+        )
+        assertFalse(releases.single().changelog.contains("Install"))
+        assertFalse(releases.single().changelog.contains('\n'))
+    }
+
+    @Test
+    fun cleanReleaseChangelogHandlesMarkdownEntitiesAndTruncates() {
+        val markdown = """
+            ## ✨ Neon Theme & falling stars
+
+            - **Renamed theme:** `OpenGamepadUI` is now **Neon Theme** — it&#39;s automatic.
+            - **Snow:** December's snowfall &amp; stars.
+
+            ## 📥 Install
+
+            - Android: `open-xCloud-0.15.28.apk`
+        """.trimIndent()
+
+        val line = cleanReleaseChangelog(markdown)
+
+        assertEquals(
+            "✨ Neon Theme & falling stars • Renamed theme: OpenGamepadUI is now Neon Theme — it's automatic. • Snow: December's snowfall & stars.",
+            line,
+        )
+        assertTrue(cleanReleaseChangelog("## Title\n\n- " + "word ".repeat(200), maxChars = 80).endsWith("…"))
+    }
+
+    @Test
     fun sha256SidecarParserAcceptsStandardChecksumFilesAndRejectsInvalidValues() {
         val digest = "a".repeat(64)
         assertEquals(digest, parseSha256("$digest  open-xCloud.apk"))

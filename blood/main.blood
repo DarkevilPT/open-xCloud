@@ -137,6 +137,9 @@ pub struct AppState {
     update_state: UpdateCheckState = UpdateCheckState.Idle
     update_tag: str = ""
     update_url: str = "https://github.com/DarkevilPT/open-xCloud/releases"
+    update_changelog: str = ""
+    ticker_line_idx: u64 = 0u64
+    ticker_scroll_start_ns: u64 = 0u64
     maximized: bool = false
     is_december: bool = false
     status_toast: str = ""
@@ -248,6 +251,31 @@ fn ticker_message(s: AppState) -> str {
         "Browse freely or Sign In to play"
     }
     "Xbox Cloud Gaming • ${auth_txt} • ${resolution_label(s.settings.resolution)} • ${fps_label(s.settings.fps)} • ${region_label(s.settings.server_region)}"
+}
+
+fn ticker_changelog_text(s: AppState) -> str {
+    if s.update_changelog.is_empty() { return "" }
+    if s.update_tag.is_empty() { s.update_changelog.clone() }
+    else { "${s.update_tag} • ${s.update_changelog}" }
+}
+
+fn ticker_line_count(s: AppState) -> u64 {
+    if !s.status_toast.is_empty() { return 1u64 }
+    if ticker_changelog_text(s).is_empty() { 1u64 } else { 2u64 }
+}
+
+fn ticker_line(s: AppState, idx: u64) -> str {
+    let cl = ticker_changelog_text(s)
+    if cl.is_empty() || !s.status_toast.is_empty() { return ticker_message(s) }
+    if idx % 2u64 == 0u64 { cl } else { ticker_message(s) }
+}
+
+fn marquee_view_id() -> ui.Id {
+    ui.Id.root().child("root").child("content").child("marquee").child("mq_left").child("mq_view")
+}
+
+fn marquee_text_id() -> ui.Id {
+    marquee_view_id().child("mq_txt")
 }
 
 // -------------------------------------------------------------------------
@@ -688,7 +716,9 @@ fn draw_marquee(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     let txt_st = v.style(ui.Style {
         color: .Some(p.text_secondary)
         font: font_ui(12.0, ui.FACE_MEDIUM)
+        text_trim: ui.TextTrim.Cap
     })
+    let clip_st = v.style(ui.Style { clip_children: true })
     let badge_st = v.style(ui.Style {
         bg: .Some(p.accent_bg)
         border_w: 1.0
@@ -715,7 +745,14 @@ fn draw_marquee(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     }) { mut v =>
         v.row("mq_left", ui.Box { w: .Fill, h: .Hug, gap: 9.0, align: .Center }) { mut v =>
             v.rect("mq_dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: dot_st })
-            v.text("mq_txt", ticker_message(s), txt_st)
+            v.row("mq_view", ui.Box {
+                w: .Fill
+                h: .Fixed { pt: 18.0 }
+                align: .Center
+                style: clip_st
+            }) { mut v =>
+                v.text("mq_txt", ticker_line(s, s.ticker_line_idx), txt_st)
+            }
         }
         v.text("mq_badge", badge_txt, badge_st)
     }
@@ -2192,8 +2229,18 @@ fn sync_live_workers(mut s: AppState) needs { NativeHost, ui.WindowHost } {
     if ustat == 1u64 { s.update_state = .Checking }
     else if ustat == 2u64 {
         s.update_state = .Ready
-        s.update_tag = read_update_field(0u64)
-        s.update_url = read_update_field(1u64)
+        let tag = read_update_field(0u64)
+        let url = read_update_field(1u64)
+        let changelog = read_update_field(2u64)
+        let fresh = tag != s.update_tag || changelog != s.update_changelog
+        let has_changelog = !changelog.is_empty()
+        s.update_tag = tag
+        s.update_url = url
+        s.update_changelog = changelog
+        if fresh && has_changelog {
+            s.ticker_line_idx = 0u64
+            s.ticker_scroll_start_ns = 0u64
+        }
     } else if ustat == 3u64 {
         s.update_state = .Error
     }
@@ -2913,6 +2960,36 @@ fn settle_scene(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut nav: NavState, mut 
         present_step(mut sh, mut w, kind)
         if !nav_after_step(mut nav, mut w, mut s) { break }
     }
+    marquee_after_step(mut w, mut s)
+}
+
+fn marquee_after_step(mut w: ui.Scene<Msg>, mut s: AppState) {
+    if s.stream_active { return }
+    let view_id = marquee_view_id()
+    let txt_id = marquee_text_id()
+    let .Some(vr) = w.rect_of(view_id) else { return }
+    let .Some(ix) = w.slab.v.decl.find(txt_id) else { return }
+    let text_w = w.slab.laid.nat[ix.to_u64()].w
+    let view_w = vr.w
+    if !(view_w > 0.0) || !(text_w > 0.0) { return }
+    let travel = view_w + text_w
+    let duration = ((travel / 120.0) * 1000000000.0).to_u64()
+    let span = if duration < 250000000u64 { 250000000u64 } else { duration }
+    let start = if s.ticker_scroll_start_ns == 0u64 { w.now_ns } else { s.ticker_scroll_start_ns }
+    s.ticker_scroll_start_ns = start
+    let elapsed = if w.now_ns > start { w.now_ns - start } else { 0u64 }
+    if elapsed >= span {
+        let count = ticker_line_count(s)
+        s.ticker_line_idx = (s.ticker_line_idx + 1u64) % count
+        s.ticker_scroll_start_ns = w.now_ns
+        w.motion.animate(txt_id, ui.Prop.X, ui.motion.Pose { x: view_w, v: 0.0 }, view_w, w.now_ns, .Snap)
+        w.invalidate()
+        return
+    }
+    let progress = elapsed.to_f64().to_f32() / span.to_f64().to_f32()
+    let x = view_w - progress * travel
+    w.motion.animate(txt_id, ui.Prop.X, ui.motion.Pose { x: x, v: 0.0 }, x, w.now_ns, .Snap)
+    w.pending = w.pending.join(.Paint)
 }
 
 fn app_event(mut sh: ui.Window, mut w: ui.Scene<Msg>, mut nav: NavState, mut s: AppState, ev: ui.engine.HostEvent) -> bool needs { NativeHost, ui.WindowHost, std.sys.Host } {
@@ -3003,6 +3080,7 @@ pub fn main() -> u8 {
         }
 
         init_assets(mut sh, mut state)
+        let _ = NativeHost.update_check(0u64)
         let _ = NativeHost.gamepad_start(state.host_handle)
         let demo_preset = arg_value("--demo-pad-preset")
         if demo_preset == "compact" { state.settings.pad_preset = .Compact }
