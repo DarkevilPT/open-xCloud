@@ -228,15 +228,7 @@ class UpdateTest {
                 <id>tag:github.com,2008:Repository/1/v0.15.28</id>
                 <title>open-xCloud 0.15.28</title>
                 <link rel="alternate" type="text/html" href="https://github.com/DarkevilPT/open-xCloud/releases/tag/v0.15.28"/>
-                <content type="html">&lt;h2&gt;✨ Neon Theme &amp;amp; falling stars&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Renamed theme:&lt;/strong&gt; &lt;code&gt;OpenGamepadUI&lt;/code&gt; is now &lt;strong&gt;Neon Theme&lt;/strong&gt;.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;December snowfall:&lt;/strong&gt; switches back in December.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;📥 Install&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;Android: &lt;code&gt;open-xCloud-0.15.28.apk&lt;/code&gt;&lt;/li&gt;
-&lt;/ul&gt;</content>
+                <content type="html">&lt;h2&gt;✨ Neon Theme &amp;amp; falling stars&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Renamed theme:&lt;/strong&gt; &lt;code&gt;OpenGamepadUI&lt;/code&gt; is now &lt;strong&gt;Neon Theme&lt;/strong&gt;.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;December snowfall:&lt;/strong&gt; switches back in December.&lt;/li&gt;&lt;/ul&gt;&lt;h2&gt;📥 Install&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Android: &lt;code&gt;open-xCloud-0.15.28.apk&lt;/code&gt;&lt;/li&gt;&lt;/ul&gt;</content>
               </entry>
             </feed>
         """.trimIndent()

@@ -201,7 +201,7 @@ internal fun cleanReleaseChangelog(body: String, maxChars: Int = 360): String {
         .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s+"), " • ")
         .replace(Regex("(?m)^\\s*[-*+]\\s+"), " • ")
         .replace(Regex("(?i)</(?:li|p|h[1-6]|div|tr)>|<br\\s*/?>"), " • ")
-        .replace(Regex("<[^>]*>"), " ")
+        .replace(Regex("<[^>]*>"), "")
         .replace("**", "")
         .replace("__", "")
         .replace("`", "")
