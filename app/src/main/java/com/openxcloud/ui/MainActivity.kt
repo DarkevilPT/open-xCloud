@@ -366,7 +366,6 @@ class MainActivity : AppCompatActivity() {
         content.addView(topBar)
         content.addView(
             MarqueeStrip(this).also { ticker = it }.apply {
-                setText(t("home.ticker"))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     dp(30),
@@ -1192,7 +1191,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private var pendingUpdateLine: String? = null
     private var latestReleaseTag: String? = null
     private var latestReleaseFallback: String? = null
     private var releaseChangelogs: Map<String, Map<String, String>> = emptyMap()
@@ -1244,7 +1242,7 @@ class MainActivity : AppCompatActivity() {
         return tag + " • " + body
     }
 
-    /** The latest changelog, the standing line, plus the update alert when there is one to show. */
+    /** Keeps the ticker to the single latest-release changelog line. */
     private fun refreshTicker() {
         if (!::ticker.isInitialized) return
         if (!changelogCacheLoaded) {
@@ -1255,11 +1253,7 @@ class MainActivity : AppCompatActivity() {
             val raw = prefs.getString("release_changelogs_json", null)
             if (!raw.isNullOrBlank()) releaseChangelogs = parseChangelogs(raw)
         }
-        val lines = mutableListOf<String>()
-        currentChangelogLine()?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
-        lines.add(t("home.ticker"))
-        pendingUpdateLine?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
-        ticker.setLines(lines)
+        ticker.setLines(listOfNotNull(currentChangelogLine()?.takeIf { it.isNotBlank() }))
     }
 
     /**
@@ -1282,17 +1276,10 @@ class MainActivity : AppCompatActivity() {
                     .maxWithOrNull(Comparator { left, right ->
                         com.openxcloud.api.compareVersions(left.version, right.version)
                     })
-                pendingUpdateLine = if (newer == null) {
-                    null
-                } else {
+                if (newer != null) {
                     Diagnostics.event(
                         "update available: " + newer.tag + if (newer.prerelease) " (beta)" else " (stable)",
                     )
-                    if (newer.prerelease) {
-                        t("update.tickerBeta").replace("%s", newer.tag)
-                    } else {
-                        t("update.ticker").replace("%s", newer.tag)
-                    }
                 }
                 refreshTicker()
             }

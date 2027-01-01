@@ -1,7 +1,7 @@
 namespace open_xcloud
 
 pub const APP_NAME: str = "open-xCloud"
-pub const APP_VERSION: str = "0.15.29-beta.1"
+pub const APP_VERSION: str = "0.15.29"
 pub const MAX_GPU_COVERS: u64 = 200u64
 
 @derive(Copy, Eq)
@@ -140,6 +140,7 @@ pub struct AppState {
     update_changelog: str = ""
     ticker_line_idx: u64 = 0u64
     ticker_scroll_start_ns: u64 = 0u64
+    ticker_text_w: f32 = 0.0
     maximized: bool = false
     is_december: bool = false
     status_toast: str = ""
@@ -260,14 +261,14 @@ fn ticker_changelog_text(s: AppState) -> str {
 }
 
 fn ticker_line_count(s: AppState) -> u64 {
-    if !s.status_toast.is_empty() { return 1u64 }
-    if ticker_changelog_text(s).is_empty() { 1u64 } else { 2u64 }
+    1u64
 }
 
 fn ticker_line(s: AppState, idx: u64) -> str {
+    let _ = idx
     let cl = ticker_changelog_text(s)
     if cl.is_empty() || !s.status_toast.is_empty() { return ticker_message(s) }
-    if idx % 2u64 == 0u64 { cl } else { ticker_message(s) }
+    cl
 }
 
 fn marquee_view_id() -> ui.Id {
@@ -2975,6 +2976,10 @@ fn marquee_after_step(mut w: ui.Scene<Msg>, mut s: AppState) {
     let travel = view_w + text_w
     let duration = ((travel / 120.0) * 1000000000.0).to_u64()
     let span = if duration < 250000000u64 { 250000000u64 } else { duration }
+    if s.ticker_text_w != text_w {
+        s.ticker_text_w = text_w
+        s.ticker_scroll_start_ns = w.now_ns
+    }
     let start = if s.ticker_scroll_start_ns == 0u64 { w.now_ns } else { s.ticker_scroll_start_ns }
     s.ticker_scroll_start_ns = start
     let elapsed = if w.now_ns > start { w.now_ns - start } else { 0u64 }
