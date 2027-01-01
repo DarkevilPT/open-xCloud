@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -480,7 +481,17 @@ class MainActivity : AppCompatActivity() {
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(10), dp(4), dp(2))
+            if (Skin.openGamepadUi) {
+                background = cardBackground(focused = false, fill = "#121A2B", strokeColor = "#1B2431", radiusDp = 12)
+                elevation = dp(6).toFloat()
+                setPadding(dp(14), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(6) }
+            } else {
+                setPadding(dp(4), dp(10), dp(4), dp(2))
+            }
         }
         val bottomLeft = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -662,22 +673,50 @@ class MainActivity : AppCompatActivity() {
             val tint = Skin.color(if (active || focused) "#FFFFFF" else "#8C97AC")
             view.setTextColor(tint)
             view.compoundDrawableTintList = ColorStateList.valueOf(tint)
-            view.background = when {
-                active && focused -> GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
-                    setColor(Skin.color("#1F3357"))
-                    setStroke(dp(2), Skin.color("#7BE33A"))
+            view.background = if (Skin.openGamepadUi) {
+                val r = dp(10).toFloat()
+                when {
+                    active -> {
+                        val body = GradientDrawable().apply {
+                            cornerRadius = r
+                            setColor(Color.parseColor("#8C44475A"))
+                            if (focused) setStroke(dp(2), Color.parseColor("#F8F8F2"))
+                        }
+                        val underline = GradientDrawable(
+                            GradientDrawable.Orientation.LEFT_RIGHT,
+                            intArrayOf(Color.parseColor("#BD93F9"), Color.parseColor("#FF79C6")),
+                        ).apply { cornerRadius = dp(2).toFloat() }
+                        LayerDrawable(arrayOf(body, underline)).apply {
+                            setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                            setLayerHeight(1, dp(3))
+                            setLayerInset(1, dp(10), 0, dp(10), dp(2))
+                        }
+                    }
+                    focused -> GradientDrawable().apply {
+                        cornerRadius = r
+                        setColor(Color.parseColor("#343646"))
+                        setStroke(dp(2), Color.parseColor("#BD93F9"))
+                    }
+                    else -> null
                 }
-                active -> GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
-                    setColor(Skin.color("#1F3357"))
+            } else {
+                when {
+                    active && focused -> GradientDrawable().apply {
+                        cornerRadius = dp(18).toFloat()
+                        setColor(Skin.color("#1F3357"))
+                        setStroke(dp(2), Skin.color("#7BE33A"))
+                    }
+                    active -> GradientDrawable().apply {
+                        cornerRadius = dp(18).toFloat()
+                        setColor(Skin.color("#1F3357"))
+                    }
+                    focused -> GradientDrawable().apply {
+                        cornerRadius = dp(18).toFloat()
+                        setColor(Skin.color("#14203A"))
+                        setStroke(dp(2), Skin.color("#7BE33A"))
+                    }
+                    else -> null
                 }
-                focused -> GradientDrawable().apply {
-                    cornerRadius = dp(18).toFloat()
-                    setColor(Skin.color("#14203A"))
-                    setStroke(dp(2), Skin.color("#7BE33A"))
-                }
-                else -> null
             }
         }
     }
@@ -707,7 +746,18 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(Skin.color("#08120A"))
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(Skin.color("#7BE33A"))
+                        val glyphFill = if (Skin.openGamepadUi) {
+                            when (glyph) {
+                                "A" -> Color.parseColor("#50FA7B")
+                                "B" -> Color.parseColor("#FF5555")
+                                "X" -> Color.parseColor("#8BE9FD")
+                                "Y" -> Color.parseColor("#F1FA8C")
+                                else -> Color.parseColor("#BD93F9")
+                            }
+                        } else {
+                            Skin.color("#7BE33A")
+                        }
+                        setColor(glyphFill)
                     }
                     layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
                 },

@@ -57,6 +57,7 @@ class NeonFrame @JvmOverloads constructor(
     private var sweepShader: SweepGradient? = null
     private var lastW = 0
     private var lastH = 0
+    private var lastOgui = false
     private var phase = 0f
     private var animator: ValueAnimator? = null
 
@@ -113,6 +114,11 @@ class NeonFrame @JvmOverloads constructor(
         // Two smooth breathing swells per full specular orbit (0.74..1.0).
         val breath = 0.87f + 0.13f * sin(phase * 4.0 * PI).toFloat()
 
+        val ogui = Skin.openGamepadUi
+        val bloomColor = if (ogui) 0xFFBD93F9.toInt() else 0xFFCDE6FF.toInt()
+        val innerColor = if (ogui) 0xFFFF79C6.toInt() else 0xFFD6E9F8.toInt()
+        val ringColor = if (ogui) 0xFFBD93F9.toInt() else 0xFFC6D6E8.toInt()
+
         // 1. Soft outer halo bloom radiating outward from the outer ring.
         strokePaint.shader = null
         val bloomSteps = 5
@@ -123,26 +129,26 @@ class NeonFrame @JvmOverloads constructor(
             val rad = outerRadius + (outerInset - inset)
             box.set(inset, inset, width - inset, height - inset)
             strokePaint.strokeWidth = (2.2f + i * 1.35f) * density
-            val alpha = ((1f - t) * (1f - t) * 56f * breath + 9f * breath).toInt()
-            strokePaint.color = withAlpha(0xFFCDE6FF.toInt(), alpha)
+            val alpha = ((1f - t) * (1f - t) * (if (ogui) 74f else 56f) * breath + 9f * breath).toInt()
+            strokePaint.color = withAlpha(bloomColor, alpha)
             canvas.drawRoundRect(box, rad, rad, strokePaint)
         }
 
         // 2. Crisp inner rim hugging the cover art's rounded edge inside the dark gap.
         box.set(coverInset, coverInset, width - coverInset, height - coverInset)
         strokePaint.shader = null
-        strokePaint.strokeWidth = 1.25f * density
-        strokePaint.color = withAlpha(0xFFD6E9F8.toInt(), (165 * breath).toInt())
+        strokePaint.strokeWidth = if (ogui) 1.5f * density else 1.25f * density
+        strokePaint.color = withAlpha(innerColor, (185 * breath).toInt())
         canvas.drawRoundRect(box, coverRadius, coverRadius, strokePaint)
 
         // 3. Outer glowing ring base sitting outside the dark gap.
         box.set(outerInset, outerInset, width - outerInset, height - outerInset)
         strokePaint.strokeWidth = 2.15f * density
-        strokePaint.color = withAlpha(0xFFC6D6E8.toInt(), (195 * breath).toInt())
+        strokePaint.color = withAlpha(ringColor, (215 * breath).toInt())
         canvas.drawRoundRect(box, outerRadius, outerRadius, strokePaint)
 
         // 4. Dual-lobe orbiting liquid-light specular sweep on the outer ring (180° opposite peaks).
-        val shader = ensureSweepShader()
+        val shader = ensureSweepShader(ogui)
         shaderMatrix.setRotate(phase * 360f, width / 2f, height / 2f)
         shader.setLocalMatrix(shaderMatrix)
         strokePaint.shader = shader
@@ -152,14 +158,25 @@ class NeonFrame @JvmOverloads constructor(
         strokePaint.shader = null
     }
 
-    private fun ensureSweepShader(): SweepGradient {
+    private fun ensureSweepShader(ogui: Boolean): SweepGradient {
         val current = sweepShader
-        if (current != null && lastW == width && lastH == height) return current
+        if (current != null && lastW == width && lastH == height && lastOgui == ogui) return current
         lastW = width
         lastH = height
-        return SweepGradient(
-            width / 2f,
-            height / 2f,
+        lastOgui = ogui
+        val colors = if (ogui) {
+            intArrayOf(
+                0x38BD93F9,
+                0xE0FF79C6.toInt(),
+                0xFFF8F8F2.toInt(),
+                0xE0FF79C6.toInt(),
+                0x38BD93F9,
+                0xE0FF79C6.toInt(),
+                0xFFF8F8F2.toInt(),
+                0xE0FF79C6.toInt(),
+                0x38BD93F9,
+            )
+        } else {
             intArrayOf(
                 0x28A9C4DC,
                 0xCCE8F4FF.toInt(),
@@ -170,7 +187,12 @@ class NeonFrame @JvmOverloads constructor(
                 0xFFFFFFFF.toInt(),
                 0xCCE8F4FF.toInt(),
                 0x28A9C4DC,
-            ),
+            )
+        }
+        return SweepGradient(
+            width / 2f,
+            height / 2f,
+            colors,
             floatArrayOf(
                 0.00f,
                 0.10f,

@@ -171,8 +171,19 @@ pub fn draw_icon_close<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Co
     }
 }
 
-/// Android StarfieldView deep space backdrop + Liquid Glass aurora ribbons.
+/// Android StarfieldView deep space backdrop + Liquid Glass aurora ribbons + OpenGamepadUI matte console wash.
 pub fn draw_starfield<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette) {
+    if p.is_ogui {
+        v.canvas_static("ogui_backdrop", ui.Size { w, h }) { mut c =>
+            let purple = ui.Color.from_rgb(0xBD93F9u32, 0.075)
+            let pink = ui.Color.from_rgb(0xFF79C6u32, 0.055)
+            let cyan = ui.Color.from_rgb(0x8BE9FDu32, 0.03)
+            c.tri(pt(0.0, 0.0), pt(w * 0.55, 0.0), pt(0.0, h * 0.48), purple, ui.Color.clear(), ui.Color.clear(), 0u32)
+            c.tri(pt(w, h), pt(w * 0.42, h), pt(w, h * 0.42), pink, ui.Color.clear(), ui.Color.clear(), 0u32)
+            c.tri(pt(w, 0.0), pt(w * 0.65, 0.0), pt(w, h * 0.30), cyan, ui.Color.clear(), ui.Color.clear(), 0u32)
+        }
+        return
+    }
     v.canvas_static("starfield", ui.Size { w, h }) { mut c =>
         // Subtle aurora/nebula light fields for depth (stronger in Glass mode)
         let aurora_a = if p.is_glass { 0.16 } else { 0.06 }
@@ -209,7 +220,7 @@ pub fn draw_starfield<Msg>(mut v: ui.View<Msg>, w: f32, h: f32, p: Palette) {
 /// Android NeonFrame double-ring glow overlay with animated orbiting specular sweep!
 pub fn draw_neon_ring<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, p: Palette) {
     v.canvas(key, ui.Size { w, h }) { mut c, _t =>
-        let r = 14.0
+        let r = if p.is_ogui { 10.0 } else { 14.0 }
         let pad = 3.0
         let x0 = pad
         let y0 = pad

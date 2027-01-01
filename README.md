@@ -27,7 +27,7 @@ No WebView. No Chromium. No browser in the middle — just WebRTC, a real decode
 - 🎮 **Native cloud gaming** — Xbox's own services over WebRTC, decoded natively. No browser engine.
 - 🕹️ **Controller-first** — dashboard, settings, menus and the in-session panel all move with a gamepad, with a visible focus ring and automatic scrolling.
 - 📚 **Your library** — cloud shelf, owned Xbox games, favourites and instant search.
-- 🎨 **Three looks** — Classic, Liquid Glass and Material You.
+- 🎨 **Four looks** — Classic, Liquid Glass, Material You and OpenGamepadUI.
 - 🌍 **29 languages** — English, Português, Español, Français, Deutsch, 日本語, 한국어, العربية and more.
 - 📱 **Any screen** — phone, tablet, TV and Linux desktop, with or without on-screen controls.
 - 🔔 **Built-in updates** — install stable or beta straight from Settings.

@@ -285,20 +285,50 @@ fn draw_pill_button(
     }
     let fg = if primary { p.accent_dark } else if active { p.text_primary } else { p.text_secondary }
     let border_col = if primary { p.accent } else if active { p.accent } else { p.border }
-    let bw = if active || primary { 1.5 } else { 1.0 }
+    let bw: f32 = if active || primary { 1.5 } else { 1.0 }
 
-    let st = v.style(focus_style(v, key, p, ui.Style {
-        bg: .Some(bg)
-        hover_bg: .Some(hover)
-        pressed_bg: .Some(p.pill_active)
-        border_w: bw
-        border: .Some(border_col)
-        color: .Some(fg)
-        radius: 999.0
-        corners: .Capsule
-        pad: ui.Insets.xy(16.0, 8.0)
-        font: font_centered(12.5, ui.FACE_BOLD)
-    }))
+    let base_st = if p.is_ogui {
+        let ogui_bw: f32 = if primary { 0.0 } else { bw }
+        let ogui_blur: f32 = if primary || active { 10.0 } else { 4.0 }
+        let ogui_sa: f32 = if primary { 0.35 } else { 0.22 }
+        ui.Style {
+            bg: if primary { .None } else { .Some(bg) }
+            gradient: if primary {
+                .Some(ui.Gradient {
+                    from: p.accent
+                    to: p.accent_secondary
+                    vertical: false
+                    rim_alpha: 0.14
+                })
+            } else { .None }
+            hover_bg: .Some(hover)
+            pressed_bg: .Some(p.pill_active)
+            border_w: ogui_bw
+            border: if primary { .None } else { .Some(border_col) }
+            color: .Some(fg)
+            radius: 10.0
+            corners: .Rounded
+            pad: ui.Insets.xy(15.0, 8.0)
+            shadow_blur: ogui_blur
+            shadow_dy: 2.0
+            shadow_alpha: ogui_sa
+            font: font_centered(12.5, ui.FACE_BOLD)
+        }
+    } else {
+        ui.Style {
+            bg: .Some(bg)
+            hover_bg: .Some(hover)
+            pressed_bg: .Some(p.pill_active)
+            border_w: bw
+            border: .Some(border_col)
+            color: .Some(fg)
+            radius: 999.0
+            corners: .Capsule
+            pad: ui.Insets.xy(16.0, 8.0)
+            font: font_centered(12.5, ui.FACE_BOLD)
+        }
+    }
+    let st = v.style(focus_style(v, key, p, base_st))
     v.button_box(key, label, .Hug, .Fixed { pt: 36.0 }, st, move msg)
 }
 
@@ -322,8 +352,11 @@ fn draw_circle_icon_btn(
         pressed_bg: .Some(p.pill_active)
         border_w: bw
         border: .Some(border_col)
-        corners: .Circle
-        radius: 21.0
+        corners: if p.is_ogui { .Rounded } else { .Circle }
+        radius: if p.is_ogui { 10.0 } else { 21.0 }
+        shadow_blur: if p.is_ogui { 8.0 } else { 0.0 }
+        shadow_dy: if p.is_ogui { 2.0 } else { 0.0 }
+        shadow_alpha: if p.is_ogui { 0.30 } else { 0.0 }
     }))
     v.row(key, ui.Box {
         w: .Fixed { pt: 42.0 }
@@ -410,22 +443,56 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             }
         }
 
-        // 2. Center Android horizontal pill tabs container
-        let tabs_shell = v.style(ui.Style {
-            bg: .Some(p.pill_bg)
-            border_w: 1.0
-            border: .Some(p.border)
-            radius: 22.0
-            corners: .Capsule
-            pad: ui.Insets.all(4.0)
+        // 2. Center horizontal tabs container (OpenGamepadUI floating dock with LB/RB keycaps)
+        let tabs_shell = v.style(if p.is_ogui {
+            ui.Style {
+                bg: .Some(p.surface_elevated)
+                border_w: 1.0
+                border: .Some(p.border_subtle)
+                radius: 10.0
+                corners: .Rounded
+                pad: ui.Insets.xy(10.0, 4.0)
+                shadow_blur: 12.0
+                shadow_dy: 4.0
+                shadow_alpha: 0.42
+            }
+        } else {
+            ui.Style {
+                bg: .Some(p.pill_bg)
+                border_w: 1.0
+                border: .Some(p.border)
+                radius: 22.0
+                corners: .Capsule
+                pad: ui.Insets.all(4.0)
+            }
         })
         v.row("tabs_bar", ui.Box {
             w: .Fill
             h: .Fixed { pt: 44.0 }
-            gap: 4.0
+            gap: if p.is_ogui { 8.0 } else { 4.0 }
             align: .Center
             style: tabs_shell
         }) { mut v =>
+            let bumper_box = v.style(ui.Style {
+                bg: .Some(p.text_primary)
+                radius: 5.0
+                corners: .Rounded
+            })
+            let bumper_txt = v.style(ui.Style {
+                color: .Some(p.accent_dark)
+                font: font_centered(10.0, ui.FACE_BOLD)
+            })
+            if p.is_ogui {
+                v.row("ogui_lb", ui.Box {
+                    w: .Fixed { pt: 28.0 }
+                    h: .Fixed { pt: 20.0 }
+                    align: .Center
+                    justify: .Center
+                    style: bumper_box
+                }) { mut v =>
+                    v.text("t", "LB", bumper_txt)
+                }
+            }
             let all_n = s.games.len()
             let owned_n = count_owned(s.games.view_of())
             let fav_n = count_favorites(s.games.view_of())
@@ -440,6 +507,17 @@ fn draw_top_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             }
             draw_tab_pill(mut v, "tab_fav", fav_lbl, s.tab == .Favorites, p, .SelectTab { tab: .Favorites }) { mut v, ink =>
                 draw_icon_heart(mut v, "ic_tab_fav", 16.0, ink, s.tab == .Favorites)
+            }
+            if p.is_ogui {
+                v.row("ogui_rb", ui.Box {
+                    w: .Fixed { pt: 28.0 }
+                    h: .Fixed { pt: 20.0 }
+                    align: .Center
+                    justify: .Center
+                    style: bumper_box
+                }) { mut v =>
+                    v.text("t", "RB", bumper_txt)
+                }
             }
         }
 
@@ -508,6 +586,57 @@ fn draw_tab_pill(
     move msg: Msg,
     draw_icon: |mut ui.View<Msg>, ui.Color| -> (),
 ) {
+    if p.is_ogui {
+        let ogui_st = v.style(focus_style(v, key, p, ui.Style {
+            bg: if active { .Some(ui.Color.with_alpha(p.pill_active, 0.55)) } else { .None }
+            hover_bg: .Some(p.pill_hover)
+            pressed_bg: .Some(p.pill_active)
+            radius: 8.0
+            corners: .Rounded
+            pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 2.0, specified: true }
+        }))
+        let txt_col = if active { p.text_primary } else { p.text_muted }
+        let txt_st = v.style(ui.Style {
+            color: .Some(txt_col)
+            font: font_ui(13.0, ui.FACE_BOLD)
+        })
+        let bar_st = v.style(ui.Style {
+            gradient: .Some(ui.Gradient {
+                from: p.accent
+                to: p.accent_secondary
+                vertical: false
+                rim_alpha: 0.0
+            })
+            radius: 2.0
+        })
+        let off_bar = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+        v.col(key, ui.Box {
+            w: .Fill
+            h: .Fill
+            gap: 3.0
+            align: .Center
+            justify: .SpaceBetween
+            style: ogui_st
+        }) { mut v =>
+            v.on_click(move msg)
+            v.row("inner", ui.Box {
+                w: .Hug
+                h: .Fill
+                gap: 7.0
+                align: .Center
+                justify: .Center
+            }) { mut v =>
+                draw_icon(mut v, if active { p.accent_secondary } else { p.text_muted })
+                v.text("lbl", label, txt_st)
+            }
+            v.rect("ul", ui.Box {
+                w: .Fill
+                h: .Fixed { pt: 3.0 }
+                style: if active { bar_st } else { off_bar }
+            })
+        }
+        return
+    }
     let st = v.style(focus_style(v, key, p, ui.Style {
         bg: if active { .Some(p.pill_active) } else { .None }
         hover_bg: .Some(p.pill_hover)
@@ -638,13 +767,13 @@ fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             vertical: false
             rim_alpha: 0.16
         })
-        border_w: 1.25
-        border: .Some(ui.Color.with_alpha(p.accent, 0.42))
-        radius: radius(16.0, p)
+        border_w: if p.is_ogui { 1.75 } else { 1.25 }
+        border: .Some(ui.Color.with_alpha(p.accent, if p.is_ogui { 0.72 } else { 0.42 }))
+        radius: if p.is_ogui { 12.0 } else { radius(16.0, p) }
         pad: ui.Insets.xy(16.0, 12.0)
         shadow_blur: 18.0
         shadow_dy: 6.0
-        shadow_alpha: 0.35
+        shadow_alpha: if p.is_ogui { 0.45 } else { 0.35 }
     })
     let thumb_wrap = v.style(ui.Style {
         bg: .Some(p.surface)
@@ -723,16 +852,35 @@ fn draw_hero_banner(s: AppState, mut v: ui.View<Msg>, p: Palette) {
 
         // Steam Big Picture + Android pill CTAs
         v.row("hero_actions", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
-            let play_st = v.style(focus_style(v, "hero_play", p, ui.Style {
-                bg: .Some(p.accent)
-                hover_bg: .Some(ui.Color.over_srgb(p.accent, ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.16))
-                pressed_bg: .Some(ui.Color.over_srgb(p.accent, p.accent_dark, 0.15))
-                radius: 999.0
-                corners: .Capsule
-                pad: ui.Insets.xy(20.0, 10.0)
-                shadow_blur: 14.0
-                shadow_dy: 3.0
-                shadow_alpha: 0.32
+            let play_st = v.style(focus_style(v, "hero_play", p, if p.is_ogui {
+                ui.Style {
+                    gradient: .Some(ui.Gradient {
+                        from: p.accent
+                        to: p.accent_secondary
+                        vertical: false
+                        rim_alpha: 0.16
+                    })
+                    hover_bg: .Some(ui.Color.over_srgb(p.accent, ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.16))
+                    pressed_bg: .Some(ui.Color.over_srgb(p.accent, p.accent_dark, 0.15))
+                    radius: 10.0
+                    corners: .Rounded
+                    pad: ui.Insets.xy(22.0, 10.0)
+                    shadow_blur: 14.0
+                    shadow_dy: 4.0
+                    shadow_alpha: 0.42
+                }
+            } else {
+                ui.Style {
+                    bg: .Some(p.accent)
+                    hover_bg: .Some(ui.Color.over_srgb(p.accent, ui.Color.from_rgb(0xFFFFFFu32, 1.0), 0.16))
+                    pressed_bg: .Some(ui.Color.over_srgb(p.accent, p.accent_dark, 0.15))
+                    radius: 999.0
+                    corners: .Capsule
+                    pad: ui.Insets.xy(20.0, 10.0)
+                    shadow_blur: 14.0
+                    shadow_dy: 3.0
+                    shadow_alpha: 0.32
+                }
             }))
             let play_txt = v.style(ui.Style {
                 color: .Some(p.accent_dark)
@@ -819,15 +967,21 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
     let cover_norm = v.style(ui.Style {
         bg: .Some(p.surface_alt)
         border_w: 1.0
-        border: .Some(ui.Color.from_rgb(0xB8CAE0u32, 0.22))
+        border: .Some(if p.is_ogui { ui.Color.with_alpha(p.border_subtle, 0.75) } else { ui.Color.from_rgb(0xB8CAE0u32, 0.22) })
         radius: radius(12.0, p)
+        shadow_blur: if p.is_ogui { 10.0 } else { 0.0 }
+        shadow_dy: if p.is_ogui { 4.0 } else { 0.0 }
+        shadow_alpha: if p.is_ogui { 0.45 } else { 0.0 }
         clip_children: true
     })
     let cover_lit = v.style(ui.Style {
         bg: .Some(p.surface_alt)
-        border_w: 1.4
-        border: .Some(ui.Color.with_alpha(p.neon_core, 0.72))
+        border_w: if p.is_ogui { 2.0 } else { 1.4 }
+        border: .Some(ui.Color.with_alpha(p.neon_core, if p.is_ogui { 0.90 } else { 0.72 }))
         radius: radius(12.0, p)
+        shadow_blur: if p.is_ogui { 16.0 } else { 0.0 }
+        shadow_dy: if p.is_ogui { 6.0 } else { 0.0 }
+        shadow_alpha: if p.is_ogui { 0.58 } else { 0.0 }
         clip_children: true
     })
     let cap_scrim = v.style(ui.Style {
@@ -865,7 +1019,7 @@ fn draw_cover_grid(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32) {
                 let is_selected = gidx == current_selected_game(s)
                 let wrap_st = v.style(ui.Style {
                     pad: ui.Insets.all(7.0)
-                    scale: if is_selected { 1.015 } else { 1.0 }
+                    scale: if is_selected { if p.is_ogui { 1.03 } else { 1.015 } } else { 1.0 }
                 })
 
                 v.stack_ix(gidx, ui.Box {
@@ -964,25 +1118,45 @@ fn draw_glyph_hint(
     p: Palette,
     move msg: Msg,
 ) {
-    let row_st = v.style(focus_style(v, key, p, ui.Style {
-        bg: .Some(ui.Color.with_alpha(p.pill_bg, 0.55))
-        hover_bg: .Some(p.pill_hover)
-        pressed_bg: .Some(p.pill_active)
-        border_w: 1.0
-        border: .Some(p.border_subtle)
-        radius: 999.0
-        corners: .Capsule
-        pad: ui.Insets { left: 5.0, top: 4.0, right: 11.0, bottom: 4.0, specified: true }
+    let row_st = v.style(focus_style(v, key, p, if p.is_ogui {
+        ui.Style {
+            bg: .Some(ui.Color.clear())
+            hover_bg: .Some(p.pill_hover)
+            pressed_bg: .Some(p.pill_active)
+            radius: 8.0
+            corners: .Rounded
+            pad: ui.Insets { left: 6.0, top: 4.0, right: 10.0, bottom: 4.0, specified: true }
+        }
+    } else {
+        ui.Style {
+            bg: .Some(ui.Color.with_alpha(p.pill_bg, 0.55))
+            hover_bg: .Some(p.pill_hover)
+            pressed_bg: .Some(p.pill_active)
+            border_w: 1.0
+            border: .Some(p.border_subtle)
+            radius: 999.0
+            corners: .Capsule
+            pad: ui.Insets { left: 5.0, top: 4.0, right: 11.0, bottom: 4.0, specified: true }
+        }
     }))
+    let glyph_bg = if p.is_ogui {
+        if glyph == "A" { ui.Color.from_rgb(0x50FA7Bu32, 1.0) }
+        else if glyph == "B" { ui.Color.from_rgb(0xFF5555u32, 1.0) }
+        else if glyph == "X" { ui.Color.from_rgb(0x8BE9FDu32, 1.0) }
+        else if glyph == "Y" { ui.Color.from_rgb(0xF1FA8Cu32, 1.0) }
+        else { p.accent }
+    } else {
+        p.accent
+    }
     let badge_st = v.style(ui.Style {
-        bg: .Some(p.accent)
+        bg: .Some(glyph_bg)
         color: .Some(p.accent_dark)
         corners: .Circle
         radius: 10.0
         font: font_centered(10.5, ui.FACE_BOLD)
     })
     let lbl_st = v.style(ui.Style {
-        color: .Some(p.text_secondary)
+        color: .Some(if p.is_ogui { p.text_primary } else { p.text_secondary })
         font: font_ui(11.5, ui.FACE_BOLD)
     })
 
@@ -1023,11 +1197,27 @@ fn draw_bottom_bar(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     }
     let dot_st = v.style(ui.Style { bg: .Some(dot_col), corners: .Circle, radius: 4.0 })
 
+    let bar_st = if p.is_ogui {
+        v.style(ui.Style {
+            bg: .Some(p.surface_elevated)
+            border_w: 1.0
+            border: .Some(p.border_subtle)
+            radius: 12.0
+            corners: .Rounded
+            pad: ui.Insets.xy(16.0, 5.0)
+            shadow_blur: 14.0
+            shadow_dy: 4.0
+            shadow_alpha: 0.45
+        })
+    } else {
+        ui.StyleId.none()
+    }
     v.row("bottom_bar", ui.Box {
         w: .Fill
-        h: .Fixed { pt: 38.0 }
+        h: .Fixed { pt: if p.is_ogui { 44.0 } else { 38.0 } }
         align: .Center
         justify: .SpaceBetween
+        style: bar_st
     }) { mut v =>
         let bl_st = v.style(focus_style(v, "bottom_left", p, ui.Style { radius: 8.0 }))
         v.col("bottom_left", ui.Box { w: .Hug, h: .Hug, gap: 2.0, style: bl_st }) { mut v =>
@@ -1067,9 +1257,9 @@ fn draw_modal_frame(
     })
     let card_st = v.style(ui.Style {
         bg: .Some(p.surface_elevated)
-        border_w: 1.5
-        border: .Some(p.border)
-        radius: radius(20.0, p)
+        border_w: if p.is_ogui { 2.0 } else { 1.5 }
+        border: .Some(if p.is_ogui { p.accent } else { p.border })
+        radius: if p.is_ogui { 12.0 } else { radius(20.0, p) }
         pad: ui.Insets.all(22.0)
         shadow_blur: 28.0
         shadow_dy: 10.0
@@ -1101,6 +1291,18 @@ fn draw_modal_frame(
             }) { mut v =>
                 v.text("mt", title, title_st)
                 draw_pill_button(mut v, "m_close", "Close", false, false, p, .CloseOverlay)
+            }
+            if p.is_ogui {
+                let div_st = v.style(ui.Style {
+                    gradient: .Some(ui.Gradient {
+                        from: p.accent
+                        to: p.accent_secondary
+                        vertical: false
+                        rim_alpha: 0.0
+                    })
+                    radius: 1.0
+                })
+                v.rect("m_div", ui.Box { w: .Fill, h: .Fixed { pt: 1.5 }, style: div_st })
             }
             body(mut v)
         }
@@ -1143,7 +1345,7 @@ fn draw_setting_row(
 
 fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
     let sec_st = v.style(ui.Style {
-        color: .Some(p.accent)
+        color: .Some(if p.is_ogui { p.accent_secondary } else { p.accent })
         font: font_ui(11.0, ui.FACE_BOLD)
     })
     let card_st = v.style(ui.Style {
@@ -1163,10 +1365,11 @@ fn draw_settings_overlay(s: AppState, mut v: ui.View<Msg>, p: Palette) {
             v.col("settings_body", ui.Box { w: .Fill, h: .Hug, gap: 12.0, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 8.0, specified: true } }) { mut v =>
                 // Appearance Theme
                 v.text("sec_look", "APPEARANCE THEME", sec_st)
-                v.row("theme_row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: card_st }) { mut v =>
+                v.row("theme_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, style: card_st }) { mut v =>
                     draw_pill_button(mut v, "th_classic", "Classic", s.settings.theme == .Classic, s.settings.theme == .Classic, p, .SetTheme { theme: .Classic })
                     draw_pill_button(mut v, "th_glass", "Liquid Glass", s.settings.theme == .Glass, s.settings.theme == .Glass, p, .SetTheme { theme: .Glass })
                     draw_pill_button(mut v, "th_mat", "Material You", s.settings.theme == .MaterialYou, s.settings.theme == .MaterialYou, p, .SetTheme { theme: .MaterialYou })
+                    draw_pill_button(mut v, "th_ogui", "OpenGamepadUI", s.settings.theme == .OpenGamepadUi, s.settings.theme == .OpenGamepadUi, p, .SetTheme { theme: .OpenGamepadUi })
                 }
 
                 // Cloud Streaming
@@ -1415,10 +1618,10 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
         clip_children: true
     })
     let hud_bar_st = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x080E18u32, 0.86))
-        border_w: 1.0
-        border: .Some(ui.Color.with_alpha(p.accent, 0.45))
-        radius: 14.0
+        bg: .Some(if p.is_ogui { ui.Color.with_alpha(p.surface_elevated, 0.92) } else { ui.Color.from_rgb(0x080E18u32, 0.86) })
+        border_w: if p.is_ogui { 1.5 } else { 1.0 }
+        border: .Some(ui.Color.with_alpha(p.accent, if p.is_ogui { 0.72 } else { 0.45 }))
+        radius: if p.is_ogui { 10.0 } else { 14.0 }
         pad: ui.Insets.xy(14.0, 8.0)
     })
     let title_st = v.style(ui.Style {
@@ -1477,10 +1680,10 @@ fn draw_stream_view(s: AppState, mut v: ui.View<Msg>, p: Palette, vw: f32, vh: f
         // Layer 1: Connecting / Provisioning / Queue / Error Center Card (hidden once live video is playing)
         if stream_card_visible(s) {
             let card_st = v.style(ui.Style {
-                bg: .Some(ui.Color.from_rgb(0x0B1320u32, 0.94))
-                border_w: 1.5
+                bg: .Some(if p.is_ogui { ui.Color.with_alpha(p.surface_elevated, 0.96) } else { ui.Color.from_rgb(0x0B1320u32, 0.94) })
+                border_w: if p.is_ogui { 2.0 } else { 1.5 }
                 border: .Some(if s.stream_status == 5u64 { p.danger } else { p.accent })
-                radius: 20.0
+                radius: if p.is_ogui { 12.0 } else { 20.0 }
                 pad: ui.Insets.all(24.0)
                 shadow_blur: 28.0
                 shadow_dy: 10.0
@@ -2780,6 +2983,7 @@ pub fn main() -> u8 {
         let demo_theme = arg_value("--demo-theme")
         if demo_theme == "glass" { state.settings.theme = .Glass }
         else if demo_theme == "material" { state.settings.theme = .MaterialYou }
+        else if demo_theme == "opengamepadui" || demo_theme == "ogui" { state.settings.theme = .OpenGamepadUi }
         else if demo_theme == "classic" { state.settings.theme = .Classic }
 
         let demo_overlay = arg_value("--demo-overlay")
@@ -2966,7 +3170,7 @@ test "pure reducer switches themes, toggles favorites, and moves selection" {
     assert(s.selected_idx == vis[4])
 }
 
-test "headless view draws all three themes and overlays cleanly" {
+test "headless view draws all four themes and overlays cleanly" {
     let s = AppState { games: default_catalog() }
     let v = ui.View.new<Msg>(256u64, 1280.0, 760.0)
     v.begin()
@@ -2981,4 +3185,27 @@ test "headless view draws all three themes and overlays cleanly" {
     draw_app(s, mut v2)
     v2.finish_build()
     assert(v2.node_count() > 30u64)
+
+    let ogui_cfg = AppSettings { theme: .OpenGamepadUi }
+    assert(parse_settings(serialize_settings(ogui_cfg)).theme == .OpenGamepadUi)
+    assert(theme_name(.OpenGamepadUi) == "OpenGamepadUI")
+    assert(palette_for(.OpenGamepadUi).is_ogui)
+
+    let dirty = reduce_pure(mut s, .SetTheme { theme: .OpenGamepadUi })
+    assert(dirty)
+    assert(s.settings.theme == .OpenGamepadUi)
+
+    s.overlay = .None
+    let v3 = ui.View.new<Msg>(256u64, 1280.0, 760.0)
+    v3.begin()
+    draw_app(s, mut v3)
+    v3.finish_build()
+    assert(v3.node_count() > 20u64)
+
+    s.overlay = .Settings
+    let v4 = ui.View.new<Msg>(256u64, 1280.0, 760.0)
+    v4.begin()
+    draw_app(s, mut v4)
+    v4.finish_build()
+    assert(v4.node_count() > 30u64)
 }

@@ -5,6 +5,7 @@ pub enum ThemeMode {
     Classic
     Glass
     MaterialYou
+    OpenGamepadUi
 }
 
 @derive(Copy)
@@ -35,6 +36,7 @@ pub struct Palette {
     neon_bloom: ui.Color
     corner_extra: f32
     is_glass: bool
+    is_ogui: bool = false
     focus: ui.Id = ui.Id.none()
 }
 
@@ -43,6 +45,7 @@ pub fn theme_name(mode: ThemeMode) -> str {
         .Classic => "Classic"
         .Glass => "Liquid Glass"
         .MaterialYou => "Material You"
+        .OpenGamepadUi => "OpenGamepadUI"
     }
 }
 
@@ -131,6 +134,35 @@ pub fn palette_for(mode: ThemeMode) -> Palette {
             neon_bloom: ui.Color.from_rgb(0xD0BCFFu32, 0.55)
             corner_extra: 6.0
             is_glass: false
+        }
+        .OpenGamepadUi => Palette {
+            bg_top: ui.Color.from_rgb(0x15161Bu32, 1.0)
+            bg_mid: ui.Color.from_rgb(0x181A22u32, 1.0)
+            bg_bot: ui.Color.from_rgb(0x131419u32, 1.0)
+            surface: ui.Color.from_rgb(0x1B1D25u32, 0.98)
+            surface_alt: ui.Color.from_rgb(0x181A22u32, 0.96)
+            surface_elevated: ui.Color.from_rgb(0x282A36u32, 0.99)
+            pill_bg: ui.Color.from_rgb(0x282A36u32, 0.98)
+            pill_active: ui.Color.from_rgb(0x44475Au32, 1.0)
+            pill_hover: ui.Color.from_rgb(0x343646u32, 1.0)
+            border: ui.Color.from_rgb(0x6272A4u32, 0.85)
+            border_subtle: ui.Color.from_rgb(0x383B4Eu32, 0.90)
+            accent: ui.Color.from_rgb(0xBD93F9u32, 1.0)
+            accent_dark: ui.Color.from_rgb(0x15161Bu32, 1.0)
+            accent_bg: ui.Color.from_rgb(0x2E2447u32, 0.96)
+            accent_secondary: ui.Color.from_rgb(0xFF79C6u32, 1.0)
+            amber: ui.Color.from_rgb(0xFFB86Cu32, 1.0)
+            danger: ui.Color.from_rgb(0xFF5555u32, 1.0)
+            danger_bg: ui.Color.from_rgb(0x441C24u32, 0.96)
+            text_primary: ui.Color.from_rgb(0xF8F8F2u32, 1.0)
+            text_secondary: ui.Color.from_rgb(0xD0D4E6u32, 1.0)
+            text_muted: ui.Color.from_rgb(0x8F9BC4u32, 1.0)
+            scrim: ui.Color.from_rgb(0x0B0C11u32, 0.84)
+            neon_core: ui.Color.from_rgb(0xFF79C6u32, 1.0)
+            neon_bloom: ui.Color.from_rgb(0xBD93F9u32, 0.72)
+            corner_extra: -2.0
+            is_glass: false
+            is_ogui: true
         }
     }
 }

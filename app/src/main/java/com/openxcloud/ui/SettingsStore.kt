@@ -10,7 +10,7 @@ enum class StreamQuality(val label: String, val width: Int, val height: Int, val
     FULL_HD_BOOST("1080p · 20 Mbps", 1920, 1080, 20000),
 }
 
-/** The two looks the shell can wear. */
+/** The visual themes the shell can wear. */
 enum class AppTheme(val key: String, val labelKey: String) {
     /** The original deep navy with flat cards. */
     CLASSIC("classic", "theme.classic"),
@@ -18,6 +18,8 @@ enum class AppTheme(val key: String, val labelKey: String) {
     GLASS("glass", "theme.glass"),
     /** Tonal surfaces and accents taken from the device wallpaper on Android 12+. */
     MATERIAL_YOU("material-you", "theme.materialYou"),
+    /** Console-first Dracula slate palette with purple/pink highlights inspired by OpenGamepadUI. */
+    OPEN_GAMEPAD_UI("open-gamepad-ui", "theme.openGamepadUi"),
 }
 
 /**

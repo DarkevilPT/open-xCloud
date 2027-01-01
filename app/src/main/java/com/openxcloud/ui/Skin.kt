@@ -127,6 +127,7 @@ object Skin {
 
     val glass: Boolean get() = theme == AppTheme.GLASS
     val materialYou: Boolean get() = theme == AppTheme.MATERIAL_YOU
+    val openGamepadUi: Boolean get() = theme == AppTheme.OPEN_GAMEPAD_UI
 
     fun apply(theme: AppTheme, context: Context? = null) {
         this.theme = theme
@@ -137,12 +138,14 @@ object Skin {
         AppTheme.CLASSIC -> Color.parseColor(hex)
         AppTheme.GLASS -> Color.parseColor(films[hex.uppercase()] ?: hex)
         AppTheme.MATERIAL_YOU -> materialColor(hex)
+        AppTheme.OPEN_GAMEPAD_UI -> Color.parseColor(openGamepadUiColors[hex.uppercase()] ?: hex)
     }
 
-    /** Extra corner radius for glass surfaces, in dp. */
+    /** Corner radius adjustments per theme, in dp. */
     fun corner(radiusDp: Int): Int = when (theme) {
         AppTheme.GLASS -> radiusDp + 6
         AppTheme.MATERIAL_YOU -> radiusDp + 8
+        AppTheme.OPEN_GAMEPAD_UI -> radiusDp.coerceAtMost(12)
         AppTheme.CLASSIC -> radiusDp
     }
 
@@ -278,5 +281,75 @@ object Skin {
         "#F504070C" to "#D9050A14",
         "#6604070C" to "#66050A14",
         "#8804070C" to "#88050A14",
+    )
+
+    // OpenGamepadUI Card UI (Dracula slate): #15161B canvas, #1B1D25 inner cards, #282A36 floating
+    // docks and modals, #44475A active fills, #BD93F9 primary purple, #FF79C6 pink highlights.
+    private val openGamepadUiColors: Map<String, String> = mapOf(
+        "#070B14" to "#15161B",
+        "#080A16" to "#131419",
+        "#0B1024" to "#181A22",
+        "#0B111C" to "#1B1D25",
+        "#0B121B" to "#1B1D25",
+        "#0C121B" to "#1B1D25",
+        "#0D141D" to "#1B1D25",
+        "#0D1420" to "#1B1D25",
+        "#0F151F" to "#1B1D25",
+        "#111A26" to "#1B1D25",
+        "#121A2B" to "#282A36",
+        "#14203A" to "#282A36",
+        "#1A2233" to "#282A36",
+        "#233046" to "#343646",
+        "#1F3357" to "#44475A",
+        "#14261A" to "#2E2447",
+        "#1B2431" to "#383B4E",
+        "#2E3B4E" to "#44475A",
+        "#334155" to "#6272A4",
+        "#57647A" to "#6272A4",
+        "#5F7188" to "#8F9BC4",
+        "#6C7A92" to "#8F9BC4",
+        "#7C8BA1" to "#8F9BC4",
+        "#7C8FA6" to "#8F9BC4",
+        "#8B99AD" to "#8F9BC4",
+        "#8C97AC" to "#8F9BC4",
+        "#93A1B6" to "#B8C0DC",
+        "#94A3B8" to "#B8C0DC",
+        "#9FB0C6" to "#B8C0DC",
+        "#A8B4C7" to "#D0D4E6",
+        "#C6D0DC" to "#E2E5F0",
+        "#D8E2EE" to "#E2E5F0",
+        "#E2E8F0" to "#F8F8F2",
+        "#E6ECF5" to "#F8F8F2",
+        "#E9EFF7" to "#F8F8F2",
+        "#EEF3F5" to "#F8F8F2",
+        "#F1F5F9" to "#F8F8F2",
+        "#F5F8FC" to "#F8F8F2",
+        "#F8FAFC" to "#F8F8F2",
+        "#FFFFFF" to "#F8F8F2",
+        "#7BE33A" to "#BD93F9",
+        "#557BE33A" to "#88BD93F9",
+        "#34D399" to "#50FA7B",
+        "#E7B03B" to "#FFB86C",
+        "#4CC2FF" to "#FF79C6",
+        "#F87171" to "#FF5555",
+        "#FCA5A5" to "#FF6E6E",
+        "#E0534D" to "#FF5555",
+        "#1F7A3A" to "#5E4396",
+        "#14532D" to "#3D2D66",
+        "#08120A" to "#15161B",
+        "#24161B" to "#441C24",
+        "#4C1D24" to "#59222E",
+        "#7F1D1D" to "#7A2838",
+        "#EB0B121B" to "#EB282A36",
+        "#E60B121B" to "#EB282A36",
+        "#E6101624" to "#EB282A36",
+        "#EE0F1522" to "#F2282A36",
+        "#AA0B121B" to "#D9282A36",
+        "#AA0B0F19" to "#D9282A36",
+        "#CC0B1220" to "#E0282A36",
+        "#EE04070C" to "#EB0B0C11",
+        "#F504070C" to "#F20B0C11",
+        "#6604070C" to "#770B0C11",
+        "#8804070C" to "#990B0C11",
     )
 }

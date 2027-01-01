@@ -44,10 +44,10 @@ class StarfieldView @JvmOverloads constructor(
         buildStars(w, h)
     }
 
-    /** Glass mode puts two slow colour fields under the sky, the way light bends through a slab. */
+    /** Ambient colour fields under the canvas for Liquid Glass and OpenGamepadUI. */
     private fun buildGlows(w: Int, h: Int) {
         glows.clear()
-        if (!Skin.glass || w <= 0 || h <= 0) return
+        if ((!Skin.glass && !Skin.openGamepadUi) || w <= 0 || h <= 0) return
         fun add(cx: Float, cy: Float, radius: Float, colour: Int) {
             glows.add(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -60,6 +60,11 @@ class StarfieldView @JvmOverloads constructor(
                 },
             )
         }
+        if (Skin.openGamepadUi) {
+            add(w * 0.12f, h * 0.10f, w * 0.72f, Color.argb(24, 189, 147, 249))
+            add(w * 0.88f, h * 0.86f, w * 0.74f, Color.argb(18, 255, 121, 198))
+            return
+        }
         add(w * 0.18f, h * 0.12f, w * 0.75f, Color.argb(38, 46, 140, 176))
         add(w * 0.88f, h * 0.78f, w * 0.8f, Color.argb(34, 86, 66, 170))
         add(w * 0.42f, h * 1.02f, w * 0.7f, Color.argb(24, 46, 150, 96))
@@ -67,6 +72,10 @@ class StarfieldView @JvmOverloads constructor(
 
     private fun buildStars(w: Int, h: Int) {
         stars.clear()
+        if (Skin.openGamepadUi) {
+            built = true
+            return
+        }
         if (w <= 0 || h <= 0) return
         val random = Random(7)
         val count = ((w * h / 4200) * if (Skin.glass) 0.45f else 1f).toInt().coerceIn(60, 900)
